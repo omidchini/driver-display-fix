@@ -2,7 +2,8 @@
 #include <string.h>
 
 #define ROLL_SECONDS 0.3
-static const double CLOSE = 0.005, LONGEST_ROLL = 100;
+static const double CLOSE = 0.005, LONGEST_ROLL = 100, FADE_SECONDS = 0.16;
+enum { SECOND_STRIPS = 100, UNKNOWN = -1 };
 enum { DIGITS = 11, TENS_OF_HOURS = 4, TENS_OF_MINUTES = 7, NOTHING_AND_MINUS = 2 };
 
 double nearer(double shown, double target, double close, double gap, double seconds) {
@@ -42,33 +43,84 @@ const struct counter SPEED = {50241, 3, turn_all, {DIGITS, DIGITS, DIGITS}, .rol
 const struct counter BATTERY = {50251, 3, turn_all, {DIGITS, DIGITS, DIGITS}, ROLL_SECONDS};
 const struct counter OUTSIDE = {50261, 3, turn_with_a_sign, {NOTHING_AND_MINUS, DIGITS, DIGITS}, ROLL_SECONDS};
 const struct counter POWER_COUNTER = {50281, 3, turn_with_a_sign, {NOTHING_AND_MINUS, DIGITS, DIGITS}, ROLL_SECONDS};
+const struct counter DISTANCE_NUMBER = {50291, 1, turn_all, {DIGITS}, ROLL_SECONDS};
 const struct counter SPEED_LIMIT = {50271, 3, turn_all, {DIGITS, DIGITS, DIGITS}, ROLL_SECONDS};
+
+static bool find_strip(struct strip *strip, const struct maker *maker, void *screen, int id) {
+    strip->part = maker->find_part(screen, id);
+    if (strip->part) strip->place = *maker->get_place(strip->part);
+    strip->light = UNKNOWN;
+    return strip->part;
+}
 
 bool find_wheels(struct wheels *wheels, const struct counter *counter, const struct maker *maker, void *screen) {
     memset(wheels, 0, sizeof *wheels);
+    wheels->fades = true;
     for (int i = 0; i < counter->count; i++) {
-        void *strip = wheels->strips[i] = maker->find_part(screen, counter->first_id + i);
-        if (!strip) {
-            wheels->strips[0] = NULL;
+        if (!find_strip(&wheels->strips[i], maker, screen, counter->first_id + i)) {
+            wheels->strips[0].part = NULL;
             return false;
         }
-        wheels->places[i] = *maker->get_place(strip);
+        wheels->fades &= find_strip(&wheels->second_strips[i], maker, screen, counter->first_id + i + SECOND_STRIPS);
     }
     return true;
 }
 
+static void turn(struct strip *strip, const struct maker *maker, double number, int numbers) {
+    int top = -(int)(number * strip->place.height / numbers + 0.5);
+    if (top == strip->place.top) return;
+    strip->place.top = top;
+    maker->set_place(strip->part, &strip->place);
+}
+
+static void light(struct strip *strip, const struct maker *maker, int strength) {
+    if (strength == strip->light) return;
+    maker->set_alpha(strip->part, (uint8_t)strength);
+    if (strip->light == UNKNOWN || !strength != !strip->light) maker->set_visible(strip->part, strength > 0);
+    strip->light = strength;
+}
+
+static void swap(struct fading *fading) {
+    struct strip *goes = fading->stays;
+    fading->stays = fading->goes;
+    fading->goes = goes;
+    fading->share = 1 - fading->share;
+}
+
+/* Of the two numbers that are lit, the weaker one makes room for a new one, so that nothing flashes. */
+static void fade_to(struct fading *fading, const struct maker *maker, int number, int numbers, double step) {
+    if (number != fading->number) {
+        if (fading->share >= 0.5) swap(fading);
+        fading->number = number;
+        turn(fading->stays, maker, number, numbers);
+    }
+    fading->share = fading->share + step > 1 ? 1 : fading->share + step;
+    int strength = (int)(fading->share * 255 + 0.5);
+    light(fading->goes, maker, 255 - strength);
+    light(fading->stays, maker, strength);
+}
+
+static void fade_wheels(struct wheels *wheels, const struct counter *counter, const struct maker *maker, double value, double gap) {
+    double numbers[MOST_WHEELS];
+    counter->turn((double)(long)value, counter->count, numbers);
+    for (int i = 0; i < counter->count; i++) {
+        struct fading *fading = &wheels->fading[i];
+        if (!wheels->running) *fading = (struct fading){&wheels->strips[i], &wheels->second_strips[i], UNKNOWN, 0};
+        fade_to(fading, maker, (int)numbers[i], counter->numbers_on[i], wheels->running ? gap / FADE_SECONDS : 1);
+    }
+    wheels->running = true;
+}
+
 void roll(struct wheels *wheels, const struct counter *counter, const struct maker *maker, double value, double gap) {
-    if (!wheels->strips[0]) return;
+    if (!wheels->strips[0].part) return;
+    if (wheels->fades) {
+        fade_wheels(wheels, counter, maker, value, gap);
+        return;
+    }
     double way = value > wheels->shown ? value - wheels->shown : wheels->shown - value;
     wheels->shown = wheels->running && way < LONGEST_ROLL ? nearer(wheels->shown, value, CLOSE, gap, counter->roll_seconds) : value;
     wheels->running = true;
     double turned[MOST_WHEELS];
     counter->turn(wheels->shown, counter->count, turned);
-    for (int i = 0; i < counter->count; i++) {
-        struct place *place = &wheels->places[i];
-        int top = -(int)(turned[i] * place->height / counter->numbers_on[i] + 0.5);
-        if (top == place->top) continue;
-        place->top = top;
-        maker->set_place(wheels->strips[i], place);
-    }
+    for (int i = 0; i < counter->count; i++) turn(&wheels->strips[i], maker, turned[i], counter->numbers_on[i]);
 }

@@ -1,23 +1,45 @@
 #pragma once
 #include "wheels.h"
 
+enum { SPEED_NEEDLE = 90101, POWER_NEEDLE, BATTERY_NEEDLE, TEMPERATURE_NEEDLE, HOUR_HAND, MINUTE_HAND, RADAR_BEAM };
+
 struct extras {
     void *trip, *time, *temperature;
     void *power, *charging, *road, *horizon;
-    struct wheels odometer, trip_counter, range_counter, clock, speed, battery, outside, speed_limit, power_counter;
+    struct wheels odometer, trip_counter, range_counter, clock, speed, battery, outside, speed_limit, power_counter, distance_number;
     void *makers_limit_sign, *limit_window;
     int limit;
-    void *door_car, *doors[6];
+    void *door_car, *distance, *number_window, *radar_beam;
+    struct mark {
+        void *part;
+        double light;
+    } distance_marks[7];
+    struct door {
+        void *part;
+        bool ours;
+    } doors[6];
     struct needle {
         void *part;
         double angle;
-    } speed_needle, power_needle, battery_needle, temperature_needle;
+        /* The degrees it turns from where it rests down to its lowest value and up to its highest. */
+        struct dial {
+            double lowest, rest, highest, down, up;
+        } dial;
+    } speed_needle, power_needle, battery_needle, temperature_needle, hour_hand, minute_hand;
+    struct slider {
+        void *part, *window;
+        struct place place;
+        bool sideways;
+        int hidden;
+        double shown;
+    } horizon_ball, using_column, charging_column, battery_column, distance_tape, distance_pulse, phosphor;
     struct place power_rail, charging_rail;
     int power_width, charging_width;
-    double road_share, doors_share;
+    double road_share, doors_share, distance_steps;
+    bool window_is_free, distance_is_shown;
     int minutes;
     double last_seconds, texts_seconds;
-    bool running;
+    bool running, night;
     _Alignas(8) uint8_t values[128];
 };
 

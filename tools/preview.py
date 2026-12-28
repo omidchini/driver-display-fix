@@ -2,6 +2,7 @@
 
 Usage: python tools/preview.py <ui folder> <screen name> <font file> <values.json> <picture to write>
 """
+import functools
 import json
 import pathlib
 import sys
@@ -16,6 +17,7 @@ CENTRE, RIGHT, MIDDLE = 1, 2, 4
 class Preview:
     def __init__(self, ui, font, values):
         self.ui, self.font, self.values = pathlib.Path(ui), str(font), values
+        self.picture = functools.cache(self.picture)
 
     def draw(self, screen):
         size = screen["resolution"]
@@ -47,10 +49,12 @@ class Preview:
         for child in part.values():
             if isinstance(child, dict) and "caption" in child:
                 self.part(own, child, 0, 0)
+        if value.get("alpha", 255) < 255:
+            own.putalpha(own.getchannel("A").point(lambda strength: strength * value["alpha"] // 255))
         canvas.paste(Image.alpha_composite(canvas.crop((left, top, left + own.width, top + own.height)), own), (left, top))
 
     def progress(self, own, part, progress):
-        picture, share = self.picture(part["progressPic"], own.size), progress / part["max"]
+        picture, share = self.picture(part["progressPic"], own.size).copy(), progress / part["max"]
         if "maxAngle" in part:
             reached = share * part["maxAngle"] * (1 if part["clockwise"] else -1)
             first, last = sorted((part["startAngle"] - 90, part["startAngle"] - 90 + reached))

@@ -32,9 +32,10 @@ Facts only: what is, and why; no history of how it got there.
 | `helper/message.c` | Reads and writes the controller's messages |
 | `helper/demo.c` | Moves needles and numbers while the car is parked, for a trial |
 | `helper/starter.c` | The library the interface loads: starts the relay, loads the font, stands in front of some interface functions |
-| `helper/themes.c` | Finds the next look on the stick and shows the sidebar's button for it. The switch itself is in the starter |
+| `helper/themes.c` | Finds the looks on the stick and shows a tile for each in the sidebar. The switch itself is in the starter |
 | `helper/interface.c`, `restart.c` | Restarts the display's interface; the trial uses it too |
-| `helper/extras.c`, `wheels.c` | Fill the parts a look adds: gliding needles, fades and counters whose wheels roll. They call the maker only through `struct maker` in `maker.h` |
+| `helper/extras.c`, `wheels.c` | Fill the parts a look adds: gliding needles, clock hands, sliding strips, open doors, the following distance, and counters whose numbers roll or fade. They call the maker only through `struct maker` in `maker.h` |
+| `helper/night.c` | Gives our parts beside the phone their pictures for the night, and back |
 | `helper/trial.c` | Restarts the interface, and the whole display after 10 minutes unless told to keep it |
 | `helper/colours.c`, `colour_numbers.c` | Shows and sets the panel's brightness, contrast, hue and saturation, by hand or while the interface starts |
 | `helper/relay_test.c` | Checks the relay on the display itself without the screen noticing |
@@ -45,6 +46,9 @@ Facts only: what is, and why; no history of how it got there.
 | `tools/plain.py` | The plain example look, a pattern for new ones |
 | `tools/sidebar.py` | The sidebar for every look; on its own it builds `original`, the maker's look with that sidebar |
 | `tools/preview.py` | Draws a screen on the PC from its real files with example values |
+| `tools/fill.py` | The same, but lets the real helper fill the screen from the car's values given, such as `speed=87 doors=128`, or `light=night` for the screen beside the phone |
+| `tools/film.py` | Films a look during a made-up trip: doors, distances, driving, braking, day and night. Such a film shows pictures of the maker wherever the look keeps them |
+| `docs/` | Pictures and films for the README. The films show looks that are not in this repository, and nothing of the maker |
 | `tools/read_values.py` | Shows the values the controller sends, live or from a recording |
 | `tools/find_display.py` | Waits for the display on the network and shows which ways in are open |
 
@@ -77,6 +81,7 @@ the command on, every byte is shifted by the inverted key byte. `messages()` in 
 |---|---|
 | 0x11 | Mileage in metres (bytes 0 to 3), range in miles (bytes 8 and 9) |
 | 0x12 | Battery in percent (byte 3) |
+| 0x14 | Gear (byte 0), open doors (byte 1), speed limit (byte 4), following distance 1 to 7 (byte 5) |
 | 0x15 | Four tire pressures in kilopascals, 2 bytes each, 0 until the car has driven |
 | 0x18 | Power in hundredths of a dial step, -84 to 84 steps (bytes 0 to 3); the angle of the maker's speed needle in hundredths of a degree, 1.2 degrees for each km/h (bytes 4 to 7); speed in km/h as digits (byte 8) |
 
@@ -117,6 +122,8 @@ The controller sends the speed about 10 times a second and the rest about once.
 - **Movement follows the clock, not the ticks**, so a late tick costs smoothness and never a wrong value.
 - **Rolling wheels:** the interface cuts a part off at the edge of the window it sits in. A wheel is a strip of numbers in a window as high as one
   number, and the helper slides the strip. The last wheel turns all the time, and a full wheel takes the next one along. The odometer's shows 100 metres.
+- **Numbers that fade:** if every strip of a counter has a second one in the same place (its id plus 100), the old number fades out while the new one lights up. The helper
+  sets their strength (`set_alpha`).
 - **The clock** has no value of its own: the interface writes the time into our part `Time`, and the wheels follow that text.
 - **The speed limit** has two parts: the maker's program shows and hides its own sign, and the helper shows the wheels inside it while the sign is visible.
 - **The power** in digits is the dial's steps, as on the needle, not kilowatts.
@@ -149,7 +156,7 @@ and packs the screens again, always from the owner's own copy of the maker's fil
 
 - Every part of the maker keeps its id. The interface finds parts by id, and a missing one can crash it. A part that is not
   wanted gets hidden, or silenced (`silence`) if the interface shows it again and again.
-- Our own parts use the ids in `FILLED_BY_THE_HELPER`, `COUNTERS` and `NEEDLES` in `tools/looks.py`; the same numbers stand in
+- Our own parts use the ids in `FILLED_BY_THE_HELPER`, `SLIDERS`, `COUNTERS` and `NEEDLES` in `tools/looks.py`; the same numbers stand in
   `helper/extras.c` and `helper/wheels.c`.
 - The interface swipes whole pages and places the brake sign itself at (125, 167). What must not move goes on the fixed layer
   (`keep_in_place`).
@@ -160,13 +167,20 @@ and packs the screens again, always from the owner's own copy of the maker's fil
 
 **The three screens:** `daymode` and `nightmode` (1600 x 600), and `phonelink`, the 576 points wide panel beside Android Auto or CarPlay.
 
-**The sidebar** that is swiped in from the right is `navibar` (140 points wide): four buttons for dials, phone, camera (hidden) and
-settings. `tools/sidebar.py` redraws it and turns the camera button into the one for the next look. One sidebar serves day and night.
+**Night beside the phone:** `phonelink` serves day and night. The maker's program calls `SetCarplayDayNightMode` (1 for night) and swaps three pictures (`P3.png`, the road and the range icon) and the
+writing (`..._Day` and `..._Night`, `TextView_gearDay` and `TextView_gear`). It knows nothing of our parts, so the starter stands in front of that function and the helper does the rest. The hidden part
+`NightPictures` names each picture in a folder `Day`, followed by the ids of its parts; its twin has the same name in the folder `Night`, and the same size. The interface cannot change the picture of a needle, so a needle that looks
+different at night has a hidden twin, `<name>Night`, with its id plus 20. The wide screens need none of this, because they are two files.
 
-**Switching the look:** the settings of every look lie in `looks/` beside the starter library, on the stick or in memory. A press copies
-the next one, by name, over `EasyUI.cfg` and restarts the whole display, because the interface reads the folder of its screens only when
-it starts, and Android Auto did not connect again after a restart of the interface alone. In a trial from memory only the interface
-restarts, because memory would not survive more. A look whose screens are missing is left out. The button stays hidden with one look only, and in R, N and D, because the screen goes
+**The sidebar** that is swiped in from the right is `navibar` (140 points wide): four buttons for dials, phone, camera (hidden) and
+settings. `tools/sidebar.py` redraws it and turns the camera button into **THEME**. One sidebar serves day and night. Six more buttons lie hidden behind
+them, the tiles. The maker's program ignores their ids and reports a press all the same, so the starter sees it.
+
+**Choosing the look:** THEME hides the buttons and shows a tile for every look, by name, six at most. A look brings its tile itself, `theme.png` and `theme_in_use.png`
+(`sidebar_drawings(..., tile=(picture, name))`); without one, or without its screens, it is not offered. The settings of every look lie in `looks/` beside the starter
+library, on the stick or in memory. A press on a tile copies the settings of that look over `EasyUI.cfg` and restarts the whole display, because the interface reads
+the folder of its screens only when it starts, and Android Auto did not connect again after a restart of the interface alone. In a trial from memory
+only the interface restarts, because memory would not survive more. THEME stays hidden when there is nothing to choose, and in R, N and D, because the screen goes
 dark for some seconds. The new settings are written beside the old ones first, so losing power should leave the old ones.
 
 **The car's values** as the interface keeps them: the offsets in the `CAR_` list at the top of `helper/extras.c`. The range is in
@@ -182,17 +196,36 @@ our own that the helper fills (`add` with `Power` and `Charging`).
 2. Draw every picture as a piece of web page in `drawings()`; Chrome turns them into files.
 3. Place the parts in `build()`. `parts(screen)` gives every part of the maker by name.
 4. Copy the class `Plain` in `tests/test_look.py` for it; `added` names the parts of our own on each screen.
-5. Add the sidebar as `plain.py` does: `sidebar_drawings` with your own colours, and `build_sidebar`.
-6. Check it with `tools/preview.py`: it needs a file with example values, as `{"TextViewSpeed2": {"visible": true, "text": "48"}}`.
+5. Add the sidebar as `plain.py` does: `sidebar_drawings` with your own colours and a tile, so that THEME offers the look, and `build_sidebar`.
+6. Check it with `tools/preview.py`: it needs a file with example values, as `{"TextViewSpeed2": {"visible": true, "text": "48"}}`. With parts the helper fills, `tools/fill.py` is easier.
 7. Run `tools/build_helper.py`, which writes the settings for every built look, then
    `python tools/trial.py <adb program> <display address> look <name> original`.
 
 **Counters:** `add_counter` in `tools/looks.py` makes the window with its strips. `COUNTERS` says which numbers each strip holds, and `numbers_on` in
 `helper/wheels.c` how many. The clock also needs a hidden part `Time`.
 
+**Doors and following distance:** on the full-width screens the maker's program shows both, with pictures of the same names from our look. The panel has neither, so a look can add
+`DoorCar` with `DoorLeftFront` to `DoorHood`; the helper fills them. The maker shows the distance only while it is being set, but the controller sends it all the time, also parked (command 0x14, byte 5; always 3 in the
+recordings of one car, so a change was never seen). Any screen can show it for good, with any of these parts:
+
+- `DistanceMark1` to `DistanceMark7`: the helper lights as many as the distance has steps, one after another.
+- `DistanceTape` slides on with the distance, `DistancePulse` slides back with it (strips, see below). `DistanceNumber` is a counter with one wheel.
+- `RadarBeam`, a needle, turns once in 3 seconds. `DistanceTape` then shines like an echo whenever the beam passes the top.
+- `Phosphor`, a strip twice as wide as its window, slides over the drawn trace of an oscilloscope and covers what has faded. It repeats itself every 1.8 seconds, so its two halves must be alike.
+- `Distance` is the still picture behind them.
+
+All of them share the place of the open doors: they vanish as soon as one opens, and return when the car has faded out. What stands for a value stays hidden until the car has sent one.
+
+**Strips that slide:** `add_slider` puts a strip behind a window, and the helper slides it: `HorizonBall` with the power, `UsingColumn`, `ChargingColumn` and `BatteryColumn` like the liquid in a
+thermometer (a strip half dark, half lit). A strip wider than its window slides sideways. `front` lies over it, for example with a round hole.
+
 **Needles:** a part with `pointerPic`, `pointerSize`, `fixedPoint` (the hub in the picture), `rotationPoint` (the hub in the part) and
 `startAngle` (where it rests). Copy the maker's `Pointer_Speed` and use an id from `NEEDLES`. Parts are drawn in the order of the number
-at the end of their key, so needles need the highest ones. `show_needles` in `helper/extras.c` sets how far each one turns.
+at the end of their key, so needles need the highest ones. A hidden part `Dials` says how far they turn, as
+`speed 0 240 264 battery 0 100 260`: name, lowest value, highest value, degrees between. Without it the numbers at the top of `helper/extras.c` hold. `HourHand` and `MinuteHand` follow the clock.
+
+**Covers:** two parts of the maker, `TextView1` and `TextView3`, hide the pages while they are not swiped in. They lie above the fixed layer and cannot move, so nothing on that layer may reach under
+them, neither the brake light nor the doors.
 
 **On the real panel:** this display shows green about 1.5 times and blue about 2.4 times too strong compared with red, measured on
 photos. Mix pictures warmer to make up for it. The chip can change brightness (the maker starts it at 45), contrast, hue and saturation of

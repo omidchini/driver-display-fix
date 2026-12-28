@@ -16,7 +16,7 @@ ON_ITS_OWN = ["-target", "arm-linux-musleabihf", "-static", "-s"]
 INSIDE_THE_INTERFACE = ["-target", "arm-linux-gnueabihf.2.28"]
 PROGRAMS = {"relay": ["relay.c", "correct.c", "message.c"], "demo": ["-DDEMO", "relay.c", "correct.c", "message.c", "demo.c"], "relay_test": ["relay_test.c"], "trial": ["trial.c", "interface.c"],
             "restart": ["restart.c", "interface.c"]}
-LIBRARY = "starter", "extras", "wheels", "themes"
+LIBRARY = "starter", "extras", "wheels", "night", "themes"
 LOOKS = "looks"
 OWN_COLOURS = ROOT / "local" / "colours.txt"
 INTERFACE = "libzkgui.so"

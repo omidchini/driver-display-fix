@@ -33,4 +33,5 @@ struct maker {
     void (*set_text)(void *part, const char *text);
     const struct maker_string *(*get_text)(const void *part);
     bool (*is_visible)(const void *part);
+    void (*set_picture)(void *part, const char *path);
 };

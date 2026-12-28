@@ -1,10 +1,13 @@
 # Driver display fix
 
 Corrects the wrong values an Onlysay 10-inch add-on driver display shows in a Tesla Model 3 or Y since the car updates of
-late 2026, and gives it dials of your own, which you can switch in the display's sidebar. Everything runs from a USB stick. Pull the stick out, restart the display, and it
+late 2026, and gives it dials of your own, which you can choose in the display's sidebar. Everything runs from a USB stick. Pull the stick out, restart the display, and it
 starts the way its maker built it.
 
-![The plain example look by day and by night, with example values](docs/plain_look.png)
+![Dials like in a cockpit of the 1950s: doors, distances, driving, braking, and nightfall](docs/cockpit.webp)
+
+This is a film from the PC, not from the car: the project's own program moves everything, with made-up values. On the left is the wide screen, on the right the
+narrow one beside Android Auto or CarPlay. [More looks](#what-is-possible) are further down.
 
 > **Read this first**
 >
@@ -13,8 +16,29 @@ starts the way its maker built it.
 > - The battery value is worked out from the range with a number measured on one car. **On another model it is wrong until
 >   you change that number** (see below). The power value is an estimate, not a measurement.
 > - Set it up while parked. Whether you may use an extra display on the road depends on your country; that is yours to check.
-> - Not connected with, approved by or paid for by Tesla, Onlysay or any other company. Their names only say which car and
->   which display this is for.
+> - Not connected with, approved by or paid for by Tesla, Onlysay or any other company named here. Their names only say which car and
+>   which displays this is about.
+
+## What is possible
+
+Four looks, each inspired by the style of a time and drawn from scratch, with no name, logo or picture of a car maker. They show what this display can do; **the looks
+themselves are not included**. Included is a plain one to start from.
+
+**Wood and round dials, late 1960s**
+
+![Round dials in wood, by day and glowing green by night](docs/wood_1960s.webp)
+
+**Art Deco, 1930s**
+
+![Fan-shaped dials in green and brass, by day and by night](docs/art_deco.webp)
+
+**Number tubes, 1970s laboratory**
+
+![Glowing number tubes in brushed metal, by day and by night](docs/number_tubes.webp)
+
+**The plain example, included**
+
+![The plain example look by day and by night, with example values](docs/plain_look.png)
 
 ## What it corrects
 
@@ -34,6 +58,18 @@ It only changes what this add-on display draws. It sends nothing to the car, and
 
 It was made on one display: interface version 1.0.7 UI02, controller version 0.3.25, 1600 x 600 points. Look these up in the
 display's settings. With other versions, expect that it does not work.
+
+Such displays are sold under many names. The ones below look related, but **none of them has been tried**. If yours shows the versions above, the chance is good. The first
+trial only runs in memory, and a restart undoes it.
+
+| Sold as | Why it may be related |
+|---|---|
+| Onlysay, 10 inch | The display this was made on |
+| Displays without a brand name, 10 inch, Linux, 1600 x 600 | Same size, system and number of points, according to [one listing](https://www.amazon.com/2019-2024-2017-2023-Wireless-Bluetooth-Synchronous/dp/B0DGT52DDG) |
+| VERKOKAPPA T3, 9 inch | Its [update guide](https://manuals.plus/m/3c92dc4fba0326f5a1e8342054738d7160c64b9aa44c38ae16622118ade8c137) names the same parts of the system: zkgui, zkos and zkloader |
+| Hansshow F9 and FY9-C, 9 inch, with Linux | Owners [describe](https://teslamotorsclub.com/tmc/threads/hansshow-displays-model-y-all-types-sizes.317377/page-25) update files called UI01 to UI03, and a wrong battery after a car update |
+
+Displays that run Android are something else, and nothing here works on them. Did you try another one? Please open an issue and say which versions it shows.
 
 **Never load another controller version onto the display.** This project does not need it, and no way back is known.
 
@@ -119,7 +155,7 @@ static const double FULL_RANGE_MILES = 336.2, PERCENT_LEFT_AT_NO_RANGE = 1.7;
 .venv\Scripts\python tools\build_helper.py captures\display\EasyUI.cfg
 ```
 
-The first line draws the example look, the second the maker's look with a button for switching. Leave both out if you want to keep the
+The first line draws the example look, the second the maker's look with the sidebar for choosing. Leave both out if you want to keep the
 maker's look and only correct the values.
 
 ### 6. Try it without the stick
@@ -186,8 +222,8 @@ Compare battery, range and mileage with the car's own screen. If a value is wron
 1. While parked, plug the stick into the display and restart the display.
 2. Compare battery, range and mileage with the car's screen again.
 3. Leave the stick in. Everything runs from it.
-4. To switch the look, swipe the sidebar in from the right and press **THEME**. The button is only there in P. The display restarts,
-   and the phone connects again.
+4. To change the look, swipe the sidebar in from the right, press **THEME**, and then the picture of the look you want. This works
+   only in P. The display restarts, and the phone connects again.
 
 ### If something goes wrong
 
@@ -209,6 +245,8 @@ longer phone address time.
 - The power value. It moves with the car, but nobody has compared it with the real one.
 - The battery value to the point. On one car it was never more than 1 point off, between 33 and 80 %; below that
   nobody has checked it.
+- The looks in the films on a real display. They pass the tests on the PC, and an earlier version of the one with the wood runs in a car. Whether all of them move as smoothly
+  there is not known yet.
 - The plain example look on a real display. It passes the tests on the PC, and the same building blocks run on the display in
   another look.
 - Any display or car other than the one this was made for.
@@ -221,7 +259,7 @@ logos or screens of a car maker.
 
 ## Licence
 
-The code, the pictures and the texts are under the [MIT licence](LICENSE). The font Inter in `fonts` is under the
+The code, the plain example and the texts are under the [MIT licence](LICENSE). The films in `docs` only show what is possible; the looks in them are not covered. The font Inter in `fonts` is under the
 [SIL Open Font License 1.1](fonts/OFL.txt). The maker's programs, screens and pictures are not included and not covered.
 
 If something here should not be public, please open an issue.

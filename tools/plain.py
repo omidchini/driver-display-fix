@@ -58,6 +58,13 @@ def gears(chosen, theme):
                                                 600, centred=True)) for position, letter in enumerate("PRND"))
 
 
+def tile():
+    """The picture and the name this look is offered with in the sidebar."""
+    theme = THEMES["Day"]
+    speed = at(12, 8, words("88", 60, 44, 40, theme["front"], 600))
+    return f'<div style="position:relative;width:106px;height:60px;background:{theme["back"]}">{speed}{at(66, 26, words("km/h", 36, 18, 13, theme["quiet"]))}</div>', "PLAIN"
+
+
 def drawings():
     """Every picture as (file, width, height, content)."""
     for mode, theme in THEMES.items():
@@ -70,7 +77,7 @@ def drawings():
             yield f"{OWN}/{mode}/{letter}.png", 4 * GEAR, GEAR, gears(letter, theme)
     for name, (_, _, width, height), colour in (("power", POWER_RAIL, POWER), ("charging", CHARGING_RAIL, CHARGING)):
         yield f"{OWN}/{name}.png", width, height, rail((0, 0, width, height), colour)
-    yield from sidebar_drawings(OWN)
+    yield from sidebar_drawings(OWN, tile=tile())
 
 
 def written_with(part, mode, letters, size, left, top, room=1):

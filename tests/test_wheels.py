@@ -9,6 +9,7 @@ from tests.test_extras import MakerString, Place, TIME
 
 ODOMETER, TRIP, RANGE, CLOCK, SPEED, BATTERY, OUTSIDE, LIMIT, POWER = range(50201, 50291, 10)
 MAKERS_LIMIT_SIGN, LIMIT_WINDOW = 50038, 110118
+FADING = 100
 LIBRARY = test_extras.ROOT / "build" / "wheels.dll"
 HEIGHT = 40
 CELLS = {CLOCK: 4, CLOCK + 2: 7, OUTSIDE: 2, POWER: 2}
@@ -206,6 +207,70 @@ class Wheels(test_extras.Helper, unittest.TestCase):
     def test_part_of_a_counter_is_not_enough(self):
         self.places[RANGE] = Place(0, 0, 26, HEIGHT * 11)
         self.assertFalse(self.open(RANGE))
+
+
+class Fading(test_extras.Helper, unittest.TestCase):
+    """Two strips for each number: one goes while the other comes."""
+    built = LIBRARY
+
+    def fit(self, first, count, *others):
+        self.pairs = [(first + number, first + number + FADING) for number in range(count)]
+        for pair in self.pairs:
+            for strip in pair:
+                self.places[strip] = Place(0, 0, 26, HEIGHT * CELLS.get(pair[0], 11))
+        self.open(*(strip for pair in self.pairs for strip in pair), *others)
+
+    def light(self, strip):
+        return self.alpha.get(strip, 255) if self.visible[strip] else 0
+
+    def seen(self):
+        """Every number that is lit, with how strongly."""
+        return [{-self.places[strip].top // HEIGHT: self.light(strip) for strip in pair if self.light(strip)} for pair in self.pairs]
+
+    def test_the_number_stands_there_at_once(self):
+        self.fit(SPEED, 3)
+        self.car(speed=87)
+        self.assertEqual([{0: 255}, {8: 255}, {7: 255}], self.seen())
+
+    def test_one_number_goes_while_the_next_comes(self):
+        self.fit(SPEED, 3)
+        self.car(speed=87)
+        lights = []
+        for _ in range(12):
+            self.car(speed=88, after=TICK)
+            self.assertEqual([{0: 255}, {8: 255}], self.seen()[:2])
+            lights.append((self.seen()[2].get(7, 0), self.seen()[2].get(8, 0)))
+        self.assertTrue(all(abs(old + new - 255) <= 1 for old, new in lights), lights)
+        self.assertEqual(sorted(new for _, new in lights), [new for _, new in lights])
+        self.assertGreater(len(set(lights)), 4)
+        self.assertEqual((0, 255), lights[-1])
+
+    def test_a_number_that_changes_again_does_not_flash(self):
+        self.fit(SPEED, 3)
+        self.car(speed=81)
+        before = 255
+        for speed in (82, 82, 83, 83, 84):
+            self.car(speed=speed, after=TICK)
+            brightest = max(self.seen()[2].values())
+            self.assertLess(before - brightest, 90, self.seen())
+            before = brightest
+        for _ in range(12):
+            self.car(speed=84, after=TICK)
+        self.assertEqual({4: 255}, self.seen()[2])
+
+    def test_the_odometer_shows_whole_numbers_only(self):
+        self.fit(ODOMETER, 7)
+        self.car(odometer=41_362_890)
+        self.assertEqual([0, 4, 1, 3, 6, 2, 8], [next(iter(number)) for number in self.seen()])
+
+    def test_nothing_is_drawn_again_while_the_value_stays(self):
+        self.fit(SPEED, 3)
+        for _ in range(20):
+            self.car(speed=50, after=TICK)
+        self.alpha.clear()
+        self.moves = 0
+        self.car(speed=50, after=TICK)
+        self.assertEqual((0, {}), (self.moves, self.alpha))
 
 
 if __name__ == "__main__":

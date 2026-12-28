@@ -1,10 +1,12 @@
-"""The sidebar that is swiped in from the right, for every look: dials, phone, settings and a button for the next look.
+"""The sidebar that is swiped in from the right, for every look: dials, phone, settings and THEME.
+THEME puts a tile for each look on the stick in the place of the buttons. Every look brings its own tile, and one without a tile is not offered.
 
-Run on its own, it builds the look "original" into build/original/ui: the maker's screens with this sidebar, so that the button is
+Run on its own, it builds the look "original" into build/original/ui: the maker's screens with this sidebar, so that THEME is
 there too.
 
 Usage: python tools/sidebar.py <the display's own ui folder> <Chrome program>
 """
+import copy
 import sys
 
 from layout import parts, place
@@ -12,6 +14,7 @@ from layout import parts, place
 SIZE, SEEN = (178, 600), 130
 BUTTON, FIRST_TOP, STEP = (98, 104), 56, 128
 LEFT = (SEEN - BUTTON[0]) // 2
+TILE, FIRST_TILE, TILE_STEP, TILE_IDS = (106, 84), 20, 94, range(20011, 20017)
 NORMAL, SELECTED = "pic0", "pic2"
 BUTTONS = {"Button_SelMeter": ("dials", "DIALS"), "Button_SelPhone": ("phone", "PHONE"), "Button_SelSetting": ("settings", "SETTINGS"),
            "Button_SelCamera": ("theme", "THEME")}
@@ -36,7 +39,20 @@ def button(name, title, style, selected):
             f'color:{colour if selected else style["quiet"]}">{title}</div></div>')
 
 
-def sidebar_drawings(own, style=DARK):
+def named_tile(picture, title, style, in_use):
+    """A tile with a small picture of the look, 106 by 60, above its name. The look in use has a frame."""
+    width, height = TILE
+    ring = f'box-shadow:inset 0 0 0 3px {style["mark"]}' if in_use else "box-shadow:inset 0 0 0 1px #ffffff2e"
+    return (f'<div style="position:relative;width:{width}px;height:{height}px;border-radius:14px;overflow:hidden;background:#0c0d0f">{picture}'
+            f'<div style="position:absolute;top:60px;width:{width}px;font:600 12px/20px Look;letter-spacing:.4px;text-align:center;color:#f2ede2">{title}</div>'
+            f'<div style="position:absolute;inset:0;border-radius:14px;{ring}"></div></div>')
+
+
+def sidebar_drawings(own, style=DARK, tile=None):
+    """tile is the picture and the name the look is offered with."""
+    if tile:
+        for name, in_use in (("theme", False), ("theme_in_use", True)):
+            yield f"{name}.png", *TILE, named_tile(*tile, style, in_use)
     yield f"{own}/sidebar.png", *SIZE, style["back"]
     for name, title in BUTTONS.values():
         for state, selected in ((NORMAL, False), (SELECTED, True)):
@@ -51,12 +67,23 @@ def build_sidebar(screen, own):
         place(part, LEFT, FIRST_TOP + row * STEP, *BUTTON)
         part["iconPosition"] = dict(part["textPosition"])
         part["picTab"] = {NORMAL: f"{own}/sidebar_{name}_{NORMAL}.png", "pic1": "", SELECTED: f"{own}/sidebar_{name}_{SELECTED}.png"}
+    for row, number in enumerate(TILE_IDS):
+        part = copy.deepcopy(found["Button_SelCamera"])
+        part.update(caption=f"Look{row + 1}", id=number, visible=False, backgroundPic="", picTab=dict.fromkeys(part["picTab"], ""))
+        place(part, (SEEN - TILE[0]) // 2, FIRST_TILE + row * TILE_STEP, *TILE)
+        found["Window1"][f"button__{number}"] = part
+
+
+def original_tile():
+    symbol = SYMBOLS["dials"]
+    return ('<svg width="106" height="60" viewBox="0 0 106 60" style="display:block" fill="none" stroke="#eceff3" stroke-width="3" stroke-linecap="round"><rect width="106" height="60" stroke="none" fill="#2b3138"/>'
+            f'<g transform="translate(5 9)">{symbol}</g><g transform="translate(53 9)">{symbol}</g></svg>'), "ORIGINAL"
 
 
 def main(maker, chrome):
     from looks import Look
     look, own = Look("original"), "original"
-    look.build(maker, lambda: look.draw_all(chrome, sidebar_drawings(own)), {"navibar": lambda screen: build_sidebar(screen, own)}, font=False)
+    look.build(maker, lambda: look.draw_all(chrome, sidebar_drawings(own, tile=original_tile())), {"navibar": lambda screen: build_sidebar(screen, own)}, font=False)
 
 
 if __name__ == "__main__":

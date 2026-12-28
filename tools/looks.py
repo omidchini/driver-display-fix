@@ -16,24 +16,34 @@ MAKER = "theme_classic"
 SHEET_WIDTH = 1600
 MIDDLE, CENTRE, RIGHT = 36, 37, 38
 FILLED_BY_THE_HELPER = {"Trip": 50101, "Time": 50102, "Temperature": 50103, "Power": 50104, "Charging": 50105, "Road": 50106,
-                        "Horizon": 50107, "DoorCar": 50110}
-NEEDLES = {"SpeedNeedle": 90101, "PowerNeedle": 90102, "BatteryNeedle": 90103, "TemperatureNeedle": 90104}
+                        "Horizon": 50107, "NightPictures": 50108, "DoorCar": 50110, "Dials": 50121, "DoorLeftFront": 50141, "DoorRightFront": 50142,
+                        "DoorLeftBack": 50143, "DoorRightBack": 50144, "DoorTrunk": 50145, "DoorHood": 50146, "Distance": 50147,
+                        **{f"DistanceMark{number + 1}": 50151 + number for number in range(7)}}
+NIGHT_NEEDLES = 20
+NEEDLES = {"SpeedNeedle": 90101, "PowerNeedle": 90102, "BatteryNeedle": 90103, "TemperatureNeedle": 90104, "HourHand": 90105, "MinuteHand": 90106, "RadarBeam": 90107}
+NEEDLES |= {f"{name}Night": number + NIGHT_NEEDLES for name, number in NEEDLES.items()}
+SLIDERS = {"HorizonBall": 50122, "UsingColumn": 50123, "ChargingColumn": 50124, "BatteryColumn": 50125,
+           "DistanceTape": 50126, "DistancePulse": 50127, "Phosphor": 50128}
+SLIDER_WINDOWS, FRONTS = 110131, 50
 DIGITS = "01234567890"
 COUNTERS = {"Odometer": (50201, [DIGITS] * 7), "TripCounter": (50211, [DIGITS] * 5), "RangeCounter": (50221, [DIGITS] * 3),
             "Clock": (50231, ["0120", DIGITS, "0123450", DIGITS]), "Speed": (50241, [DIGITS] * 3),
             "Battery": (50251, [DIGITS] * 3), "Outside": (50261, [" -", DIGITS, DIGITS]), "SpeedLimit": (50271, [" 123456789 ", DIGITS, DIGITS]),
-            "PowerCounter": (50281, [" -", DIGITS, DIGITS])}
-COUNTER_WINDOWS = 110111
+            "PowerCounter": (50281, [" -", DIGITS, DIGITS]), "DistanceNumber": (50291, [DIGITS])}
+WAIT_FOR_THE_HELPER = "SpeedLimit", "DistanceNumber", "DistanceTape", "DistancePulse", "Phosphor", "RadarBeam"
+COUNTER_WINDOWS, SECOND_STRIPS = 110111, 100
 # Parts are drawn in this order, so the needles come after everything else.
-ORDER = *FILLED_BY_THE_HELPER, *COUNTERS, *NEEDLES
+ORDER = *FILLED_BY_THE_HELPER, *SLIDERS, *COUNTERS, *NEEDLES
 FIXED_LAYER = 110105
 FIRST_OWN_NUMBER = 101
 COVERS = ("above", 0, 250), ("below", 544, 56), ("middle", 232, 312)
 
 
 class Look:
-    def __init__(self, name):
+    def __init__(self, name, faces=None):
+        """faces gives more fonts for the drawings, each a name and its file."""
         self.folder = ROOT / "build" / name / "ui"
+        self.faces = [("Look", weight, file) for weight, file in FONTS.items()] + [(name, "100 900;font-stretch:50% 125%", file) for name, file in (faces or {}).items()]
 
     def save(self, picture, name):
         file = self.folder / name
@@ -50,8 +60,8 @@ class Look:
             left, row = left + width, max(row, height)
         page = "".join(f'<div style="position:absolute;overflow:hidden;left:{box[0]}px;top:{box[1]}px;width:{box[2] - box[0]}px;'
                        f'height:{box[3] - box[1]}px">{content}</div>' for _, box, content in sheet)
-        fonts = "".join(f"@font-face{{font-family:Look;font-weight:{weight};src:url(data:font/ttf;base64,"
-                        f"{base64.b64encode(file.read_bytes()).decode()})}}" for weight, file in FONTS.items())
+        fonts = "".join(f"@font-face{{font-family:{name};font-weight:{weight};src:url(data:font/ttf;base64,"
+                        f"{base64.b64encode(file.read_bytes()).decode()})}}" for name, weight, file in self.faces)
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
             web, shot = pathlib.Path(folder, "sheet.html"), pathlib.Path(folder, "sheet.png")
             web.write_text(f'<!doctype html><meta charset="utf-8"><style>{fonts}*{{margin:0}}svg{{display:block}}</style>{page}', encoding="utf-8")
@@ -134,19 +144,33 @@ def own_key(kind, name):
     return f"{kind}__{FIRST_OWN_NUMBER + ORDER.index(name)}"
 
 
-def add_counter(group, name, pattern, box, wheels, front, still=()):
+def add_counter(group, name, pattern, box, wheels, front, still=(), fades=False):
     """A counter whose wheels roll. Every wheel is (picture, left, width), its picture being one strip with the numbers COUNTERS gives it.
-    front lies over all of them, and still holds pictures between the wheels, as (picture, left, width)."""
+    front lies over all of them, and still holds pictures between the wheels, as (picture, left, width).
+    With fades, every wheel has a second strip, and the helper fades from one number to the next."""
     left, top, width, height = box
     first, numbers = COUNTERS[name]
-    window = {"backgroundColor": -1, "backgroundPic": "", "caption": name, "hideTimeOut": -1, "id": COUNTER_WINDOWS + list(COUNTERS).index(name), "modal": False,
-              "touchable": False, "visible": name != "SpeedLimit"}
-    place(window, *box)
     strips = [(f"{name}{number + 1}", first + number, *wheel, height * len(numbers[number])) for number, wheel in enumerate(wheels)]
-    fixed = [(f"{name}Still{number}", first + number, *picture, height) for number, picture in enumerate((*still, (front, 0, width)), len(wheels))]
-    for order, (caption, number, picture, at, wide, high) in enumerate((*strips, *fixed), 1):
+    seconds = [(f"{caption}Second", number + SECOND_STRIPS, *strip) for caption, number, *strip in strips] if fades else []
+    fixed = [(f"{name}Still{number}", first + number, *picture, height) for number, picture in enumerate((*still, *([(front, 0, width)] if front else [])), len(wheels))]
+    add_window(group, name, COUNTER_WINDOWS + list(COUNTERS).index(name), pattern, box, (*strips, *seconds, *fixed))
+
+
+def add_slider(group, name, pattern, box, picture, length, front=""):
+    """A strip that slides behind a window, up and down, or sideways if length is a pair of its width and height. front lies over it."""
+    width, height = box[2:]
+    strips = [(name, SLIDERS[name], picture, 0, *(length if isinstance(length, tuple) else (width, length)))] + ([(f"{name}Still", SLIDERS[name] + FRONTS, front, 0, width, height)] if front else [])
+    add_window(group, f"{name}Window", SLIDER_WINDOWS + list(SLIDERS).index(name), pattern, box, strips)
+
+
+def add_window(group, caption, number, pattern, box, strips):
+    """The interface cuts off what reaches over the edge of a window. Every strip is (caption, id, picture, left, width, height)."""
+    window = {"backgroundColor": -1, "backgroundPic": "", "caption": caption, "hideTimeOut": -1, "id": number, "modal": False,
+              "touchable": False, "visible": caption.removesuffix("Window") not in WAIT_FOR_THE_HELPER}
+    place(window, *box)
+    for order, (caption, number, picture, at, wide, high) in enumerate(strips, 1):
         part = copy.deepcopy(pattern)
         part.update(caption=caption, id=number, backgroundPic=picture, text="", visible=True, touchable=False)
         place(part, at, 0, wide, high)
         window[f"textview__{order}"] = part
-    group[own_key("window", name)] = window
+    group[own_key("window", window["caption"].removesuffix("Window"))] = window

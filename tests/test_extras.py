@@ -9,10 +9,16 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 LIBRARY = ROOT / "build" / "extras.dll"
 TRIP, TIME, TEMPERATURE, POWER, CHARGING, ROAD, HORIZON = range(50101, 50108)
 DOOR_CAR = 50110
-SPEED_NEEDLE, POWER_NEEDLE, BATTERY_NEEDLE, TEMPERATURE_NEEDLE = range(90101, 90105)
+DIALS, HORIZON_BALL, USING_COLUMN, CHARGING_COLUMN, BATTERY_COLUMN, DISTANCE_TAPE, DISTANCE_PULSE, PHOSPHOR = range(50121, 50129)
+FIRST_SLIDER_WINDOW = 110131
+SPEED_NEEDLE, POWER_NEEDLE, BATTERY_NEEDLE, TEMPERATURE_NEEDLE, HOUR_HAND, MINUTE_HAND, RADAR_BEAM = range(90101, 90108)
 MAKERS_OWN = 50001
 LEFT_FRONT_DOOR, TRUNK = 50035, 50040
-LEFT_FRONT_IS_OPEN = 0x80
+OWN_LEFT_FRONT, OWN_RIGHT_FRONT, OWN_LEFT_BACK, OWN_RIGHT_BACK, OWN_TRUNK, OWN_HOOD, DISTANCE = range(50141, 50148)
+DISTANCE_MARKS = range(50151, 50158)
+DISTANCE_NUMBER, NUMBER_WINDOW = 50291, 110120
+NIGHT_PICTURES, NIGHT_NEEDLES = 50108, 20
+LEFT_FRONT_IS_OPEN, TRUNK_IS_OPEN = 0x80, 0x08
 PARK, REVERSE, NEUTRAL, DRIVE = 1, 2, 3, 4
 P = ctypes.c_void_p
 
@@ -36,7 +42,8 @@ class Maker(ctypes.Structure):
                 ("show_distance", ctypes.CFUNCTYPE(None, P, ctypes.POINTER(MakerString), P)),
                 ("show_temperature", SHOW), ("show_time", SHOW),
                 ("turn_needle", ctypes.CFUNCTYPE(None, P, ctypes.c_float)), ("set_text", ctypes.CFUNCTYPE(None, P, ctypes.c_char_p)),
-                ("get_text", ctypes.CFUNCTYPE(P, P)), ("is_visible", ctypes.CFUNCTYPE(ctypes.c_bool, P))]
+                ("get_text", ctypes.CFUNCTYPE(P, P)), ("is_visible", ctypes.CFUNCTYPE(ctypes.c_bool, P)),
+                ("set_picture", ctypes.CFUNCTYPE(None, P, ctypes.c_char_p))]
 
 
 SHOW_TIRE = ctypes.CFUNCTYPE(ctypes.c_int, P, P, P, P)
@@ -45,7 +52,7 @@ SHOW_TIRE = ctypes.CFUNCTYPE(ctypes.c_int, P, P, P, P)
 def build(library):
     library.parent.mkdir(exist_ok=True)
     subprocess.run([sys.executable, "-m", "ziglang", "cc", "-O2", "-Wall", "-Wextra", "-Werror", "-shared",
-                    "-o", str(library), *(str(ROOT / "helper" / source) for source in ("extras.c", "wheels.c"))], check=True)
+                    "-o", str(library), *(str(ROOT / "helper" / source) for source in ("extras.c", "wheels.c", "night.c"))], check=True)
 
 
 def setUpModule():
@@ -67,7 +74,7 @@ class Helper:
 
     def open(self, *parts):
         self.visible = dict.fromkeys(parts, False)
-        self.alpha, self.shown, self.angle = {}, {}, {}
+        self.alpha, self.shown, self.angle, self.picture = {}, {}, {}, {}
         value = lambda values, offset, form: struct.unpack(form, ctypes.string_at(values + offset, struct.calcsize(form)))[0]
         self.maker = Maker(*(kind(call) for (_, kind), call in zip(Maker._fields_, (
             lambda screen, part: part if part in self.visible else None,
@@ -83,22 +90,26 @@ class Helper:
             lambda part, text: self.shown.__setitem__(part, text.decode()),
             lambda part: ctypes.addressof(self.written),
             lambda part: self.visible[part],
+            lambda part, path: self.picture.__setitem__(part, path.decode()),
         ))))
         self.extras = ctypes.create_string_buffer(self.library.extras_size() + 8)
         self.at = P(ctypes.addressof(self.extras) + -ctypes.addressof(self.extras) % 8)
         return self.library.find_extras(self.at, ctypes.byref(self.maker), P(1))
 
+    def light(self, night):
+        self.library.change_light(self.at, ctypes.byref(self.maker), P(1), night)
+
     def move(self, part, place):
         self.moves += 1
         self.places[part] = Place(*(getattr(place[0], name) for name, _ in Place._fields_))
 
-    def car(self, gear=DRIVE, power=0, trip=0, temperature=0, new=1, after=0.1, speed=0, battery=0, left=0, miles=0, doors=0, odometer=0, limit=0):
+    def car(self, gear=DRIVE, power=0, trip=0, temperature=0, new=1, after=0.1, speed=0, battery=0, left=0, miles=0, doors=0, odometer=0, limit=0, distance=0):
         self.seconds += after
         car = bytearray(160)
         car[0] = new
         car[0x41] = battery
         car[0x30] = doors
-        for offset, number in ((0x08, speed), (0x14, power), (0x1C, gear), (0x24, left), (0x28, trip), (0x2C, odometer), (0x3C, miles), (0x34, limit)):
+        for offset, number in ((0x08, speed), (0x14, power), (0x1C, gear), (0x24, left), (0x28, trip), (0x2C, odometer), (0x3C, miles), (0x34, limit), (0x48, distance)):
             struct.pack_into("<i", car, offset, number)
         struct.pack_into("<b", car, 0x5C, temperature)
         self.library.show_extras(self.at, ctypes.byref(self.maker), bytes(car), ctypes.c_double(self.seconds))
@@ -186,6 +197,161 @@ class Extras(Helper, unittest.TestCase):
         self.assertEqual((255, 0), (seen[7], seen[-1]))
         self.assertFalse(self.visible[LEFT_FRONT_DOOR], "the maker's program shows the open door itself")
 
+    def test_a_screen_the_maker_shows_no_doors_on_gets_its_own(self):
+        own = {0x80: OWN_LEFT_FRONT, 0x20: OWN_RIGHT_FRONT, 0x40: OWN_LEFT_BACK, 0x10: OWN_RIGHT_BACK, 0x08: OWN_TRUNK, 0x04: OWN_HOOD}
+        for sign, door in own.items():
+            self.open(DOOR_CAR, *own.values(), LEFT_FRONT_DOOR)
+            self.car(doors=sign)
+            self.assertEqual({DOOR_CAR, door}, {part for part, visible in self.visible.items() if visible})
+            self.assertNotIn(LEFT_FRONT_DOOR, self.alpha, "this number means something else there")
+
+    def test_our_own_open_door_fades_out_with_the_car(self):
+        self.open(DOOR_CAR, OWN_LEFT_FRONT, OWN_TRUNK)
+        self.car(doors=LEFT_FRONT_IS_OPEN | TRUNK_IS_OPEN)
+        self.car(doors=LEFT_FRONT_IS_OPEN)
+        self.assertEqual((True, False), (self.visible[OWN_LEFT_FRONT], self.visible[OWN_TRUNK]))
+        self.car(doors=0)
+        self.assertEqual((True, True), (self.visible[DOOR_CAR], self.visible[OWN_LEFT_FRONT]))
+        self.assertEqual(self.alpha[DOOR_CAR], self.alpha[OWN_LEFT_FRONT])
+        self.car(doors=0, after=1)
+        self.assertEqual((False, False), (self.visible[DOOR_CAR], self.visible[OWN_LEFT_FRONT]))
+
+    def lit(self):
+        return [self.alpha.get(step, 0) if self.visible[step] else 0 for step in DISTANCE_MARKS]
+
+    def test_as_many_marks_shine_as_the_distance_has_steps(self):
+        self.open(DISTANCE, *DISTANCE_MARKS)
+        for distance, count in ((3, 3), (7, 7), (1, 1), (0, 0), (9, 0)):
+            self.settle(distance=distance)
+            self.assertEqual([255] * count + [0] * (7 - count), self.lit(), distance)
+        self.assertTrue(self.visible[DISTANCE])
+
+    def test_the_marks_light_up_one_after_another(self):
+        self.open(*DISTANCE_MARKS)
+        self.car(distance=2)
+        self.assertEqual([255, 255, 0, 0, 0, 0, 0], self.lit())
+        seen = []
+        for _ in range(100):
+            self.car(distance=5, after=0.02)
+            seen.append(self.lit())
+        self.assertTrue(all(sum(0 < light < 255 for light in lights) <= 1 for lights in seen), seen)
+        self.assertTrue(all(before <= after for before, after in zip(seen, seen[1:])))
+        self.assertGreater(len({tuple(lights) for lights in seen}), 6)
+        self.assertEqual([255] * 5 + [0] * 2, seen[-1])
+
+    def test_an_open_door_takes_the_place_of_the_distance(self):
+        self.open(DOOR_CAR, OWN_LEFT_FRONT, DISTANCE, *DISTANCE_MARKS)
+        self.car(distance=3, doors=LEFT_FRONT_IS_OPEN)
+        self.assertEqual((True, False, [0] * 7), (self.visible[DOOR_CAR], self.visible[DISTANCE], self.lit()))
+        self.settle(distance=3)
+        self.assertEqual((False, True, 3), (self.visible[DOOR_CAR], self.visible[DISTANCE], self.lit().count(255)))
+
+    def moving_parts(self):
+        self.places |= {DISTANCE_NUMBER: Place(0, 0, 20, 330)}
+        tape, pulse, phosphor = (self.slide_sideways(part, 100, 160) for part in (DISTANCE_TAPE, DISTANCE_PULSE, PHOSPHOR))
+        return (DOOR_CAR, OWN_LEFT_FRONT, DISTANCE, RADAR_BEAM, *phosphor), (*tape, *pulse, DISTANCE_NUMBER, NUMBER_WINDOW)
+
+    def test_everything_that_moves_makes_room_for_an_open_door_until_the_car_has_faded_out(self):
+        always, known = self.moving_parts()
+        self.open(*always, *known, *DISTANCE_MARKS)
+        shown = lambda: {self.visible[part] for part in (DISTANCE, RADAR_BEAM, always[-1], self.window_of(DISTANCE_TAPE), self.window_of(DISTANCE_PULSE), NUMBER_WINDOW)}
+        for doors, after, seen in ((0, 0.02, True), (LEFT_FRONT_IS_OPEN, 0.02, False), (LEFT_FRONT_IS_OPEN, 1, False), (0, 0.02, False), (0, 1, True)):
+            self.car(distance=3, doors=doors, after=after)
+            self.assertEqual({seen}, shown(), (doors, after))
+        self.settle(distance=3)
+        self.assertEqual(3, self.lit().count(255))
+
+    def test_without_a_distance_only_the_empty_window_is_left(self):
+        always, known = self.moving_parts()
+        self.open(*always, *known)
+        for distance in (0, 9):
+            self.car(distance=distance)
+            self.assertEqual((True, True, False, False, False),
+                             tuple(self.visible[part] for part in (DISTANCE, RADAR_BEAM, self.window_of(DISTANCE_TAPE), self.window_of(DISTANCE_PULSE), NUMBER_WINDOW)))
+
+    def test_the_tape_and_the_pulse_follow_the_distance(self):
+        self.open(*self.slide_sideways(DISTANCE_TAPE, 100, 160), *self.slide_sideways(DISTANCE_PULSE, 100, 160))
+        for distance, tape, pulse in ((1, 0, -60), (4, -30, -30), (7, -60, 0)):
+            self.settle(distance=distance)
+            self.assertEqual((tape, pulse), (self.places[DISTANCE_TAPE].left, self.places[DISTANCE_PULSE].left), distance)
+
+    def test_a_tape_that_is_higher_than_its_window_slides_upwards(self):
+        self.open(*self.slide(DISTANCE_TAPE, 100, 160))
+        self.settle(distance=4)
+        self.assertEqual((0, -30), (self.places[DISTANCE_TAPE].left, self.places[DISTANCE_TAPE].top))
+
+    def test_the_number_of_the_distance_rolls(self):
+        self.places |= {DISTANCE_NUMBER: Place(0, 0, 20, 330)}
+        self.open(DISTANCE_NUMBER, NUMBER_WINDOW)
+        self.settle(distance=5)
+        self.assertEqual(-150, self.places[DISTANCE_NUMBER].top)
+
+    def test_the_beam_goes_round_and_the_echo_shines_as_it_passes(self):
+        self.open(RADAR_BEAM, *self.slide(DISTANCE_TAPE, 100, 160))
+        seen = []
+        for _ in range(300):
+            self.car(distance=3, after=0.02)
+            seen.append((self.angle[RADAR_BEAM], self.alpha[DISTANCE_TAPE]))
+        steps = [(after[0] - before[0]) % 360 for before, after in zip(seen, seen[1:])]
+        self.assertAlmostEqual(720, sum(steps), delta=4)
+        self.assertLess(max(steps), 4)
+        self.assertGreater(min(light for angle, light in seen if angle < 10), 230)
+        self.assertLess(max(light for angle, light in seen if angle > 340), 120)
+        self.assertGreater(min(light for _, light in seen), 60)
+
+    def open_with_night_pictures(self, *parts):
+        text = b"mine/Day/lamp.png 50012 50016 mine/panel/Day/car.png 50110"
+        self.written = MakerString(text, len(text))
+        self.open(NIGHT_PICTURES, 50012, 50016, DOOR_CAR, *parts)
+
+    def test_at_night_every_picture_gives_way_to_its_twin(self):
+        self.open_with_night_pictures()
+        self.light(False)
+        self.assertEqual({}, self.picture, "the screen starts with the pictures of the day")
+        self.light(True)
+        night = {50012: "mine/Night/lamp.png", 50016: "mine/Night/lamp.png", DOOR_CAR: "mine/panel/Night/car.png"}
+        self.assertEqual(night, self.picture)
+        self.picture.clear()
+        self.light(True)
+        self.assertEqual({}, self.picture, "nothing is loaded again while the light stays")
+        self.light(False)
+        self.assertEqual({part: picture.replace("Night", "Day") for part, picture in night.items()}, self.picture)
+
+    def test_at_night_a_needle_gives_way_to_its_twin(self):
+        twin = SPEED_NEEDLE + NIGHT_NEEDLES
+        self.open_with_night_pictures(SPEED_NEEDLE, twin, BATTERY_NEEDLE)
+        self.visible[SPEED_NEEDLE] = self.visible[BATTERY_NEEDLE] = True
+        self.settle(speed=100)
+        self.light(True)
+        self.car(speed=100, after=0.02)
+        self.assertEqual((False, True, 100), (self.visible[SPEED_NEEDLE], self.visible[twin], self.angle[twin]))
+        self.assertTrue(self.visible[BATTERY_NEEDLE], "a needle without a twin stays")
+        self.light(False)
+        self.settle(speed=50)
+        self.assertEqual((True, False, 50), (self.visible[SPEED_NEEDLE], self.visible[twin], self.angle[SPEED_NEEDLE]))
+
+    def test_a_screen_without_night_pictures_ignores_the_light(self):
+        self.open(SPEED_NEEDLE)
+        self.visible[SPEED_NEEDLE] = True
+        self.light(True)
+        self.assertEqual(({}, True), (self.picture, self.visible[SPEED_NEEDLE]))
+
+    def test_an_echo_without_a_beam_does_not_flicker(self):
+        self.open(*self.slide(DISTANCE_TAPE, 100, 160))
+        self.settle(distance=3)
+        self.assertEqual({}, self.alpha)
+
+    def test_the_beam_of_the_oscilloscope_runs_to_the_right_again_and_again(self):
+        self.open(*self.slide_sideways(PHOSPHOR, 100, 220))
+        seen = []
+        for _ in range(200):
+            self.car(after=0.02)
+            seen.append(self.places[PHOSPHOR].left)
+        self.assertTrue(all(-120 <= left <= 0 for left in seen))
+        jumps = [after - before for before, after in zip(seen, seen[1:]) if after < before]
+        self.assertIn(len(jumps), (2, 3))
+        self.assertLess(max(jumps), -110)
+
     def test_a_screen_without_the_car_keeps_its_parts_with_the_same_ids(self):
         self.open(TRIP, LEFT_FRONT_DOOR)
         self.car(doors=LEFT_FRONT_IS_OPEN)
@@ -231,6 +397,73 @@ class Extras(Helper, unittest.TestCase):
         self.assertGreater(seen[24], 59)
         self.assertEqual(60, seen[-1])
 
+    def test_a_look_can_say_how_far_its_needles_turn(self):
+        self.written = MakerString(b"speed 0 240 165.6 power -84 84 164.6 battery 0 100 164", 0)
+        self.open(DIALS, SPEED_NEEDLE, POWER_NEEDLE, BATTERY_NEEDLE, TEMPERATURE_NEEDLE)
+        for values, angles in ((dict(speed=0, power=-84, battery=0, temperature=-20), (0, 0, 0, 0)), (dict(speed=120, power=0, battery=50, temperature=40), (82.8, 82.3, 82, -110)),
+                               (dict(speed=300, power=99, battery=100, temperature=40), (165.6, 164.6, 164, -110))):
+            self.settle(**values)
+            self.assertEqual(angles, tuple(self.angle[needle] for needle in (SPEED_NEEDLE, POWER_NEEDLE, BATTERY_NEEDLE, TEMPERATURE_NEEDLE)))
+
+    def test_words_a_look_should_not_say_change_nothing(self):
+        for written in (b"", b"speed", b"speed 0 240", b"speed 5 5 90", b"wheel 0 1 2"):
+            self.written = MakerString(written, len(written))
+            self.open(DIALS, SPEED_NEEDLE)
+            self.car(speed=100)
+            self.assertEqual(100, self.angle[SPEED_NEEDLE], written)
+
+    def test_the_hands_of_the_clock_show_the_time(self):
+        self.open(TIME, HOUR_HAND, MINUTE_HAND)
+        for written, hour, minute in ((b"00:00", 0, 0), (b"03:30", 105, 180), (b"17:42", 171, 252)):
+            self.written = MakerString(written, 5)
+            self.car(after=2)
+            self.settle()
+            self.assertEqual((hour, minute), (self.angle[HOUR_HAND], self.angle[MINUTE_HAND]), written)
+
+    def test_the_minute_hand_goes_on_past_the_full_hour(self):
+        self.written = MakerString(b"09:59", 5)
+        self.open(TIME, HOUR_HAND, MINUTE_HAND)
+        self.car()
+        self.written = MakerString(b"10:00", 5)
+        seen = []
+        for _ in range(150):
+            self.car(after=0.02)
+            seen.append(self.angle[MINUTE_HAND])
+        self.assertTrue(all(angle >= 354 or angle < 1 for angle in seen), seen)
+        self.assertEqual(0, seen[-1])
+
+    def slide(self, part, window, strip):
+        self.places[self.window_of(part)] = Place(0, 0, 40, window)
+        self.places[part] = Place(0, 0, 40, strip)
+        return part, self.window_of(part)
+
+    def slide_sideways(self, part, window, strip):
+        self.places[self.window_of(part)] = Place(0, 0, window, 40)
+        self.places[part] = Place(0, 0, strip, 40)
+        return part, self.window_of(part)
+
+    def window_of(self, part):
+        return FIRST_SLIDER_WINDOW + part - HORIZON_BALL
+
+    def test_the_horizon_sinks_with_power_and_rises_while_charging(self):
+        self.open(*self.slide(HORIZON_BALL, 200, 368))
+        for power, top in ((0, -84), (24, -60), (84, 0), (99, 0), (-84, -168)):
+            self.settle(power=power)
+            self.assertEqual(top, self.places[HORIZON_BALL].top, power)
+
+    def test_the_columns_grow_with_their_value(self):
+        """The upper half of a strip is dark and the lower half glows. While charging it is the other way round."""
+        self.open(*self.slide(USING_COLUMN, 100, 200), *self.slide(CHARGING_COLUMN, 100, 200), *self.slide(BATTERY_COLUMN, 300, 600))
+        for power, battery, tops in ((0, 0, (0, -100, 0)), (42, 50, (-50, -100, -150)), (-84, 100, (0, 0, -300))):
+            self.settle(power=power, battery=battery)
+            self.assertEqual(tops, tuple(self.places[part].top for part in (USING_COLUMN, CHARGING_COLUMN, BATTERY_COLUMN)))
+
+    def test_a_strip_without_its_window_is_left_alone(self):
+        self.places[HORIZON_BALL] = Place(0, 0, 40, 368)
+        self.open(HORIZON_BALL, TRIP)
+        self.car(power=24)
+        self.assertEqual(0, self.places[HORIZON_BALL].top)
+
     def test_the_tire_pressure_reads_as_in_the_car(self):
         for written, wanted in (("3.0Bar", "3.0 bar"), ("43Psi", "43 psi"), ("3.0 bar", "3.0 bar"), ("--", "--"), ("", "")):
             text = ctypes.create_string_buffer(16)
@@ -270,9 +503,9 @@ class Starter(unittest.TestCase):
         wanted |= {b"zk_font_deinit", b"zk_font_set_truetype", b"zk_font_init"}
         self.assertEqual(set(), {name.decode() for name in wanted} - self.offers(INTERFACE, DRAWING))
 
-    def test_the_starter_stands_in_front_of_eleven_functions_only(self):
+    def test_the_starter_stands_in_front_of_twelve_functions_only(self):
         makers = {name for name in self.offers(ROOT / "build/starter.so") if name in self.offers(INTERFACE, DRAWING)}
-        self.assertEqual({"_Z34registerProtocolDataUpdateListenerPFvRK13SProtocolDataE", "_Z36unregisterProtocolDataUpdateListenerPFvRK13SProtocolDataE",
+        self.assertEqual({"_Z22SetCarplayDayNightModeh", "_Z34registerProtocolDataUpdateListenerPFvRK13SProtocolDataE", "_Z36unregisterProtocolDataUpdateListenerPFvRK13SProtocolDataE",
                           "_ZN7navibar8onCreateEv", "_ZN7navibar7onClickEP6ZKBase",
                           "_ZN17phonelinkActivity8onCreateEv", "_ZN15daymodeActivity8onCreateEv", "_ZN17nightmodeActivity8onCreateEv",
                           "_ZThn4_N17phonelinkActivity7onTimerEi", "_ZThn4_N15daymodeActivity7onTimerEi", "_ZThn4_N17nightmodeActivity7onTimerEi",

@@ -3,8 +3,8 @@
 #include <stdio.h>
 #include <string.h>
 
-enum { TRIP = 50101, TIME, TEMPERATURE, POWER, CHARGING, ROAD, HORIZON, DOOR_CAR = 50110, LIMIT_WINDOW = 110118 };
-enum { SPEED_NEEDLE = 90101, POWER_NEEDLE, BATTERY_NEEDLE, TEMPERATURE_NEEDLE };
+enum { TRIP = 50101, TIME, TEMPERATURE, POWER, CHARGING, ROAD, HORIZON, DOOR_CAR = 50110, DISTANCE = 50147, FIRST_DISTANCE_MARK = 50151, LIMIT_WINDOW = 110118, NUMBER_WINDOW = 110120 };
+enum { DIALS = 50121, HORIZON_BALL, USING_COLUMN, CHARGING_COLUMN, BATTERY_COLUMN, DISTANCE_TAPE, DISTANCE_PULSE, PHOSPHOR, SLIDER_WINDOW_OF_ITS_PART = 110131 - HORIZON_BALL };
 
 enum {
     CAR_HOLDS_VALUES = 0,
@@ -18,6 +18,7 @@ enum {
     CAR_SPEED_LIMIT = 0x34,
     CAR_UNIT = 0x3C,
     CAR_BATTERY = 0x41,
+    CAR_DISTANCE = 0x48,
     CAR_TEMPERATURE = 0x5C
 };
 enum { VALUES_TEMPERATURE = 0x28, VALUES_TRIP = 0x34, VALUES_UNIT = 0x54 };
@@ -25,12 +26,21 @@ enum { REVERSE = 2, DRIVE = 4 };
 enum { MILES = 1 };
 
 enum { MAKERS_LIMIT_SIGN = 50038 };
-static const int MAKERS_DOORS[] = {50035, 50036, 50037, 50039, 50040, 50041};
+static const struct {
+    int id, id_of_ours;
+    uint8_t open;
+} DOORS[] = {{50035, 50141, 0x80}, {50036, 50142, 0x20}, {50037, 50143, 0x40}, {50039, 50144, 0x10}, {50040, 50145, 0x08}, {50041, 50146, 0x04}};
+enum { DOOR_COUNT = sizeof DOORS / sizeof *DOORS, MOST_DISTANCE_STEPS = 7 };
 static const char TRIP_NAME[] = "\xE5\x8D\x95\xE7\xA8\x8B";
 static const double POWER_LIMIT = 84, CHARGING_LIMIT = 84;
+static const double FULL_ROUND = 360;
 static const double METRES_IN_A_MILE = 1609.344;
 static const double FADE_SECONDS = 0.6, SECONDS_BETWEEN_TEXTS = 1;
-static const double GLIDE_SECONDS = 0.15, CLOSE_IN_DEGREES = 0.1;
+static const double SECONDS_FOR_A_DISTANCE_STEP = 0.12;
+static const double SECONDS_FOR_A_ROUND = 3, SECONDS_FOR_A_TRACE = 1.8, FAINTEST_ECHO = 0.35;
+static const double GLIDE_SECONDS = 0.15, CLOSE_IN_DEGREES = 0.1, CLOSE_IN_POINTS = 0.5;
+static const struct dial SPEED_DIAL = {0, 0, 240, 0, 240}, POWER_DIAL = {-84, 0, 84, -70, 170}, BATTERY_DIAL = {0, 0, 100, 0, -110},
+                         TEMPERATURE_DIAL = {-20, -20, 40, 0, -110};
 
 size_t extras_size(void) { return sizeof(struct extras); }
 
@@ -59,6 +69,32 @@ bool in_gear(const uint8_t *car) {
     return gear >= REVERSE && gear <= DRIVE;
 }
 
+/* A look writes its own dials into a hidden part, each as a name, the lowest and the highest value and the degrees between them. */
+static void read_dials(struct extras *extras, const struct maker *maker, const void *part) {
+    const struct {
+        const char *name;
+        struct dial *dial;
+    } dials[] = {{"speed", &extras->speed_needle.dial}, {"power", &extras->power_needle.dial},
+                 {"battery", &extras->battery_needle.dial}, {"temperature", &extras->temperature_needle.dial}};
+    const struct maker_string *written = part ? maker->get_text(part) : NULL;
+    const char *text = written && written->text ? written->text : "";
+    char name[16];
+    double lowest, highest, degrees;
+    for (int length; sscanf(text, "%15s %lf %lf %lf%n", name, &lowest, &highest, &degrees, &length) == 4; text += length)
+        for (size_t i = 0; highest > lowest && i < sizeof dials / sizeof *dials; i++)
+            if (!strcmp(name, dials[i].name)) *dials[i].dial = (struct dial){lowest, lowest, highest, 0, degrees};
+}
+
+static bool find_slider(struct slider *slider, const struct maker *maker, void *screen, int id) {
+    void *part = maker->find_part(screen, id), *window = maker->find_part(screen, id + SLIDER_WINDOW_OF_ITS_PART);
+    if (!part || !window) return false;
+    const struct place *room = maker->get_place(window);
+    *slider = (struct slider){.part = part, .window = window, .place = *maker->get_place(part)};
+    slider->sideways = slider->place.width > room->width;
+    slider->hidden = slider->sideways ? slider->place.width - room->width : slider->place.height - room->height;
+    return true;
+}
+
 bool find_extras(struct extras *extras, const struct maker *maker, void *screen) {
     memset(extras, 0, sizeof *extras);
     const struct {
@@ -66,9 +102,10 @@ bool find_extras(struct extras *extras, const struct maker *maker, void *screen)
         int id;
     } wanted[] = {{&extras->trip, TRIP}, {&extras->time, TIME}, {&extras->temperature, TEMPERATURE}, {&extras->power, POWER},
                   {&extras->charging, CHARGING}, {&extras->road, ROAD}, {&extras->horizon, HORIZON},
-                  {&extras->door_car, DOOR_CAR},
+                  {&extras->door_car, DOOR_CAR}, {&extras->distance, DISTANCE}, {&extras->radar_beam, RADAR_BEAM},
                   {&extras->speed_needle.part, SPEED_NEEDLE}, {&extras->power_needle.part, POWER_NEEDLE},
-                  {&extras->battery_needle.part, BATTERY_NEEDLE}, {&extras->temperature_needle.part, TEMPERATURE_NEEDLE}};
+                  {&extras->battery_needle.part, BATTERY_NEEDLE}, {&extras->temperature_needle.part, TEMPERATURE_NEEDLE},
+                  {&extras->hour_hand.part, HOUR_HAND}, {&extras->minute_hand.part, MINUTE_HAND}};
     bool any = false;
     for (size_t i = 0; i < sizeof wanted / sizeof *wanted; i++)
         any |= (*wanted[i].part = maker->find_part(screen, wanted[i].id)) != NULL;
@@ -81,13 +118,31 @@ bool find_extras(struct extras *extras, const struct maker *maker, void *screen)
     any |= find_wheels(&extras->outside, &OUTSIDE, maker, screen);
     any |= find_wheels(&extras->power_counter, &POWER_COUNTER, maker, screen);
     any |= find_wheels(&extras->speed_limit, &SPEED_LIMIT, maker, screen);
+    any |= find_wheels(&extras->distance_number, &DISTANCE_NUMBER, maker, screen);
+    any |= find_slider(&extras->horizon_ball, maker, screen, HORIZON_BALL);
+    any |= find_slider(&extras->using_column, maker, screen, USING_COLUMN);
+    any |= find_slider(&extras->charging_column, maker, screen, CHARGING_COLUMN);
+    any |= find_slider(&extras->battery_column, maker, screen, BATTERY_COLUMN);
+    any |= find_slider(&extras->distance_tape, maker, screen, DISTANCE_TAPE);
+    any |= find_slider(&extras->distance_pulse, maker, screen, DISTANCE_PULSE);
+    any |= find_slider(&extras->phosphor, maker, screen, PHOSPHOR);
+    for (int i = 0; i < MOST_DISTANCE_STEPS; i++)
+        any |= (extras->distance_marks[i].part = maker->find_part(screen, FIRST_DISTANCE_MARK + i)) != NULL;
     if (!any) return false;
+    extras->speed_needle.dial = SPEED_DIAL;
+    extras->power_needle.dial = POWER_DIAL;
+    extras->battery_needle.dial = BATTERY_DIAL;
+    extras->temperature_needle.dial = TEMPERATURE_DIAL;
+    read_dials(extras, maker, maker->find_part(screen, DIALS));
     extras->makers_limit_sign = maker->find_part(screen, MAKERS_LIMIT_SIGN);
     extras->limit_window = maker->find_part(screen, LIMIT_WINDOW);
+    extras->number_window = maker->find_part(screen, NUMBER_WINDOW);
     if (extras->power) extras->power_rail = *maker->get_place(extras->power);
     if (extras->charging) extras->charging_rail = *maker->get_place(extras->charging);
-    for (size_t i = 0; extras->door_car && i < sizeof MAKERS_DOORS / sizeof *MAKERS_DOORS; i++)
-        extras->doors[i] = maker->find_part(screen, MAKERS_DOORS[i]);
+    bool ours = false;
+    for (size_t i = 0; i < DOOR_COUNT; i++) ours |= maker->find_part(screen, DOORS[i].id_of_ours) != NULL;
+    for (size_t i = 0; extras->door_car && i < DOOR_COUNT; i++)
+        extras->doors[i] = (struct door){maker->find_part(screen, ours ? DOORS[i].id_of_ours : DOORS[i].id), ours};
     maker->prepare_values(extras->values);
     return true;
 }
@@ -98,23 +153,56 @@ static double share_of(double value, double lowest, double highest) {
 
 static int reach(double value, double limit, int width) { return (int)(share_of(value, 0, limit) * width + 0.5); }
 
-static void show_needle(const struct maker *maker, struct needle *needle, double angle, double gap, bool running) {
+static double angle_on(const struct dial *dial, double value) {
+    return dial->up * share_of(value, dial->rest, dial->highest) + dial->down * share_of(-value, -dial->rest, -dial->lowest);
+}
+
+static void show_needle(const struct maker *maker, struct needle *needle, double value, double gap, bool running) {
     if (!needle->part) return;
+    double angle = angle_on(&needle->dial, value);
     needle->angle = running ? nearer(needle->angle, angle, CLOSE_IN_DEGREES, gap, GLIDE_SECONDS) : angle;
     maker->turn_needle(needle->part, (float)needle->angle);
 }
 
+/* A hand goes on past the full round, never back. */
+static void show_hand(const struct maker *maker, struct needle *hand, double angle, double gap, bool running) {
+    if (!hand->part) return;
+    if (angle < hand->angle) angle += FULL_ROUND;
+    hand->angle = running ? nearer(hand->angle, angle, CLOSE_IN_DEGREES, gap, GLIDE_SECONDS) : angle;
+    if (hand->angle >= FULL_ROUND) hand->angle -= FULL_ROUND;
+    maker->turn_needle(hand->part, (float)hand->angle);
+}
+
 static void show_needles(struct extras *extras, const struct maker *maker, const uint8_t *car, double gap) {
+    show_needle(maker, &extras->speed_needle, read_int(car + CAR_SPEED), gap, extras->running);
+    show_needle(maker, &extras->power_needle, read_int(car + CAR_POWER), gap, extras->running);
+    show_needle(maker, &extras->battery_needle, car[CAR_BATTERY], gap, extras->running);
+    show_needle(maker, &extras->temperature_needle, (int8_t)car[CAR_TEMPERATURE], gap, extras->running);
+    show_hand(maker, &extras->hour_hand, extras->minutes % (12 * 60) * (FULL_ROUND / (12 * 60)), gap, extras->running);
+    show_hand(maker, &extras->minute_hand, extras->minutes % 60 * (FULL_ROUND / 60), gap, extras->running);
+}
+
+static void put(const struct maker *maker, struct slider *slider) {
+    int *edge = slider->sideways ? &slider->place.left : &slider->place.top, at = -(int)(slider->shown + 0.5);
+    if (at == *edge) return;
+    *edge = at;
+    maker->set_place(slider->part, &slider->place);
+}
+
+/* share is how much of the strip beyond its window has slid out, at the left if the strip is wider than its window, otherwise at the top. */
+static void slide(const struct maker *maker, struct slider *slider, double share, double gap, bool running) {
+    if (!slider->part) return;
+    double target = share * slider->hidden;
+    slider->shown = running ? nearer(slider->shown, target, CLOSE_IN_POINTS, gap, GLIDE_SECONDS) : target;
+    put(maker, slider);
+}
+
+static void show_sliders(struct extras *extras, const struct maker *maker, const uint8_t *car, double gap) {
     int power = read_int(car + CAR_POWER);
-    const struct {
-        struct needle *needle;
-        double angle;
-    } needles[] = {{&extras->speed_needle, 240 * share_of(read_int(car + CAR_SPEED), 0, 240)},
-                   {&extras->power_needle, 170 * share_of(power, 0, POWER_LIMIT) - 70 * share_of(-power, 0, CHARGING_LIMIT)},
-                   {&extras->battery_needle, -110 * share_of(car[CAR_BATTERY], 0, 100)},
-                   {&extras->temperature_needle, -110 * share_of((int8_t)car[CAR_TEMPERATURE], -20, 40)}};
-    for (size_t i = 0; i < sizeof needles / sizeof *needles; i++)
-        show_needle(maker, needles[i].needle, needles[i].angle, gap, extras->running);
+    slide(maker, &extras->horizon_ball, share_of(-power, -POWER_LIMIT, CHARGING_LIMIT), gap, extras->running);
+    slide(maker, &extras->using_column, share_of(power, 0, POWER_LIMIT), gap, extras->running);
+    slide(maker, &extras->charging_column, share_of(power, -CHARGING_LIMIT, 0), gap, extras->running);
+    slide(maker, &extras->battery_column, share_of(car[CAR_BATTERY], 0, 100), gap, extras->running);
 }
 
 static void show_bar(const struct maker *maker, void *part, struct place place, int *shown, int width, bool grows_left) {
@@ -148,12 +236,86 @@ static void show_road(struct extras *extras, const struct maker *maker, bool dri
     show_faded(maker, extras->horizon, extras->road_share);
 }
 
-/* The maker's program shows and hides the open doors. They only take on the strength of the car they belong to. */
-static void show_doors(struct extras *extras, const struct maker *maker, bool open, double gap) {
-    if (!extras->door_car || !fade(&extras->doors_share, open, extras, gap)) return;
-    show_faded(maker, extras->door_car, extras->doors_share);
-    for (size_t i = 0; i < sizeof extras->doors / sizeof *extras->doors; i++)
-        if (extras->doors[i]) maker->set_alpha(extras->doors[i], alpha_of(extras->doors_share));
+/* The open doors take on the strength of the car they belong to. The maker's program shows and hides its own,
+ * ours stay until the car has faded out. */
+static void show_doors(struct extras *extras, const struct maker *maker, uint8_t open, double gap) {
+    if (!extras->door_car) return;
+    bool faded = fade(&extras->doors_share, open, extras, gap);
+    if (faded) show_faded(maker, extras->door_car, extras->doors_share);
+    for (size_t i = 0; i < DOOR_COUNT; i++) {
+        const struct door *door = &extras->doors[i];
+        if (!door->part) continue;
+        if (faded) maker->set_alpha(door->part, alpha_of(extras->doors_share));
+        bool visible = open ? open & DOORS[i].open : maker->is_visible(door->part) && extras->doors_share > 0;
+        if (door->ours && visible != maker->is_visible(door->part)) maker->set_visible(door->part, visible);
+    }
+}
+
+static void show_together(const struct maker *maker, void *const *parts, size_t count, bool visible) {
+    for (size_t i = 0; i < count; i++)
+        if (parts[i]) maker->set_visible(parts[i], visible);
+}
+
+/* The distance shares its place with the open doors. It is gone at once when one opens, and back when the car has faded out. */
+static bool make_room(struct extras *extras, const struct maker *maker, bool known) {
+    bool is_free = !extras->doors_share, shown = is_free && known;
+    void *const always[] = {extras->distance, extras->radar_beam, extras->phosphor.window};
+    void *const only_known[] = {extras->distance_tape.window, extras->distance_pulse.window, extras->number_window};
+    if (!extras->running || is_free != extras->window_is_free) show_together(maker, always, sizeof always / sizeof *always, is_free);
+    if (!extras->running || shown != extras->distance_is_shown) show_together(maker, only_known, sizeof only_known / sizeof *only_known, shown);
+    extras->window_is_free = is_free;
+    extras->distance_is_shown = shown;
+    return is_free;
+}
+
+/* The marks light up one after another. */
+static void show_marks(struct extras *extras, const struct maker *maker, int steps, double gap) {
+    double most = extras->running ? gap / SECONDS_FOR_A_DISTANCE_STEP : MOST_DISTANCE_STEPS;
+    double way = steps - extras->distance_steps;
+    extras->distance_steps += way > most ? most : way < -most ? -most : way;
+    if (!extras->window_is_free) extras->distance_steps = 0;
+    for (int i = 0; i < MOST_DISTANCE_STEPS; i++) {
+        struct mark *mark = &extras->distance_marks[i];
+        double light = share_of(extras->distance_steps, i, i + 1);
+        if (extras->running && light == mark->light) continue;
+        show_faded(maker, mark->part, light);
+        mark->light = light;
+    }
+}
+
+static double share_of_round(double seconds, double round) {
+    double rounds = seconds / round;
+    return rounds - (double)(long long)rounds;
+}
+
+/* The echo shines as the beam passes the top, and grows fainter until it comes round again. */
+static void turn_beam(struct extras *extras, const struct maker *maker, double seconds) {
+    if (!extras->radar_beam) return;
+    double turned = share_of_round(seconds, SECONDS_FOR_A_ROUND), left = 1 - turned;
+    maker->turn_needle(extras->radar_beam, (float)(turned * FULL_ROUND));
+    if (extras->distance_tape.part) maker->set_alpha(extras->distance_tape.part, alpha_of(FAINTEST_ECHO + (1 - FAINTEST_ECHO) * left * left));
+}
+
+/* The strip lies over the trace of an oscilloscope. It repeats itself after as many points as it is longer than its window. */
+static void run_beam(struct slider *phosphor, const struct maker *maker, double seconds) {
+    if (!phosphor->part) return;
+    phosphor->shown = (1 - share_of_round(seconds, SECONDS_FOR_A_TRACE)) * phosphor->hidden;
+    put(maker, phosphor);
+}
+
+static void show_distance(struct extras *extras, const struct maker *maker, const uint8_t *car, double seconds, double gap) {
+    int steps = read_int(car + CAR_DISTANCE);
+    if (steps < 0 || steps > MOST_DISTANCE_STEPS) steps = 0;
+    bool is_free = make_room(extras, maker, steps);
+    show_marks(extras, maker, steps, gap);
+    if (!is_free) return;
+    turn_beam(extras, maker, seconds);
+    run_beam(&extras->phosphor, maker, seconds);
+    if (!steps) return;
+    double share = share_of(steps, 1, MOST_DISTANCE_STEPS);
+    slide(maker, &extras->distance_tape, share, gap, extras->running);
+    slide(maker, &extras->distance_pulse, 1 - share, gap, extras->running);
+    roll(&extras->distance_number, &DISTANCE_NUMBER, maker, steps, gap);
 }
 
 /* The maker's program shows and hides the sign, the wheels stand inside it. */
@@ -212,13 +374,15 @@ void show_extras(struct extras *extras, const struct maker *maker, const uint8_t
     show_bar(maker, extras->charging, extras->charging_rail, &extras->charging_width,
              reach(-power, CHARGING_LIMIT, extras->charging_rail.width), true);
     double gap = seconds - extras->last_seconds;
-    show_needles(extras, maker, car, gap);
     show_road(extras, maker, in_gear(car), gap);
-    show_doors(extras, maker, car[CAR_DOORS] != 0, gap);
+    show_doors(extras, maker, car[CAR_DOORS], gap);
+    show_distance(extras, maker, car, seconds, gap);
     if (!extras->running || seconds - extras->texts_seconds >= SECONDS_BETWEEN_TEXTS) {
         extras->texts_seconds = seconds;
         show_texts(extras, maker, car);
     }
+    show_needles(extras, maker, car, gap);
+    show_sliders(extras, maker, car, gap);
     show_counters(extras, maker, car, gap);
     extras->last_seconds = seconds;
     extras->running = true;

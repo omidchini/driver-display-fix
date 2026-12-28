@@ -1,14 +1,16 @@
 /* The display's interface loads this library in place of its own, and gets its own as a dependency.
  * Before the interface opens the chip's line, this puts the relay in between. If that fails, nothing changes.
  * It also stands in front of a few of the interface's functions, to fill the parts our own look adds to its screens,
- * loads the font of that look, lets the sidebar switch to the next look, and sets the colours of the panel.
+ * loads the font of that look, lets the sidebar switch to another look, and sets the colours of the panel.
  */
 #define _GNU_SOURCE
+#include "night.h"
 #include "themes.h"
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <pthread.h>
 #include <signal.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/reboot.h>
@@ -176,13 +178,17 @@ static struct open_screen {
     struct extras extras;
 } screens[4];
 static struct maker maker;
+enum { NIGHT_MODE = 1 };
+static atomic_bool beside_phone_at_night;
 static void (*start_timer)(void *screen, int id, int milliseconds);
 static struct {
     pthread_mutex_t lock;
     uint8_t values[CAR_SIZE];
 } newest = {.lock = PTHREAD_MUTEX_INITIALIZER};
 static listener latest;
-static struct theme_button theme_button;
+static struct theme_picker theme_picker;
+static void *open_sidebar;
+static bool (*is_open)(const void *screen);
 
 static void *interface(void) {
     static void *library;
@@ -210,6 +216,8 @@ static bool know_the_maker(void) {
         {&maker.get_text, "_ZNK10ZKTextView7getTextB5cxx11Ev"},
         {&maker.set_text, "_ZN10ZKTextView7setTextEPKc"},
         {&maker.is_visible, "_ZNK6ZKBase9isVisibleEv"},
+        {&maker.set_picture, "_ZN6ZKBase16setBackgroundPicEPKc"},
+        {&is_open, "_ZNK7BaseApp6isShowEv"},
         {&start_timer, "_ZN7BaseApp13registerTimerEii"},
     };
     return known = interface() && find_all(interface(), wanted, sizeof wanted / sizeof *wanted);
@@ -223,14 +231,15 @@ static void keep_newest(const uint8_t *car) {
     pthread_mutex_unlock(&newest.lock);
 }
 
-static void show_newest(struct extras *extras) {
+static void show_newest(struct open_screen *open) {
     uint8_t car[CAR_SIZE];
     struct timespec time;
     pthread_mutex_lock(&newest.lock);
     memcpy(car, newest.values, sizeof car);
     pthread_mutex_unlock(&newest.lock);
     clock_gettime(CLOCK_MONOTONIC, &time);
-    show_extras(extras, &maker, car, time.tv_sec + time.tv_nsec / 1e9);
+    change_light(&open->extras, &maker, open->screen, beside_phone_at_night);
+    show_extras(&open->extras, &maker, car, time.tv_sec + time.tv_nsec / 1e9);
 }
 
 static void call_maker(const char *function, listener argument) {
@@ -277,11 +286,18 @@ static bool tick(const char *function, void *listener_in_screen, int id) {
     if (id == TICK) {
         void *screen = (char *)listener_in_screen - LISTENER_IN_SCREEN;
         for (struct open_screen *open = screens; open < screens + 4; open++)
-            if (open->own && open->screen == screen) show_newest(&open->extras);
+            if (open->own && open->screen == screen) show_newest(open);
         return true;
     }
     bool (*own)(void *, int) = (bool (*)(void *, int))makers_own(function);
     return own && own(listener_in_screen, id);
+}
+
+/* The maker's program calls this whenever it changes the screen beside the phone between day and night. */
+void _Z22SetCarplayDayNightModeh(uint8_t mode) {
+    beside_phone_at_night = mode == NIGHT_MODE;
+    void (*own)(uint8_t) = (void (*)(uint8_t))makers_own(__func__);
+    if (own) own(mode);
 }
 
 bool _ZThn4_N17phonelinkActivity7onTimerEi(void *screen, int id) { return tick(__func__, screen, id); }
@@ -309,15 +325,18 @@ int SHOW_TIRE(void *values, struct maker_string *which, void *warning, void *par
     return know_the_maker() ? show_tire(&maker, own, values, which, warning, part) : own(values, which, warning, part);
 }
 
-static void notice_gear(const uint8_t *car) { show_theme_button(&theme_button, &maker, car); }
+static void follow_the_sidebar(const uint8_t *car) {
+    if (holds_values(car)) show_theme_picker(&theme_picker, &maker, car, is_open(open_sidebar));
+}
 
 void _ZN7navibar8onCreateEv(void *sidebar) {
-    char folder[256], next[512];
+    char folder[256];
     call_on_create(__func__, sidebar);
-    if (!know_the_maker()) return;
-    call_maker(NAME_OF(UNREGISTER), notice_gear);
-    find_theme_button(&theme_button, &maker, sidebar, folder_of_this_library(folder, sizeof folder) && next_theme(folder, next, sizeof next));
-    if (theme_button.part) call_maker(NAME_OF(REGISTER), notice_gear);
+    if (!know_the_maker() || !folder_of_this_library(folder, sizeof folder)) return;
+    call_maker(NAME_OF(UNREGISTER), follow_the_sidebar);
+    open_sidebar = sidebar;
+    find_theme_picker(&theme_picker, &maker, sidebar, folder);
+    if (theme_picker.button) call_maker(NAME_OF(REGISTER), follow_the_sidebar);
 }
 
 /* The old settings stay in place until the new ones are written completely. */
@@ -332,11 +351,10 @@ static bool use_settings(const char *settings) {
 }
 
 /* After a restart of the interface alone, the phone does not connect again. A trial from memory would not survive more. */
-static void switch_theme(void) {
+static void switch_theme(const char *settings) {
     static bool switching;
-    char folder[256], next[512];
-    if (switching || !folder_of_this_library(folder, sizeof folder) || !next_theme(folder, next, sizeof next)) return;
-    if (!use_settings(next)) return;
+    char folder[256];
+    if (switching || !folder_of_this_library(folder, sizeof folder) || !use_settings(settings)) return;
     switching = true;
     if (strcmp(folder, MEMORY)) {
         reboot(RB_AUTOBOOT);
@@ -350,6 +368,8 @@ static void switch_theme(void) {
 
 void _ZN7navibar7onClickEP6ZKBase(void *sidebar, void *button) {
     void (*own)(void *, void *) = (void (*)(void *, void *))makers_own(__func__);
-    if (theme_button.part && button == theme_button.part) switch_theme();
-    else if (own) own(sidebar, button);
+    const char *chosen;
+    if (!press_theme_picker(&theme_picker, &maker, button, &chosen)) {
+        if (own) own(sidebar, button);
+    } else if (chosen) switch_theme(chosen);
 }
