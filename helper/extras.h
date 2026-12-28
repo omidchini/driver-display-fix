@@ -1,52 +1,31 @@
 #pragma once
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
-struct place {
-    int left, top, width, height;
-};
-
-/* A std::string as the maker's compiler lays it out. */
-struct maker_string {
-    const char *text;
-    size_t size;
-    union {
-        char short_text[16];
-        size_t room;
-    };
-};
-
-struct maker {
-    void *(*find_part)(void *screen, int id);
-    void (*set_visible)(void *part, bool visible);
-    void (*set_alpha)(void *part, uint8_t alpha);
-    void (*set_place)(void *part, const struct place *place);
-    const struct place *(*get_place)(const void *part);
-    void (*prepare_values)(void *values);
-    void (*show_distance)(void *values, struct maker_string *which, void *part);
-    void (*show_temperature)(void *values, void *part);
-    void (*show_time)(void *values, void *part);
-    /* In degrees from where the needle rests. */
-    void (*turn_needle)(void *part, float angle);
-    void (*set_text)(void *part, const char *text);
-    const struct maker_string *(*get_text)(const void *part);
-};
+#include "wheels.h"
 
 struct extras {
     void *trip, *time, *temperature;
     void *power, *charging, *road, *horizon;
-    void *trip_counter, *range_counter;
+    struct wheels odometer, trip_counter, range_counter, clock, speed, battery, outside, speed_limit, power_counter;
+    void *makers_limit_sign, *limit_window;
+    int limit;
     void *door_car, *doors[6];
-    void *speed_needle, *power_needle, *battery_needle, *temperature_needle;
+    struct needle {
+        void *part;
+        double angle;
+    } speed_needle, power_needle, battery_needle, temperature_needle;
     struct place power_rail, charging_rail;
     int power_width, charging_width;
     double road_share, doors_share;
+    int minutes;
     double last_seconds, texts_seconds;
     bool running;
     _Alignas(8) uint8_t values[128];
 };
 
+enum { CAR_SIZE = 0x60 };
+
+/* The interface marks its collection once it has values from the car. */
+bool holds_values(const uint8_t *car);
+bool in_gear(const uint8_t *car);
 /* Whether the screen has any part of ours. Parts it lacks stay out of use. */
 bool find_extras(struct extras *extras, const struct maker *maker, void *screen);
 /* car is the interface's own collection of the car's values. */

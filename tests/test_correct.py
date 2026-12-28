@@ -36,13 +36,14 @@ def tire_message(*kilopascals):
 
 
 def power_message(power, kmh):
-    return message(0x18, (power * 100).to_bytes(4, "big", signed=True) + (kmh * 100).to_bytes(4, "big") + b"\x01")
+    """The chip sends the speed twice: as the angle of the maker's needle, 1.2 degrees for each km/h, and in digits."""
+    return message(0x18, (power * 100).to_bytes(4, "big", signed=True) + (kmh * 120).to_bytes(4, "big") + bytes([kmh]))
 
 
 def setUpModule():
     LIBRARY.parent.mkdir(exist_ok=True)
     subprocess.run([sys.executable, "-m", "ziglang", "cc", "-O2", "-Wall", "-Wextra", "-Werror", "-shared",
-                    "-o", str(LIBRARY), str(ROOT / "helper" / "correct.c")], check=True)
+                    "-o", str(LIBRARY), *(str(ROOT / "helper" / source) for source in ("correct.c", "message.c"))], check=True)
 
 
 class Remembered(ctypes.Structure):
@@ -70,8 +71,10 @@ class Correct(unittest.TestCase):
         self.library.remember(self.state, ctypes.byref(Remembered(metres, tires)))
 
     def test_battery_follows_the_range(self):
-        self.correct(range_message(153))
-        self.assertEqual([("battery_percent", 46)], list(values(self.correct(battery_message(100)))))
+        """What the car's own app said at each range, in miles."""
+        for miles, percent in ((115, 35), (148, 45), (153, 46), (195, 59), (241, 72), (267, 80)):
+            self.correct(range_message(miles))
+            self.assertEqual([("battery_percent", percent)], list(values(self.correct(battery_message(100)))), miles)
 
     def test_battery_stays_at_100_on_a_range_above_the_expected_full_range(self):
         self.correct(range_message(340))
@@ -135,10 +138,16 @@ class Correct(unittest.TestCase):
             corrected = self.correct(off)
         self.assertEqual(message(0x18, bytes(9)), corrected)
 
-    def test_a_real_speed_reaches_the_needle_unchanged(self):
-        for kmh, digits in ((50, 50), (237, 237), (255, 255)):
-            (_, payload), = messages(self.correct(message(0x18, bytes(4) + (kmh * 100).to_bytes(4, "big") + bytes([digits]))))
-            self.assertEqual((kmh * 100, digits), (int.from_bytes(payload[4:8], "big"), payload[8]))
+    def test_the_needle_stands_at_the_speed_in_digits(self):
+        for kmh in (1, 30, 50, 130, 200, 255):
+            (_, payload), = messages(self.correct(power_message(0, kmh)))
+            self.assertEqual((kmh * 100, kmh), (int.from_bytes(payload[4:8], "big"), payload[8]))
+
+    def test_power_moves_smoothly_although_the_speed_comes_in_whole_numbers(self):
+        for change in (0.35, -0.35):
+            with self.subTest(change):
+                shown = self.drive([int(60 + change * i) for i in range(120)])[60:]
+                self.assertLessEqual(max(abs(after - before) for before, after in zip(shown, shown[1:])), 2)
 
     def test_steady_motorway_speed_needs_moderate_power(self):
         self.assertTrue(5 <= self.drive([120] * 100)[-1] <= 20)

@@ -1,7 +1,7 @@
 # Driver display fix
 
 Corrects the wrong values an Onlysay 10-inch add-on driver display shows in a Tesla Model 3 or Y since the car updates of
-late 2026, and gives it dials of your own. Everything runs from a USB stick. Pull the stick out, restart the display, and it
+late 2026, and gives it dials of your own, which you can switch in the display's sidebar. Everything runs from a USB stick. Pull the stick out, restart the display, and it
 starts the way its maker built it.
 
 ![The plain example look by day and by night, with example values](docs/plain_look.png)
@@ -24,6 +24,7 @@ starts the way its maker built it.
 | Power | Jumps between both ends of the scale | Estimated from the speed |
 | Mileage | An old value whenever the car is parked | The last right value the car sent; it never goes back |
 | Speed | 237 km/h while the car is switched off | 0 |
+| Colours | Washed out | As strong as you like, if you set them |
 | Tires | 0 until the car has driven | The last known pressure until a new one arrives |
 | Phone link | The display takes the phone's address back after 30 seconds | The phone keeps it for 10 days |
 
@@ -102,22 +103,24 @@ Keep this folder. The look is built from it.
 The battery value is worked out from the range, so the program has to know the range at 100 %. Read the car's battery percentage
 and the display's range at the same moment, best above 50 %, and calculate:
 
-    range in miles / battery percentage x 100          (kilometres / 1.609 = miles)
+    range in miles / (battery percentage - 1.7) x 98.3          (kilometres / 1.609 = miles)
 
-For example 153 miles at 46.3 % are 330.5. Open `helper\correct.c` in an editor and put your number into this line:
+For example 241 miles at 72 % are 337. Open `helper\correct.c` in an editor and put your number in place of 336.2:
 
 ```c
-static const double FULL_RANGE_MILES = 330.5;
+static const double FULL_RANGE_MILES = 336.2, PERCENT_LEFT_AT_NO_RANGE = 1.7;
 ```
 
 ### 5. Build
 
 ```powershell
 .venv\Scripts\python tools\plain.py captures\display\ui "C:\Program Files\Google\Chrome\Application\chrome.exe"
+.venv\Scripts\python tools\sidebar.py captures\display\ui "C:\Program Files\Google\Chrome\Application\chrome.exe"
 .venv\Scripts\python tools\build_helper.py captures\display\EasyUI.cfg
 ```
 
-The first line draws the example look. Leave it out if you want to keep the maker's look and only correct the values.
+The first line draws the example look, the second the maker's look with a button for switching. Leave both out if you want to keep the
+maker's look and only correct the values.
 
 ### 6. Try it without the stick
 
@@ -143,13 +146,16 @@ Compare battery, range and mileage with the car's own screen. If a value is wron
    If it says `GPT`, use another stick or convert it to MBR first. Converting erases it.
 2. In Explorer, right-click the stick, choose **Format** and pick **FAT32**. This erases everything on it, so make sure it is the
    right one.
-3. Copy the files, with your own drive letter in the first line. For the corrected values **and** the example look:
+3. Copy the files, with your own drive letter in the first line. For the corrected values **and** both looks:
 
    ```powershell
    $stick = "E:"
-   Copy-Item build\stick\relay, build\stick\starter.so, build\plain\stick\EasyUI.cfg "$stick\"
-   mkdir "$stick\plain"
-   Copy-Item build\plain\ui "$stick\plain\ui" -Recurse
+   Copy-Item build\stick\* "$stick\" -Recurse
+   Copy-Item build\stick\looks\plain.cfg "$stick\EasyUI.cfg"
+   foreach ($look in "plain", "original") {
+       mkdir "$stick\$look"
+       Copy-Item "build\$look\ui" "$stick\$look\ui" -Recurse
+   }
    ```
 
    For the corrected values with the maker's look, this is enough:
@@ -159,13 +165,29 @@ Compare battery, range and mileage with the car's own screen. If a value is wron
    Copy-Item build\stick\relay, build\stick\starter.so, build\stick\EasyUI.cfg "$stick\"
    ```
 
-4. Eject the stick in Windows before you pull it out.
+4. If the colours look washed out, you can make them stronger. Try numbers while the display runs, in the order brightness, contrast,
+   hue and saturation, each from 0 to 100. The maker's are `45 50 50 50`, and a restart brings them back:
+
+   ```powershell
+   .venv\Scripts\python tools\trial.py adb 192.0.2.10 colours 42 50 50 100
+   ```
+
+   To keep yours, put them on the stick:
+
+   ```powershell
+   Copy-Item build\stick\colours "$stick\"
+   Set-Content "$stick\colours.txt" "42 50 50 100"
+   ```
+
+5. Eject the stick in Windows before you pull it out.
 
 ### 8. Start with the stick
 
 1. While parked, plug the stick into the display and restart the display.
 2. Compare battery, range and mileage with the car's screen again.
 3. Leave the stick in. Everything runs from it.
+4. To switch the look, swipe the sidebar in from the right and press **THEME**. The button is only there in P. The display restarts,
+   and the phone connects again.
 
 ### If something goes wrong
 
@@ -173,6 +195,7 @@ Compare battery, range and mileage with the car's own screen. If a value is wron
 |---|---|
 | The maker's look and wrong values | The stick was not read in time or its files are not at the top. Restart the display once, then check step 7 |
 | A dark or stuck screen | Pull out the stick and restart the display. It starts the maker's way |
+| No **THEME** button | The car is not in P, or the stick holds only one look. Check step 7 |
 | A battery value that is always too high or too low | Do step 4 again, build, and copy `relay` to the stick again |
 | The PC does not reach the display | Switch the display's Wi-Fi off and on, with Bluetooth off on your phone, then `adb connect` again |
 
@@ -183,10 +206,11 @@ longer phone address time.
 
 ## What is not proven yet
 
-- A longer drive with the correction for speed and mileage.
+- The power value. It moves with the car, but nobody has compared it with the real one.
+- The battery value to the point. On one car it was never more than 1 point off, between 33 and 80 %; below that
+  nobody has checked it.
 - The plain example look on a real display. It passes the tests on the PC, and the same building blocks run on the display in
   another look.
-- A start after the car has cut the power. If the maker's look comes up, the stick was read too late; restart the display once.
 - Any display or car other than the one this was made for.
 
 ## Your own look, and all the details

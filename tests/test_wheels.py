@@ -1,0 +1,212 @@
+import pathlib
+import sys
+import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+
+from tests import test_extras
+from tests.test_extras import MakerString, Place, TIME
+
+ODOMETER, TRIP, RANGE, CLOCK, SPEED, BATTERY, OUTSIDE, LIMIT, POWER = range(50201, 50291, 10)
+MAKERS_LIMIT_SIGN, LIMIT_WINDOW = 50038, 110118
+LIBRARY = test_extras.ROOT / "build" / "wheels.dll"
+HEIGHT = 40
+CELLS = {CLOCK: 4, CLOCK + 2: 7, OUTSIDE: 2, POWER: 2}
+TICK = 0.02
+
+
+def setUpModule():
+    test_extras.build(LIBRARY)
+
+
+class Wheels(test_extras.Helper, unittest.TestCase):
+    """Every wheel is a strip of numbers that slides behind a window as high as one number."""
+    built = LIBRARY
+
+    def fit(self, first, count, *others):
+        self.wheels = [first + number for number in range(count)]
+        for wheel in self.wheels:
+            self.places[wheel] = Place(0, 0, 26, HEIGHT * CELLS.get(wheel, 11))
+        self.open(*self.wheels, *others)
+
+    def shown_by_wheels(self):
+        return [round(-self.places[wheel].top / HEIGHT, 2) for wheel in self.wheels]
+
+    def settle(self, **car):
+        for _ in range(300):
+            self.car(after=TICK, **car)
+
+    def test_the_odometer_stands_at_its_value_at_once(self):
+        self.fit(ODOMETER, 7)
+        self.car(odometer=41_362_200)
+        self.assertEqual([0, 4, 1, 3, 6, 2, 2], self.shown_by_wheels())
+
+    def test_the_odometer_never_shows_a_kilometre_the_car_has_not_driven(self):
+        self.fit(ODOMETER, 7)
+        self.car(odometer=41_362_899)
+        self.assertEqual([0, 4, 1, 3, 6, 2], self.shown_by_wheels()[:6])
+
+    def test_a_full_wheel_takes_the_next_one_along(self):
+        self.fit(ODOMETER, 7)
+        self.car(odometer=29_999_950)
+        self.assertEqual([0, 2.5, 9.5, 9.5, 9.5, 9.5, 9.5], self.shown_by_wheels())
+        self.settle(odometer=30_000_000)
+        self.assertEqual([0, 3, 0, 0, 0, 0, 0], self.shown_by_wheels())
+
+    def test_the_trip_rolls_its_tenths_all_the_time(self):
+        self.fit(TRIP, 5)
+        self.car(trip=12_345)
+        self.assertEqual([0, 0, 1, 2, 3.45], self.shown_by_wheels())
+        self.fit(TRIP, 5)
+        self.car(trip=1_000_000)
+        self.assertEqual([1, 0, 0, 0, 0], self.shown_by_wheels())
+        self.fit(TRIP, 5)
+        self.car(trip=10_000_000)
+        self.assertEqual([0, 0, 0, 0, 0], self.shown_by_wheels())
+
+    def test_the_range_keeps_its_zeros(self):
+        """The car sends miles."""
+        for left, wheels in ((0, [0, 0, 0]), (54, [0, 8, 7]), (139, [2, 2, 4]), (800, [9, 9, 9])):
+            self.fit(RANGE, 3)
+            self.car(left=left)
+            self.assertEqual(wheels, self.shown_by_wheels(), left)
+
+    def test_counters_follow_the_unit_of_the_car(self):
+        for first, count, wheels in ((ODOMETER, 7, [0, 1, 8, 6, 4, 1, 1]), (TRIP, 5, [0, 0, 1, 0, 0]), (RANGE, 3, [2, 0, 0])):
+            self.fit(first, count)
+            self.car(odometer=30_000_000, trip=16_094, left=200, miles=1)
+            self.assertEqual(wheels, [int(shown) for shown in self.shown_by_wheels()])
+
+    def test_a_change_rolls_and_then_stands_still(self):
+        self.fit(RANGE, 3)
+        self.car(left=139)
+        seen = []
+        for _ in range(100):
+            self.car(left=138, after=TICK)
+            seen.append(self.shown_by_wheels()[-1])
+        self.assertEqual(sorted(seen, reverse=True), seen)
+        self.assertGreater(len(set(seen)), 10)
+        self.assertEqual([2, 2, 2], self.shown_by_wheels())
+        self.assertEqual(1, len(set(seen[-10:])))
+
+    def test_a_large_change_does_not_spin(self):
+        """A reset trip, a charged battery."""
+        self.fit(TRIP, 5)
+        self.car(trip=80_000)
+        self.car(trip=0, after=TICK)
+        self.assertEqual([0, 0, 0, 0, 0], self.shown_by_wheels())
+
+    def test_the_speed_rolls_and_keeps_its_zeros(self):
+        self.fit(SPEED, 3)
+        for speed, wheels in ((0, [0, 0, 0]), (5, [0, 0, 5]), (87, [0, 8, 7]), (130, [1, 3, 0])):
+            self.settle(speed=speed)
+            self.assertEqual(wheels, self.shown_by_wheels(), speed)
+
+    def test_the_speed_is_right_again_within_half_a_second(self):
+        self.fit(SPEED, 3)
+        self.car(speed=99)
+        seen = []
+        for _ in range(25):
+            self.car(speed=100, after=TICK)
+            seen.append(self.shown_by_wheels()[-1])
+        self.assertGreater(len(set(seen)), 5)
+        self.assertEqual([1, 0, 0], [round(shown, 1) % 10 for shown in self.shown_by_wheels()])
+
+    def test_the_battery_rolls(self):
+        self.fit(BATTERY, 3)
+        for battery, wheels in ((100, [1, 0, 0]), (99, [0, 9, 9]), (7, [0, 0, 7])):
+            self.settle(battery=battery)
+            self.assertEqual(wheels, self.shown_by_wheels())
+
+    def test_a_minus_rolls_in_front_of_the_frost(self):
+        self.fit(OUTSIDE, 3)
+        for degrees, wheels in ((9, [0, 0, 9]), (0, [0, 0, 0]), (-1, [1, 0, 1]), (-12, [1, 1, 2]), (31, [0, 3, 1])):
+            self.settle(temperature=degrees)
+            self.assertEqual(wheels, self.shown_by_wheels(), degrees)
+
+    def test_the_power_has_a_minus_while_charging(self):
+        self.fit(POWER, 3)
+        for power, wheels in ((0, [0, 0, 0]), (41, [0, 4, 1]), (-7, [1, 0, 7]), (-84, [1, 8, 4])):
+            self.settle(power=power)
+            self.assertEqual(wheels, self.shown_by_wheels(), power)
+
+    def test_the_speed_limit_comes_and_goes_with_the_makers_sign(self):
+        self.fit(LIMIT, 3, MAKERS_LIMIT_SIGN, LIMIT_WINDOW)
+        self.car()
+        self.assertFalse(self.visible[LIMIT_WINDOW])
+        self.visible[MAKERS_LIMIT_SIGN] = True
+        self.settle(limit=50)
+        self.assertEqual((True, [0, 5, 0]), (self.visible[LIMIT_WINDOW], self.shown_by_wheels()))
+        self.settle(limit=130)
+        self.assertEqual([1, 3, 0], self.shown_by_wheels())
+
+    def test_the_last_speed_limit_stands_until_the_sign_goes(self):
+        """The interface hides it five seconds after the car has no limit any more."""
+        self.fit(LIMIT, 3, MAKERS_LIMIT_SIGN, LIMIT_WINDOW)
+        self.visible[MAKERS_LIMIT_SIGN] = True
+        self.settle(limit=50)
+        self.settle(limit=0)
+        self.assertEqual((True, [0, 5, 0]), (self.visible[LIMIT_WINDOW], self.shown_by_wheels()))
+        self.visible[MAKERS_LIMIT_SIGN] = False
+        self.car(limit=0)
+        self.assertFalse(self.visible[LIMIT_WINDOW])
+
+    def test_the_clock_turns_slowly_enough_to_be_seen(self):
+        self.fit(CLOCK, 4, TIME)
+        self.clock("17:42")
+        self.clock("17:43", after=TICK)
+        while self.shown_by_wheels()[-1] == 2:
+            self.car(after=TICK)
+        seen = []
+        while self.shown_by_wheels()[-1] < 2.9:
+            self.car(after=TICK)
+            seen.append(self.shown_by_wheels()[-1])
+        self.assertGreater(len(seen) * TICK, 1)
+        self.settle()
+        self.assertEqual([1, 7, 4, 3], self.shown_by_wheels())
+
+    def clock(self, text, after=1):
+        self.written = MakerString(text.encode(), len(text))
+        self.car(after=after)
+
+    def test_the_clock_shows_what_the_interface_writes(self):
+        self.fit(CLOCK, 4, TIME)
+        self.clock("17:42")
+        self.assertEqual([1, 7, 4, 2], self.shown_by_wheels())
+
+    def test_the_clock_rolls_into_the_next_hour(self):
+        self.fit(CLOCK, 4, TIME)
+        self.clock("19:59")
+        self.clock("20:00")
+        halfway = self.shown_by_wheels()
+        for shown, first, last in zip(halfway, (1, 9, 5, 9), (2, 10, 6, 10)):
+            self.assertTrue(first < shown < last, halfway)
+        self.settle()
+        self.assertEqual([2, 0, 0, 0], self.shown_by_wheels())
+
+    def test_the_clock_jumps_at_midnight(self):
+        """The wheel for the hours would have to pass 4 to 9."""
+        self.fit(CLOCK, 4, TIME)
+        self.clock("23:59")
+        self.clock("00:00")
+        self.assertEqual([0, 0, 0, 0], self.shown_by_wheels())
+
+    def test_a_clock_without_a_time_is_left_alone(self):
+        self.fit(CLOCK, 4, TIME)
+        self.clock("")
+        self.assertEqual([0, 0, 0, 0], self.shown_by_wheels())
+
+    def test_a_wheel_moves_only_when_it_shows_something_new(self):
+        self.fit(ODOMETER, 7)
+        self.car(odometer=41_362_200)
+        self.moves = 0
+        self.settle(odometer=41_362_200)
+        self.assertEqual(0, self.moves)
+
+    def test_part_of_a_counter_is_not_enough(self):
+        self.places[RANGE] = Place(0, 0, 26, HEIGHT * 11)
+        self.assertFalse(self.open(RANGE))
+
+
+if __name__ == "__main__":
+    unittest.main()

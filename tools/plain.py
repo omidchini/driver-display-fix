@@ -1,6 +1,6 @@
 """Builds the plain example look into build/plain/ui from the maker's own screens. A pattern for looks of your own.
 
-It redraws the two full-width screens and leaves the panel beside Android Auto and CarPlay as the maker built it.
+It redraws the two full-width screens and the sidebar, and leaves the panel beside Android Auto and CarPlay as the maker built it.
 
 Usage: python tools/plain.py <the display's own ui folder> <Chrome program>
 """
@@ -10,6 +10,7 @@ from PIL import Image
 
 from layout import parts, place
 from looks import MIDDLE, RIGHT, Look, add, cover_pages, keep_in_place, signs, text
+from sidebar import build_sidebar, sidebar_drawings
 
 LOOK, OWN = Look("plain"), "plain"
 NOTHING = f"{OWN}/nothing.png"
@@ -69,6 +70,7 @@ def drawings():
             yield f"{OWN}/{mode}/{letter}.png", 4 * GEAR, GEAR, gears(letter, theme)
     for name, (_, _, width, height), colour in (("power", POWER_RAIL, POWER), ("charging", CHARGING_RAIL, CHARGING)):
         yield f"{OWN}/{name}.png", width, height, rail((0, 0, width, height), colour)
+    yield from sidebar_drawings(OWN)
 
 
 def written_with(part, mode, letters, size, left, top, room=1):
@@ -112,7 +114,8 @@ def main(maker, chrome):
         LOOK.save(Image.new("RGBA", (4, 4)), NOTHING)
         LOOK.cut_covers(OWN, THEMES)
 
-    LOOK.build(maker, draw, {"daymode": lambda screen: build(screen, "Day"), "nightmode": lambda screen: build(screen, "Night")})
+    LOOK.build(maker, draw, {"daymode": lambda screen: build(screen, "Day"), "nightmode": lambda screen: build(screen, "Night"),
+                             "navibar": lambda screen: build_sidebar(screen, OWN)})
 
 
 if __name__ == "__main__":

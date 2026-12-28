@@ -1,15 +1,17 @@
 /* The display's interface loads this library in place of its own, and gets its own as a dependency.
  * Before the interface opens the chip's line, this puts the relay in between. If that fails, nothing changes.
  * It also stands in front of a few of the interface's functions, to fill the parts our own look adds to its screens,
- * and loads the font of that look.
+ * loads the font of that look, lets the sidebar switch to the next look, and sets the colours of the panel.
  */
 #define _GNU_SOURCE
-#include "extras.h"
+#include "themes.h"
 #include <dlfcn.h>
 #include <fcntl.h>
+#include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/reboot.h>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
@@ -18,7 +20,12 @@
 #define LINE "/dev/ttyS1"
 #define CHIP_LINE "/dev/ttyS1.chip"
 #define CORRECTED_LINE "/dev/ttyS1.corrected"
-#define RELAY "/tmp/relay"
+#define MEMORY "/tmp"
+#define RELAY MEMORY "/relay"
+#define RESTART MEMORY "/restart"
+#define COLOURS MEMORY "/colours"
+#define COLOUR_NUMBERS "colours.txt"
+#define NEW_SETTINGS SETTINGS ".new"
 #define REMEMBERED "/data/odometer"
 #define PHONE_ADDRESSES "/data/udhcpd.conf"
 #define LOOK_FONT "font.ttf"
@@ -27,6 +34,8 @@
 #define SHORT_LEASE "option  lease 30 \n"
 
 enum { SECONDS_TO_WATCH_PHONE_ADDRESSES = 120 };
+enum { TICK = 90, TICK_MILLISECONDS = 20 };
+enum { LISTENER_IN_SCREEN = 4 };
 
 struct wanted {
     void *function;
@@ -85,11 +94,22 @@ static void watch_phone_addresses(void) {
     _exit(0);
 }
 
-static int next_to_this_library(const char *name, char *path, size_t size) {
+static int folder_of_this_library(char *folder, size_t size) {
     Dl_info library;
-    if (!dladdr((void *)next_to_this_library, &library)) return 0;
+    if (!dladdr((void *)folder_of_this_library, &library)) return 0;
     const char *end = strrchr(library.dli_fname, '/');
-    return end && snprintf(path, size, "%.*s/%s", (int)(end - library.dli_fname), library.dli_fname, name) < (int)size;
+    return end && snprintf(folder, size, "%.*s", (int)(end - library.dli_fname), library.dli_fname) < (int)size;
+}
+
+static int next_to_this_library(const char *name, char *path, size_t size) {
+    char folder[256];
+    return folder_of_this_library(folder, sizeof folder) && snprintf(path, size, "%s/%s", folder, name) < (int)size;
+}
+
+/* The program runs from memory, because the stick may be pulled out. */
+static int bring_into_memory(const char *name, const char *program) {
+    char path[256];
+    return next_to_this_library(name, path, sizeof path) && (!strcmp(path, program) || copy(path, program));
 }
 
 static bool find_all(void *library, const struct wanted *wanted, size_t count) {
@@ -126,13 +146,22 @@ static void use_the_font_of_the_look(void) {
     load_fonts();
 }
 
+/* The interface sets the maker's brightness once while it starts, so this program tries for some seconds. */
+static void set_the_colours(void) {
+    char numbers[256];
+    if (!next_to_this_library(COLOUR_NUMBERS, numbers, sizeof numbers) || access(numbers, R_OK)) return;
+    if (!bring_into_memory("colours", COLOURS) || fork()) return;
+    leave_the_interface();
+    execl(COLOURS, COLOURS, "start", numbers, (char *)NULL);
+    _exit(127);
+}
+
 __attribute__((constructor)) static void start(void) {
-    char relay[256];
     watch_phone_addresses();
+    set_the_colours();
     use_the_font_of_the_look();
     if (!access(CHIP_LINE, F_OK)) return;
-    if (!next_to_this_library("relay", relay, sizeof relay)) return;
-    if (strcmp(relay, RELAY) && !copy(relay, RELAY)) return;
+    if (!bring_into_memory("relay", RELAY)) return;
     start_relay();
     for (int tries = 0; tries < 50 && access(CORRECTED_LINE, F_OK); tries++) usleep(20000);
     if (access(CORRECTED_LINE, F_OK) || rename(LINE, CHIP_LINE)) return;
@@ -143,10 +172,17 @@ typedef void (*listener)(const uint8_t *car);
 
 static struct open_screen {
     listener own;
+    void *screen;
     struct extras extras;
 } screens[4];
 static struct maker maker;
+static void (*start_timer)(void *screen, int id, int milliseconds);
+static struct {
+    pthread_mutex_t lock;
+    uint8_t values[CAR_SIZE];
+} newest = {.lock = PTHREAD_MUTEX_INITIALIZER};
 static listener latest;
+static struct theme_button theme_button;
 
 static void *interface(void) {
     static void *library;
@@ -173,15 +209,28 @@ static bool know_the_maker(void) {
         {&maker.turn_needle, "_ZN9ZKPointer14setTargetAngleEf"},
         {&maker.get_text, "_ZNK10ZKTextView7getTextB5cxx11Ev"},
         {&maker.set_text, "_ZN10ZKTextView7setTextEPKc"},
+        {&maker.is_visible, "_ZNK6ZKBase9isVisibleEv"},
+        {&start_timer, "_ZN7BaseApp13registerTimerEii"},
     };
     return known = interface() && find_all(interface(), wanted, sizeof wanted / sizeof *wanted);
 }
 
-static void show_all(const uint8_t *car) {
+/* The car's values arrive on a thread of their own, while everything on a screen moves on the thread that draws it. */
+static void keep_newest(const uint8_t *car) {
+    if (!holds_values(car)) return;
+    pthread_mutex_lock(&newest.lock);
+    memcpy(newest.values, car, sizeof newest.values);
+    pthread_mutex_unlock(&newest.lock);
+}
+
+static void show_newest(struct extras *extras) {
+    uint8_t car[CAR_SIZE];
     struct timespec time;
+    pthread_mutex_lock(&newest.lock);
+    memcpy(car, newest.values, sizeof car);
+    pthread_mutex_unlock(&newest.lock);
     clock_gettime(CLOCK_MONOTONIC, &time);
-    for (struct open_screen *screen = screens; screen < screens + 4; screen++)
-        if (screen->own) show_extras(&screen->extras, &maker, car, time.tv_sec + time.tv_nsec / 1e9);
+    show_extras(extras, &maker, car, time.tv_sec + time.tv_nsec / 1e9);
 }
 
 static void call_maker(const char *function, listener argument) {
@@ -200,31 +249,54 @@ void REGISTER(listener own) {
     call_maker(NAME_OF(REGISTER), own);
 }
 
-/* While show_all is not registered it does not run either, because the interface registers and calls under one lock. */
-static void change_screen(listener own, void *created) {
-    struct open_screen *slot = NULL;
-    for (struct open_screen *screen = screens; screen < screens + 4; screen++)
-        if (screen->own == own || (created && !slot && !screen->own)) slot = screen;
-    if (!slot) return;
-    call_maker(NAME_OF(UNREGISTER), show_all);
-    slot->own = created && find_extras(&slot->extras, &maker, created) ? own : NULL;
-    for (struct open_screen *screen = screens; screen < screens + 4; screen++)
-        if (screen->own) {
-            call_maker(NAME_OF(REGISTER), show_all);
-            break;
-        }
+static struct open_screen *free_place(void) {
+    for (struct open_screen *open = screens; open < screens + 4; open++)
+        if (!open->own) return open;
+    return NULL;
+}
+
+static void open_screen(listener own, void *screen) {
+    static bool listening;
+    struct open_screen *slot = free_place();
+    if (!slot || !find_extras(&slot->extras, &maker, screen)) return;
+    slot->own = own;
+    slot->screen = screen;
+    if (!listening) call_maker(NAME_OF(REGISTER), keep_newest);
+    listening = true;
+    start_timer(screen, TICK, TICK_MILLISECONDS);
 }
 
 void UNREGISTER(listener own) {
     call_maker(NAME_OF(UNREGISTER), own);
-    if (own) change_screen(own, NULL);
+    for (struct open_screen *open = screens; own && open < screens + 4; open++)
+        if (open->own == own) *open = (struct open_screen){0};
+}
+
+/* Answers whether the timer goes on, as the maker's own function does. */
+static bool tick(const char *function, void *listener_in_screen, int id) {
+    if (id == TICK) {
+        void *screen = (char *)listener_in_screen - LISTENER_IN_SCREEN;
+        for (struct open_screen *open = screens; open < screens + 4; open++)
+            if (open->own && open->screen == screen) show_newest(&open->extras);
+        return true;
+    }
+    bool (*own)(void *, int) = (bool (*)(void *, int))makers_own(function);
+    return own && own(listener_in_screen, id);
+}
+
+bool _ZThn4_N17phonelinkActivity7onTimerEi(void *screen, int id) { return tick(__func__, screen, id); }
+bool _ZThn4_N15daymodeActivity7onTimerEi(void *screen, int id) { return tick(__func__, screen, id); }
+bool _ZThn4_N17nightmodeActivity7onTimerEi(void *screen, int id) { return tick(__func__, screen, id); }
+
+static void call_on_create(const char *function, void *screen) {
+    void (*own)(void *) = (void (*)(void *))makers_own(function);
+    if (own) own(screen);
 }
 
 static void create(const char *function, void *screen) {
-    void (*own)(void *) = (void (*)(void *))makers_own(function);
     latest = NULL;
-    if (own) own(screen);
-    if (latest && know_the_maker()) change_screen(latest, screen);
+    call_on_create(function, screen);
+    if (latest && know_the_maker()) open_screen(latest, screen);
 }
 
 void _ZN17phonelinkActivity8onCreateEv(void *screen) { create(__func__, screen); }
@@ -235,4 +307,49 @@ int SHOW_TIRE(void *values, struct maker_string *which, void *warning, void *par
     makers_show_tire own = (makers_show_tire)makers_own(NAME_OF(SHOW_TIRE));
     if (!own) return 0;
     return know_the_maker() ? show_tire(&maker, own, values, which, warning, part) : own(values, which, warning, part);
+}
+
+static void notice_gear(const uint8_t *car) { show_theme_button(&theme_button, &maker, car); }
+
+void _ZN7navibar8onCreateEv(void *sidebar) {
+    char folder[256], next[512];
+    call_on_create(__func__, sidebar);
+    if (!know_the_maker()) return;
+    call_maker(NAME_OF(UNREGISTER), notice_gear);
+    find_theme_button(&theme_button, &maker, sidebar, folder_of_this_library(folder, sizeof folder) && next_theme(folder, next, sizeof next));
+    if (theme_button.part) call_maker(NAME_OF(REGISTER), notice_gear);
+}
+
+/* The old settings stay in place until the new ones are written completely. */
+static bool use_settings(const char *settings) {
+    char now[256], new[256];
+    if (!next_to_this_library(SETTINGS, now, sizeof now) || !next_to_this_library(NEW_SETTINGS, new, sizeof new)) return false;
+    if (!copy(settings, new)) return false;
+    sync();
+    if (rename(new, now)) return false;
+    sync();
+    return true;
+}
+
+/* After a restart of the interface alone, the phone does not connect again. A trial from memory would not survive more. */
+static void switch_theme(void) {
+    static bool switching;
+    char folder[256], next[512];
+    if (switching || !folder_of_this_library(folder, sizeof folder) || !next_theme(folder, next, sizeof next)) return;
+    if (!use_settings(next)) return;
+    switching = true;
+    if (strcmp(folder, MEMORY)) {
+        reboot(RB_AUTOBOOT);
+        return;
+    }
+    if (fork()) return;
+    leave_the_interface();
+    execl(RESTART, RESTART, (char *)NULL);
+    _exit(127);
+}
+
+void _ZN7navibar7onClickEP6ZKBase(void *sidebar, void *button) {
+    void (*own)(void *, void *) = (void (*)(void *, void *))makers_own(__func__);
+    if (theme_button.part && button == theme_button.part) switch_theme();
+    else if (own) own(sidebar, button);
 }

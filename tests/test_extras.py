@@ -7,7 +7,8 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LIBRARY = ROOT / "build" / "extras.dll"
-TRIP, TIME, TEMPERATURE, POWER, CHARGING, ROAD, HORIZON, TRIP_COUNTER, RANGE_COUNTER, DOOR_CAR = range(50101, 50111)
+TRIP, TIME, TEMPERATURE, POWER, CHARGING, ROAD, HORIZON = range(50101, 50108)
+DOOR_CAR = 50110
 SPEED_NEEDLE, POWER_NEEDLE, BATTERY_NEEDLE, TEMPERATURE_NEEDLE = range(90101, 90105)
 MAKERS_OWN = 50001
 LEFT_FRONT_DOOR, TRUNK = 50035, 50040
@@ -35,27 +36,34 @@ class Maker(ctypes.Structure):
                 ("show_distance", ctypes.CFUNCTYPE(None, P, ctypes.POINTER(MakerString), P)),
                 ("show_temperature", SHOW), ("show_time", SHOW),
                 ("turn_needle", ctypes.CFUNCTYPE(None, P, ctypes.c_float)), ("set_text", ctypes.CFUNCTYPE(None, P, ctypes.c_char_p)),
-                ("get_text", ctypes.CFUNCTYPE(P, P))]
+                ("get_text", ctypes.CFUNCTYPE(P, P)), ("is_visible", ctypes.CFUNCTYPE(ctypes.c_bool, P))]
 
 
 SHOW_TIRE = ctypes.CFUNCTYPE(ctypes.c_int, P, P, P, P)
 
 
-def setUpModule():
-    LIBRARY.parent.mkdir(exist_ok=True)
+def build(library):
+    library.parent.mkdir(exist_ok=True)
     subprocess.run([sys.executable, "-m", "ziglang", "cc", "-O2", "-Wall", "-Wextra", "-Werror", "-shared",
-                    "-o", str(LIBRARY), str(ROOT / "helper" / "extras.c")], check=True)
+                    "-o", str(library), *(str(ROOT / "helper" / source) for source in ("extras.c", "wheels.c"))], check=True)
 
 
-class Extras(unittest.TestCase):
+def setUpModule():
+    build(LIBRARY)
+
+
+class Helper:
     """The maker's parts are stand-ins here, each known by its id."""
+    built = LIBRARY
 
     def setUp(self):
-        self.library = ctypes.CDLL(str(LIBRARY))
+        self.library = ctypes.CDLL(str(self.built))
         self.library.find_extras.restype = ctypes.c_bool
         self.library.extras_size.restype = ctypes.c_size_t
         self.places = {POWER: Place(200, 60, 300, 8), CHARGING: Place(20, 60, 180, 8)}
         self.seconds = 100.0
+        self.moves = 0
+        self.written = MakerString(b"", 0)
 
     def open(self, *parts):
         self.visible = dict.fromkeys(parts, False)
@@ -65,7 +73,7 @@ class Extras(unittest.TestCase):
             lambda screen, part: part if part in self.visible else None,
             self.visible.__setitem__,
             self.alpha.__setitem__,
-            lambda part, place: self.places.__setitem__(part, Place(*(getattr(place[0], name) for name, _ in Place._fields_))),
+            self.move,
             lambda part: ctypes.addressof(self.places[part]),
             lambda values: None,
             lambda values, which, part: self.shown.__setitem__(part, (which[0].text.decode(), which[0].size, value(values, 0x34, "<i"))),
@@ -74,22 +82,29 @@ class Extras(unittest.TestCase):
             lambda part, angle: self.angle.__setitem__(part, round(angle, 1)),
             lambda part, text: self.shown.__setitem__(part, text.decode()),
             lambda part: ctypes.addressof(self.written),
+            lambda part: self.visible[part],
         ))))
         self.extras = ctypes.create_string_buffer(self.library.extras_size() + 8)
         self.at = P(ctypes.addressof(self.extras) + -ctypes.addressof(self.extras) % 8)
         return self.library.find_extras(self.at, ctypes.byref(self.maker), P(1))
 
-    def car(self, gear=DRIVE, power=0, trip=0, temperature=0, new=1, after=0.1, speed=0, battery=0, left=0, miles=0, doors=0):
+    def move(self, part, place):
+        self.moves += 1
+        self.places[part] = Place(*(getattr(place[0], name) for name, _ in Place._fields_))
+
+    def car(self, gear=DRIVE, power=0, trip=0, temperature=0, new=1, after=0.1, speed=0, battery=0, left=0, miles=0, doors=0, odometer=0, limit=0):
         self.seconds += after
         car = bytearray(160)
         car[0] = new
         car[0x41] = battery
         car[0x30] = doors
-        for offset, number in ((0x08, speed), (0x14, power), (0x1C, gear), (0x24, left), (0x28, trip), (0x3C, miles)):
+        for offset, number in ((0x08, speed), (0x14, power), (0x1C, gear), (0x24, left), (0x28, trip), (0x2C, odometer), (0x3C, miles), (0x34, limit)):
             struct.pack_into("<i", car, offset, number)
         struct.pack_into("<b", car, 0x5C, temperature)
         self.library.show_extras(self.at, ctypes.byref(self.maker), bytes(car), ctypes.c_double(self.seconds))
 
+
+class Extras(Helper, unittest.TestCase):
     def bar(self, part):
         return (self.places[part].left, self.places[part].width) if self.visible[part] else None
 
@@ -100,25 +115,6 @@ class Extras(unittest.TestCase):
         self.assertTrue(self.open(TRIP, TIME, TEMPERATURE))
         self.car(trip=12, temperature=-7)
         self.assertEqual({TRIP: ("单程", 6, 12), TEMPERATURE: -7, TIME: "time"}, self.shown)
-
-    def test_the_trip_counter_rolls_tenths_on_its_last_wheel(self):
-        """The car sends metres. The last wheel is a letter, because it is drawn on white."""
-        for metres, wheels in ((0, "000a"), (99, "000a"), (12_345, "012d"), (999_999, "999j"), (1_000_000, "000a")):
-            self.open(TRIP_COUNTER)
-            self.car(trip=metres)
-            self.assertEqual(wheels, self.shown[TRIP_COUNTER], metres)
-
-    def test_the_range_counter_keeps_its_zeros(self):
-        """The car sends miles."""
-        for left, wheels in ((0, "000"), (54, "087"), (139, "224"), (800, "999")):
-            self.open(RANGE_COUNTER)
-            self.car(left=left)
-            self.assertEqual(wheels, self.shown[RANGE_COUNTER], left)
-
-    def test_counters_follow_the_unit_of_the_car(self):
-        self.open(TRIP_COUNTER, RANGE_COUNTER)
-        self.car(trip=16_100, left=200, miles=1)
-        self.assertEqual({TRIP_COUNTER: "010a", RANGE_COUNTER: "200"}, self.shown)
 
     def test_a_tire_warning_reaches_the_interface(self):
         """The interface shows its tire page on a warning, in place of open doors."""
@@ -195,23 +191,45 @@ class Extras(unittest.TestCase):
         self.car(doors=LEFT_FRONT_IS_OPEN)
         self.assertEqual({}, self.alpha)
 
+    def settle(self, **car):
+        for _ in range(200):
+            self.car(after=0.02, **car)
+
     def test_the_speed_needle_turns_one_degree_per_kilometre_per_hour(self):
         self.open(SPEED_NEEDLE)
         for speed, angle in ((0, 0), (48, 48), (240, 240), (260, 240)):
-            self.car(speed=speed)
+            self.settle(speed=speed)
             self.assertEqual({SPEED_NEEDLE: angle}, self.angle)
 
     def test_the_power_needle_turns_back_while_charging(self):
         self.open(POWER_NEEDLE)
         for power, angle in ((0, 0), (42, 85), (84, 170), (99, 170), (-42, -35), (-84, -70), (-99, -70)):
-            self.car(power=power)
+            self.settle(power=power)
             self.assertEqual({POWER_NEEDLE: angle}, self.angle)
 
     def test_the_small_needles_turn_along_the_bottom_from_left_to_right(self):
         self.open(BATTERY_NEEDLE, TEMPERATURE_NEEDLE)
         for battery, temperature, angles in ((0, -20, (0, 0)), (50, 10, (-55, -55)), (100, 40, (-110, -110)), (100, -30, (-110, 0))):
-            self.car(battery=battery, temperature=temperature)
+            self.settle(battery=battery, temperature=temperature)
             self.assertEqual(angles, (self.angle[BATTERY_NEEDLE], self.angle[TEMPERATURE_NEEDLE]))
+
+    def test_a_needle_stands_at_its_value_when_the_screen_opens(self):
+        self.open(SPEED_NEEDLE)
+        self.car(speed=100)
+        self.assertEqual(100, self.angle[SPEED_NEEDLE])
+
+    def test_a_needle_glides_without_overshooting(self):
+        self.open(SPEED_NEEDLE)
+        self.car(speed=50)
+        seen = []
+        for _ in range(100):
+            self.car(speed=60, after=0.02)
+            seen.append(self.angle[SPEED_NEEDLE])
+        self.assertEqual(sorted(seen), seen)
+        self.assertGreater(len(set(seen)), 10)
+        self.assertLess(seen[0], 53)
+        self.assertGreater(seen[24], 59)
+        self.assertEqual(60, seen[-1])
 
     def test_the_tire_pressure_reads_as_in_the_car(self):
         for written, wanted in (("3.0Bar", "3.0 bar"), ("43Psi", "43 psi"), ("3.0 bar", "3.0 bar"), ("--", "--"), ("", "")):
@@ -252,10 +270,12 @@ class Starter(unittest.TestCase):
         wanted |= {b"zk_font_deinit", b"zk_font_set_truetype", b"zk_font_init"}
         self.assertEqual(set(), {name.decode() for name in wanted} - self.offers(INTERFACE, DRAWING))
 
-    def test_the_starter_stands_in_front_of_six_functions_only(self):
+    def test_the_starter_stands_in_front_of_eleven_functions_only(self):
         makers = {name for name in self.offers(ROOT / "build/starter.so") if name in self.offers(INTERFACE, DRAWING)}
         self.assertEqual({"_Z34registerProtocolDataUpdateListenerPFvRK13SProtocolDataE", "_Z36unregisterProtocolDataUpdateListenerPFvRK13SProtocolDataE",
+                          "_ZN7navibar8onCreateEv", "_ZN7navibar7onClickEP6ZKBase",
                           "_ZN17phonelinkActivity8onCreateEv", "_ZN15daymodeActivity8onCreateEv", "_ZN17nightmodeActivity8onCreateEv",
+                          "_ZThn4_N17phonelinkActivity7onTimerEi", "_ZThn4_N15daymodeActivity7onTimerEi", "_ZThn4_N17nightmodeActivity7onTimerEi",
                           "_ZN19CanDisPlayNameSpace6CanDis10TirePreDisENSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEEP10ZKTextViewS8_"},
                          {name for name in makers if name.startswith("_Z")})
         self.assertEqual(set(), {name for name in makers if not name.startswith("_") })

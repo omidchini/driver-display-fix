@@ -44,10 +44,10 @@ class Preview:
             self.needle(own, part, value.get("angle", 0))
         if value.get("text", part.get("text")):
             self.text(own, part, str(value.get("text", part.get("text"))), value.get("colour"))
-        canvas.alpha_composite(own, (left, top))
         for child in part.values():
             if isinstance(child, dict) and "caption" in child:
-                self.part(canvas, child, left, top)
+                self.part(own, child, 0, 0)
+        canvas.paste(Image.alpha_composite(canvas.crop((left, top, left + own.width, top + own.height)), own), (left, top))
 
     def progress(self, own, part, progress):
         picture, share = self.picture(part["progressPic"], own.size), progress / part["max"]

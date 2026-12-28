@@ -29,15 +29,21 @@ Facts only: what is, and why; no history of how it got there.
 |---|---|
 | `helper/relay.c` | Sits on the serial line between controller and interface, passes everything on, stores mileage and tires |
 | `helper/correct.c` | Changes the messages: battery, power, speed, mileage, tires. No input or output, so the tests load it on the PC |
+| `helper/message.c` | Reads and writes the controller's messages |
+| `helper/demo.c` | Moves needles and numbers while the car is parked, for a trial |
 | `helper/starter.c` | The library the interface loads: starts the relay, loads the font, stands in front of some interface functions |
-| `helper/extras.c` | Fills the parts a look adds: needles, counters, fades. Calls the maker only through `struct maker` |
+| `helper/themes.c` | Finds the next look on the stick and shows the sidebar's button for it. The switch itself is in the starter |
+| `helper/interface.c`, `restart.c` | Restarts the display's interface; the trial uses it too |
+| `helper/extras.c`, `wheels.c` | Fill the parts a look adds: gliding needles, fades and counters whose wheels roll. They call the maker only through `struct maker` in `maker.h` |
 | `helper/trial.c` | Restarts the interface, and the whole display after 10 minutes unless told to keep it |
+| `helper/colours.c`, `colour_numbers.c` | Shows and sets the panel's brightness, contrast, hue and saturation, by hand or while the interface starts |
 | `helper/relay_test.c` | Checks the relay on the display itself without the screen noticing |
 | `tools/build_helper.py` | Builds the helper with Zig and writes the settings for memory, stick and each built look |
-| `tools/trial.py` | Copies and starts a trial over ADB; steps `check`, `start`, `look`, `keep`, `stay`, `undo` |
+| `tools/trial.py` | Copies and starts a trial over ADB; steps `check`, `start`, `look`, `demo`, `keep`, `stay`, `undo` |
 | `tools/layout.py` | Reads and writes the maker's screen files (`.ftu`) |
 | `tools/looks.py` | What every look needs: drawing with Chrome, placing, adding, hiding and silencing parts |
 | `tools/plain.py` | The plain example look, a pattern for new ones |
+| `tools/sidebar.py` | The sidebar for every look; on its own it builds `original`, the maker's look with that sidebar |
 | `tools/preview.py` | Draws a screen on the PC from its real files with example values |
 | `tools/read_values.py` | Shows the values the controller sends, live or from a recording |
 | `tools/find_display.py` | Waits for the display on the network and shows which ways in are open |
@@ -72,7 +78,7 @@ the command on, every byte is shifted by the inverted key byte. `messages()` in 
 | 0x11 | Mileage in metres (bytes 0 to 3), range in miles (bytes 8 and 9) |
 | 0x12 | Battery in percent (byte 3) |
 | 0x15 | Four tire pressures in kilopascals, 2 bytes each, 0 until the car has driven |
-| 0x18 | Power in hundredths of a dial step, -84 to 84 steps (bytes 0 to 3); speed in hundredths of km/h (bytes 4 to 7) and as digits (byte 8) |
+| 0x18 | Power in hundredths of a dial step, -84 to 84 steps (bytes 0 to 3); the angle of the maker's speed needle in hundredths of a degree, 1.2 degrees for each km/h (bytes 4 to 7); speed in km/h as digits (byte 8) |
 
 ### Why the values are wrong
 
@@ -83,12 +89,16 @@ confirmed with a recording from this car.
 
 ## The correction
 
-- **Battery:** range in miles / `FULL_RANGE_MILES`. Over 117 readings of one car (39 to 80 %) it was never more than 1 point
-  off. The number differs from car to car and falls as the battery ages.
-- **Power:** from mass, rolling, air and the change of speed. The constants fit one car. The dial's numbers are the controller's
+- **Battery:** a straight line through the range, from 1.7 % at 0 miles to 100 % at `FULL_RANGE_MILES`. Fitted to 145 readings of one
+  car (110 to 269 miles, 33 to 80 %): right for 100 of them, never more than 1 point off for the others. The full range differs from
+  car to car and falls as the battery ages.
+- **Power:** from mass, rolling, air and the change of speed. The speed comes in whole km/h, so both the speed and its change are
+  smoothed; otherwise the needle jumps at every step. The constants fit one car. The dial's numbers are the controller's
   steps, not kilowatts.
 - **Speed:** with the drive system off, the controller sends 237 km/h and 0xFF as digits, which means "no value". Only when both
-  disagree like this does the relay write 0. A real speed passes unchanged.
+  disagree like this does the relay write 0. Otherwise it writes the speed in hundredths of km/h in place of the needle's angle, so that
+  every needle turns 1 degree for each km/h. Measured on a drive up to 60 km/h: the angle was always 1.2 times the digits, and the digits
+  matched the distance driven within 1 %.
 - **Mileage:** parked, the controller falls back to an old value. The relay shows the highest value the car sent, and believes
   a new one only after 3 steady messages. Stored in `/data/odometer` every kilometre.
 - **Tires:** the last known value fills in for 0; stored when one differs by 5 kilopascals or more.
@@ -97,17 +107,38 @@ confirmed with a recording from this car.
 
 If the relay cannot start, the starter leaves the line alone, and the display shows the maker's values.
 
+## Smooth movement
+
+The panel refreshes 60 times a second (`m_DsiFps` in the display's `/misc/config.ini`). The interface's timers count in steps of 10 ms.
+The controller sends the speed about 10 times a second and the rest about once.
+
+- **Threads:** the values arrive on a thread of their own. The starter only copies them there (`keep_newest`), and moves everything from a timer
+  of the open screen, every 20 ms (`TICK_MILLISECONDS`). That timer runs on the thread that draws. Never call the maker while holding our lock.
+- **Movement follows the clock, not the ticks**, so a late tick costs smoothness and never a wrong value.
+- **Rolling wheels:** the interface cuts a part off at the edge of the window it sits in. A wheel is a strip of numbers in a window as high as one
+  number, and the helper slides the strip. The last wheel turns all the time, and a full wheel takes the next one along. The odometer's shows 100 metres.
+- **The clock** has no value of its own: the interface writes the time into our part `Time`, and the wheels follow that text.
+- **The speed limit** has two parts: the maker's program shows and hides its own sign, and the helper shows the wheels inside it while the sign is visible.
+- **The power** in digits is the dial's steps, as on the needle, not kilowatts.
+- **Measured in the demo**, with everything moving at once: 20 to 24 pictures a second. The thread that draws took about 60 % of one core, so drawing itself is the likely limit.
+
 ## Starting from the stick
 
-The stick needs `relay`, `starter.so`, `EasyUI.cfg` and, for a look, `<look>/ui/`. FAT32 with MBR; GPT was not tried. On a restart by
+The stick needs `relay`, `starter.so`, `EasyUI.cfg` and, for looks, `looks/<look>.cfg` and `<look>/ui/`; for
+colours, `colours` and `colours.txt`. FAT32 with MBR; GPT was not tried. On a restart by
 command the stick was ready after 2.24 s and the settings were read at 3.09 s, so there is about 0.8 s to spare. If the stick is
-late, the display starts the maker's way. A start after the car has cut the power is not proven.
+late, the display starts the maker's way.
 
 ## Trials
 
-`check` tests the relay in memory. `start` runs the correction from memory, `look` also copies a look to the stick. Both restart the
+`check` tests the relay in memory. `start` runs the correction from memory, `look` also copies a look to the folder `trial` on the stick. The screens
+and the starter library belong together, so a trial never touches the screens the stick starts from. Both restart the
 display after 10 minutes unless `keep` is given. `stay` changes the stick for good and keeps its old files in `before`; it needs a
-stick that already holds the three files.
+stick that already holds the three files. Every copy goes in under another name first and the last one stays beside
+it as `.old`, because the connection drops often. In a trial, **THEME** changes only the settings in memory, so a restart undoes it too.
+
+`demo` is `look` with `build/demo` in place of the relay. It waits until the controller reports P, then moves speed, power, battery, range and trip. It ends for
+good once the car leaves P or moves. The odometer stays what the car sent, and must. The demo never goes on the stick.
 
 ## Looks
 
@@ -118,19 +149,25 @@ and packs the screens again, always from the owner's own copy of the maker's fil
 
 - Every part of the maker keeps its id. The interface finds parts by id, and a missing one can crash it. A part that is not
   wanted gets hidden, or silenced (`silence`) if the interface shows it again and again.
-- Our own parts use the ids in `FILLED_BY_THE_HELPER` and `NEEDLES` in `tools/looks.py`; the same numbers stand in
-  `helper/extras.c`.
+- Our own parts use the ids in `FILLED_BY_THE_HELPER`, `COUNTERS` and `NEEDLES` in `tools/looks.py`; the same numbers stand in
+  `helper/extras.c` and `helper/wheels.c`.
 - The interface swipes whole pages and places the brake sign itself at (125, 167). What must not move goes on the fixed layer
   (`keep_in_place`).
-- The interface turns only its own speed needle, and only on the full-width screens. The helper turns the others.
+- The interface turns only its own speed needle, in whole steps, and only on the full-width screens. The helper turns ours, which glide. For a gliding speed
+  needle, hide the maker's and add `SpeedNeedle`.
 - The function that writes the tire pressure has to answer whether a tire has a warning. Without the answer, the empty tire
   page covers the open doors.
 
 **The three screens:** `daymode` and `nightmode` (1600 x 600), and `phonelink`, the 576 points wide panel beside Android Auto or CarPlay.
 
 **The sidebar** that is swiped in from the right is `navibar` (140 points wide): four buttons for dials, phone, camera (hidden) and
-settings. It can be redrawn like any screen, but no look here does it yet. Its `navibar::onClick` is bound by name, as the
-`onCreate` functions the starter already stands in front of are, so a button of our own is possible. Not built or tried.
+settings. `tools/sidebar.py` redraws it and turns the camera button into the one for the next look. One sidebar serves day and night.
+
+**Switching the look:** the settings of every look lie in `looks/` beside the starter library, on the stick or in memory. A press copies
+the next one, by name, over `EasyUI.cfg` and restarts the whole display, because the interface reads the folder of its screens only when
+it starts, and Android Auto did not connect again after a restart of the interface alone. In a trial from memory only the interface
+restarts, because memory would not survive more. A look whose screens are missing is left out. The button stays hidden with one look only, and in R, N and D, because the screen goes
+dark for some seconds. The new settings are written beside the old ones first, so losing power should leave the old ones.
 
 **The car's values** as the interface keeps them: the offsets in the `CAR_` list at the top of `helper/extras.c`. The range is in
 miles and the trip in metres, whatever unit is shown.
@@ -145,27 +182,34 @@ our own that the helper fills (`add` with `Power` and `Charging`).
 2. Draw every picture as a piece of web page in `drawings()`; Chrome turns them into files.
 3. Place the parts in `build()`. `parts(screen)` gives every part of the maker by name.
 4. Copy the class `Plain` in `tests/test_look.py` for it; `added` names the parts of our own on each screen.
-5. Check it with `tools/preview.py`: it needs a file with example values, as `{"TextViewSpeed2": {"visible": true, "text": "48"}}`.
-6. Run `tools/build_helper.py`, which writes the settings for every built look, then
-   `python tools/trial.py <adb program> <display address> look <name>`.
+5. Add the sidebar as `plain.py` does: `sidebar_drawings` with your own colours, and `build_sidebar`.
+6. Check it with `tools/preview.py`: it needs a file with example values, as `{"TextViewSpeed2": {"visible": true, "text": "48"}}`.
+7. Run `tools/build_helper.py`, which writes the settings for every built look, then
+   `python tools/trial.py <adb program> <display address> look <name> original`.
+
+**Counters:** `add_counter` in `tools/looks.py` makes the window with its strips. `COUNTERS` says which numbers each strip holds, and `numbers_on` in
+`helper/wheels.c` how many. The clock also needs a hidden part `Time`.
 
 **Needles:** a part with `pointerPic`, `pointerSize`, `fixedPoint` (the hub in the picture), `rotationPoint` (the hub in the part) and
 `startAngle` (where it rests). Copy the maker's `Pointer_Speed` and use an id from `NEEDLES`. Parts are drawn in the order of the number
 at the end of their key, so needles need the highest ones. `show_needles` in `helper/extras.c` sets how far each one turns.
 
 **On the real panel:** this display shows green about 1.5 times and blue about 2.4 times too strong compared with red, measured on
-photos. Mix pictures warmer to make up for it. The steering wheel can hide the lower edge.
+photos. Mix pictures warmer to make up for it. The chip can change brightness (the maker starts it at 45), contrast, hue and saturation of
+the whole panel (`MI_DISP_SetLcdParam`); the functions of that name in the maker's `BrightnessHelper` are empty. The maker's interface sets the brightness once while it
+starts. If `colours.txt` lies beside the starter library, with four numbers for brightness, contrast, hue and saturation, `colours`
+sets them during the first 15 seconds. `tools/build_helper.py` takes the owner's own from `local/colours.txt`. The steering wheel can hide the lower edge.
 
 ## Tests
 
     .venv\Scripts\python -m unittest discover -s tests
 
-They compile `correct.c` and `extras.c` for the PC. Tests that need the maker's files look for them in
+They compile the correction, the demo, the needles and wheels, and the themes for the PC. Tests that need the maker's files look for them in
 `captures/2026-12-26_first/` and skip without them: the screens in `res/ui`, the interface library in `res/lib`, `libeasyui.so` in
 `rootfs`. A green run without these files says nothing about the looks.
 
 ## Not known
 
 - Whether another display or car variant works.
-- Whether Android Auto restarts less often over a long drive.
+- Whether Android Auto stays connected on every long drive; on the first one it did.
 - The other versions of the controller, and whether it would accept a changed program.

@@ -4,6 +4,9 @@
  */
 #define _GNU_SOURCE
 #include "correct.h"
+#ifdef DEMO
+#include "demo.h"
+#endif
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
@@ -94,7 +97,14 @@ int main(int argc, char **argv) {
         if (poll(lines, 2, -1) < 0 && errno != EINTR) return give_up("poll");
         if (lines[0].revents & (POLLERR | POLLHUP | POLLNVAL)) return give_up("the chip's line closed");
         ssize_t size = lines[0].revents & POLLIN ? read(chip, in, sizeof in) : 0;
-        if (size > 0) send_all(interface, out, correct(&state, in, (size_t)size, out, now()));
+        if (size > 0) {
+            size_t corrected = correct(&state, in, (size_t)size, out, now());
+#ifdef DEMO
+            static struct demo demo;
+            move_everything(&demo, out, corrected, now());
+#endif
+            send_all(interface, out, corrected);
+        }
         if (worth_storing(&state.known, &stored)) {
             stored = state.known;
             store(argv[3], &stored);

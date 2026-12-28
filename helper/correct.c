@@ -1,8 +1,7 @@
 #include "correct.h"
+#include "message.h"
 #include <stdlib.h>
 #include <string.h>
-
-enum { HEADER = 6, RANGE = 0x11, BATTERY = 0x12, TIRE_PRESSURE = 0x15, POWER_AND_SPEED = 0x18 };
 
 enum { NO_SPEED_IN_DIGITS = 0xFF, HIGHEST_NO_SPEED = 25000 };
 
@@ -10,29 +9,21 @@ enum { STEADY_MESSAGES = 3, METRES_BETWEEN_MESSAGES = 500 };
 
 enum { METRES_PER_STORE = 1000, TIRE_STEP_PER_STORE = 5 };
 
-static const double FULL_RANGE_MILES = 330.5;
+static const double FULL_RANGE_MILES = 336.2, PERCENT_LEFT_AT_NO_RANGE = 1.7;
 static const double MASS_KG = 1900, ROLLING_NEWTON = 190, AIR_KG_PER_M = 0.32;
-static const double SMOOTHING_SECONDS = 1.5, LONGEST_GAP_SECONDS = 1;
+static const double NEEDLE_DEGREES_PER_KMH = 1.2;
+static const double SMOOTHING_SECONDS = 1.5, ACCELERATION_SMOOTHING_SECONDS = 1, LONGEST_GAP_SECONDS = 1;
 static const double DIAL_LIMIT = 84, KW_PER_DIAL_STEP = 1.7, KW_PER_REGEN_DIAL_STEP = 0.7;
 
 size_t corrector_size(void) { return sizeof(struct corrector); }
-
-static uint32_t read_big(const uint8_t *bytes, int count, uint8_t key) {
-    uint32_t value = 0;
-    while (count--) value = value << 8 | (uint8_t)(*bytes++ - key);
-    return value;
-}
-
-static void write_big(uint8_t *bytes, int count, uint32_t value, uint8_t key) {
-    while (count--) *bytes++ = (uint8_t)(value >> (8 * count)) + key;
-}
 
 static double within(double value, double low, double high) {
     return value < low ? low : value > high ? high : value;
 }
 
 static int battery_percent(int range_miles) {
-    return (int)within(range_miles / FULL_RANGE_MILES * 100 + 0.5, 0, 100);
+    double share = range_miles / FULL_RANGE_MILES;
+    return (int)within(PERCENT_LEFT_AT_NO_RANGE + share * (100 - PERCENT_LEFT_AT_NO_RANGE) + 0.5, 0, 100);
 }
 
 /* The car's own power is unreadable since Tesla 2026.38.6.1, so this is what moving the car takes. */
@@ -41,13 +32,15 @@ static double estimated_dial(struct corrector *state, double metres_per_second, 
     state->last_seconds = seconds;
     if (metres_per_second == 0 || gap <= 0 || gap > LONGEST_GAP_SECONDS) {
         state->smooth_speed = metres_per_second;
+        state->smooth_acceleration = 0;
     } else {
         state->smooth_speed += (metres_per_second - state->smooth_speed) * gap / (SMOOTHING_SECONDS + gap);
+        double acceleration = (metres_per_second - state->smooth_speed) / SMOOTHING_SECONDS;
+        state->smooth_acceleration += (acceleration - state->smooth_acceleration) * gap / (ACCELERATION_SMOOTHING_SECONDS + gap);
     }
     double speed = state->smooth_speed;
     if (speed == 0) return 0;
-    double acceleration = (metres_per_second - speed) / SMOOTHING_SECONDS;
-    double kilowatts = (MASS_KG * acceleration + ROLLING_NEWTON + AIR_KG_PER_M * speed * speed) * speed / 1000;
+    double kilowatts = (MASS_KG * state->smooth_acceleration + ROLLING_NEWTON + AIR_KG_PER_M * speed * speed) * speed / 1000;
     return within(kilowatts / (kilowatts < 0 ? KW_PER_REGEN_DIAL_STEP : KW_PER_DIAL_STEP), -DIAL_LIMIT, DIAL_LIMIT);
 }
 
@@ -85,12 +78,6 @@ static void stand_still_without_a_speed(uint8_t *payload, uint8_t key) {
         for (int i = 4; i < 9; i++) payload[i] = key;
 }
 
-static uint8_t checksum(const uint8_t *message, size_t payload_size, uint8_t key) {
-    uint8_t sum = 0x55 + 0xAA + key;
-    for (size_t i = 3; i < HEADER + payload_size; i++) sum += (uint8_t)(message[i] - key);
-    return sum + key;
-}
-
 static void correct_message(struct corrector *state, uint8_t *message, size_t payload_size, double seconds) {
     uint8_t key = ~message[2];
     uint8_t *payload = message + HEADER;
@@ -107,9 +94,10 @@ static void correct_message(struct corrector *state, uint8_t *message, size_t pa
         fill_in_tires(state, payload, key);
     } else if (command == POWER_AND_SPEED && payload_size >= 9) {
         stand_still_without_a_speed(payload, key);
-        double metres_per_second = read_big(payload + 4, 4, key) / 360.0;
-        uint32_t dial = (uint32_t)((int32_t)estimated_dial(state, metres_per_second, seconds) * 100);
+        double kmh = read_big(payload + 4, 4, key) / 100.0 / NEEDLE_DEGREES_PER_KMH;
+        uint32_t dial = (uint32_t)((int32_t)estimated_dial(state, kmh / 3.6, seconds) * 100);
         write_big(payload, 4, dial, key);
+        write_big(payload + 4, 4, (uint32_t)(kmh * 100 + 0.5), key);
     }
     *check = checksum(message, payload_size, key);
 }

@@ -18,6 +18,7 @@ struct corrector {
     uint32_t last_odometer_metres;
     int steady_odometer_messages;
     double smooth_speed;
+    double smooth_acceleration;
     double last_seconds;
 };
 
