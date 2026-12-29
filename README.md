@@ -126,6 +126,11 @@ New dials are welcome, and there is room for 24 looks on the stick.
 
 [AGENTS.md](AGENTS.md) also explains how everything works inside, for AI agents and for anyone who wants to know.
 
+## Say thanks
+
+This is free and stays free. If it helped you and you want to buy me a coffee: [ko-fi.com/omidchini](https://ko-fi.com/omidchini). It buys no support and no promises, and a report about your
+display helps just as much.
+
 ## Licence
 
 The code, the looks, the films and the texts are under the [MIT licence](LICENSE). The fonts in `fonts` are under the SIL Open Font License 1.1: [Inter](fonts/OFL.txt), [Saira](fonts/saira-OFL.txt),
