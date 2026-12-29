@@ -97,9 +97,14 @@ class RoundWindow:
             yield self.picture("numbers"), width, height * len(signs), svg(width, height * len(signs), scene.shapes + "".join(
                 f'<g transform="translate({width / 2} {height * (at + .5)}) scale({scale:.4f})">{scene.number.sign(sign)}</g>' for at, sign in enumerate(signs)))
 
-    def add_doors(self, group, pattern):
+    def add_doors(self, group, pattern, middle=None):
+        """With a middle of their own, the doors leave the window to the distance and always show the car."""
+        left, top, width, height = self.box()
+        if middle:
+            left, top = left + middle[0] - self.glass[0][0], top + middle[1] - self.glass[0][1]
+            add(group, "DoorsStay", pattern, (0, 0, 1, 1))
         for name, picture in OWN_DOOR_PARTS.items():
-            add(group, name, pattern, self.box(), self.picture(picture))["visible"] = False
+            add(group, name, pattern, (left, top, width, height), self.picture(picture))["visible"] = False
 
     def add_distance(self, group, pattern, needle_pattern):
         scene = self.scene

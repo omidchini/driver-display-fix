@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
-enum { TRIP = 50101, TIME, TEMPERATURE, POWER, CHARGING, ROAD, HORIZON, DOOR_CAR = 50110, DISTANCE = 50147, FIRST_DISTANCE_MARK = 50151, LIMIT_WINDOW = 110118, NUMBER_WINDOW = 110120 };
+enum { TRIP = 50101, TIME, TEMPERATURE, POWER, CHARGING, ROAD, HORIZON, DOORS_STAY = 50109, DOOR_CAR, DISTANCE = 50147, FIRST_DISTANCE_MARK = 50151, LIMIT_WINDOW = 110118, NUMBER_WINDOW = 110120, LIT_SPEED_WINDOW };
 enum { DIALS = 50121, HORIZON_BALL, USING_COLUMN, CHARGING_COLUMN, BATTERY_COLUMN, DISTANCE_TAPE, DISTANCE_PULSE, PHOSPHOR, BATTERY_PICTURES, SLIDER_WINDOW_OF_ITS_PART = 110131 - HORIZON_BALL };
 
 enum {
@@ -38,6 +38,8 @@ static const double METRES_IN_A_MILE = 1609.344;
 static const double FADE_SECONDS = 0.6, SECONDS_BETWEEN_TEXTS = 1;
 static const double SECONDS_FOR_A_DISTANCE_STEP = 0.12;
 static const double SECONDS_FOR_A_ROUND = 3, SECONDS_FOR_A_TRACE = 1.8, FAINTEST_ECHO = 0.35;
+/* The display shows about 1 km/h more than the car. Once lit, the warning stays a little longer, so that it does not flicker. */
+static const int TOO_FAST_FROM = 4, TOO_FAST_UNTIL = 3;
 static const double GLIDE_SECONDS = 0.15, CLOSE_IN_DEGREES = 0.1, CLOSE_IN_POINTS = 0.5;
 static const struct dial SPEED_DIAL = {0, 0, 240, 0, 240}, POWER_DIAL = {-84, 0, 84, -70, 170}, BATTERY_DIAL = {0, 0, 100, 0, -110},
                          TEMPERATURE_DIAL = {-20, -20, 40, 0, -110};
@@ -117,7 +119,8 @@ bool find_extras(struct extras *extras, const struct maker *maker, void *screen)
                   {&extras->door_car, DOOR_CAR}, {&extras->distance, DISTANCE}, {&extras->radar_beam, RADAR_BEAM},
                   {&extras->speed_needle.part, SPEED_NEEDLE}, {&extras->power_needle.part, POWER_NEEDLE},
                   {&extras->battery_needle.part, BATTERY_NEEDLE}, {&extras->temperature_needle.part, TEMPERATURE_NEEDLE},
-                  {&extras->hour_hand.part, HOUR_HAND}, {&extras->minute_hand.part, MINUTE_HAND}};
+                  {&extras->hour_hand.part, HOUR_HAND}, {&extras->minute_hand.part, MINUTE_HAND},
+                  {&extras->limit_stop.part, LIMIT_STOP}, {&extras->lit_stop.part, LIT_STOP}};
     bool any = false;
     for (size_t i = 0; i < sizeof wanted / sizeof *wanted; i++)
         any |= (*wanted[i].part = maker->find_part(screen, wanted[i].id)) != NULL;
@@ -126,6 +129,7 @@ bool find_extras(struct extras *extras, const struct maker *maker, void *screen)
     any |= find_wheels(&extras->range_counter, &RANGE_COUNTER, maker, screen);
     any |= find_wheels(&extras->clock, &CLOCK, maker, screen);
     any |= find_wheels(&extras->speed, &SPEED, maker, screen);
+    any |= find_wheels(&extras->lit_speed, &LIT_SPEED, maker, screen);
     any |= find_wheels(&extras->battery, &BATTERY, maker, screen);
     any |= find_wheels(&extras->outside, &OUTSIDE, maker, screen);
     any |= find_wheels(&extras->power_counter, &POWER_COUNTER, maker, screen);
@@ -150,9 +154,12 @@ bool find_extras(struct extras *extras, const struct maker *maker, void *screen)
     extras->battery_needle.dial = BATTERY_DIAL;
     extras->temperature_needle.dial = TEMPERATURE_DIAL;
     read_dials(extras, maker, maker->find_part(screen, DIALS));
+    extras->limit_stop.dial = extras->lit_stop.dial = extras->speed_needle.dial;
     extras->makers_limit_sign = maker->find_part(screen, MAKERS_LIMIT_SIGN);
     extras->limit_window = maker->find_part(screen, LIMIT_WINDOW);
     extras->number_window = maker->find_part(screen, NUMBER_WINDOW);
+    extras->lit_speed_window = maker->find_part(screen, LIT_SPEED_WINDOW);
+    extras->doors_stay = maker->find_part(screen, DOORS_STAY) != NULL;
     if (extras->power) extras->power_rail = *maker->get_place(extras->power);
     if (extras->charging) extras->charging_rail = *maker->get_place(extras->charging);
     bool ours = false;
@@ -161,6 +168,10 @@ bool find_extras(struct extras *extras, const struct maker *maker, void *screen)
         extras->doors[i] = (struct door){maker->find_part(screen, ours ? DOORS[i].id_of_ours : DOORS[i].id), ours};
     maker->prepare_values(extras->values);
     return true;
+}
+
+static void set_shown(const struct maker *maker, void *part, bool visible) {
+    if (part && visible != maker->is_visible(part)) maker->set_visible(part, visible);
 }
 
 static double share_of(double value, double lowest, double highest) {
@@ -277,17 +288,17 @@ static void show_road(struct extras *extras, const struct maker *maker, bool dri
 }
 
 /* The open doors take on the strength of the car they belong to. The maker's program shows and hides its own,
- * ours stay until the car has faded out. */
+ * ours stay until the car has faded out. In a place of their own, the car always stays. */
 static void show_doors(struct extras *extras, const struct maker *maker, uint8_t open, double gap) {
     if (!extras->door_car) return;
-    bool faded = fade(&extras->doors_share, open, extras, gap);
+    bool faded = fade(&extras->doors_share, open || extras->doors_stay, extras, gap);
     if (faded) show_faded(maker, extras->door_car, extras->doors_share);
     for (size_t i = 0; i < DOOR_COUNT; i++) {
         const struct door *door = &extras->doors[i];
         if (!door->part) continue;
         if (faded) maker->set_alpha(door->part, alpha_of(extras->doors_share));
-        bool visible = open ? open & DOORS[i].open : maker->is_visible(door->part) && extras->doors_share > 0;
-        if (door->ours && visible != maker->is_visible(door->part)) maker->set_visible(door->part, visible);
+        bool visible = open || extras->doors_stay ? open & DOORS[i].open : maker->is_visible(door->part) && extras->doors_share > 0;
+        if (door->ours) set_shown(maker, door->part, visible);
     }
 }
 
@@ -296,9 +307,9 @@ static void show_together(const struct maker *maker, void *const *parts, size_t 
         if (parts[i]) maker->set_visible(parts[i], visible);
 }
 
-/* The distance shares its place with the open doors. It is gone at once when one opens, and back when the car has faded out. */
+/* Unless the doors have a place of their own, the distance shares it with them. It is gone at once when one opens, and back when the car has faded out. */
 static bool make_room(struct extras *extras, const struct maker *maker, bool known) {
-    bool is_free = !extras->doors_share, shown = is_free && known;
+    bool is_free = extras->doors_stay || !extras->doors_share, shown = is_free && known;
     void *const always[] = {extras->distance, extras->radar_beam, extras->phosphor.window};
     void *const only_known[] = {extras->distance_tape.window, extras->distance_pulse.window, extras->number_window};
     if (!extras->running || is_free != extras->window_is_free) show_together(maker, always, sizeof always / sizeof *always, is_free);
@@ -353,12 +364,28 @@ static void show_distance(struct extras *extras, const struct maker *maker, cons
 }
 
 /* The maker's program shows and hides the sign, the wheels stand inside it. */
-static void show_speed_limit(struct extras *extras, const struct maker *maker, int limit, double gap) {
+static void show_speed_limit(struct extras *extras, const struct maker *maker, int limit, int speed, double gap) {
     if (!extras->makers_limit_sign || !extras->limit_window) return;
     if (limit) extras->limit = limit;
     roll(&extras->speed_limit, &SPEED_LIMIT, maker, extras->limit, gap);
     bool visible = maker->is_visible(extras->makers_limit_sign);
-    if (visible != maker->is_visible(extras->limit_window)) maker->set_visible(extras->limit_window, visible);
+    set_shown(maker, extras->limit_window, visible);
+    extras->too_fast = visible && limit && speed - limit >= (extras->too_fast ? TOO_FAST_UNTIL : TOO_FAST_FROM);
+    show_needle(maker, &extras->limit_stop, extras->limit + TOO_FAST_FROM, gap, extras->running);
+    show_needle(maker, &extras->lit_stop, extras->limit + TOO_FAST_FROM, gap, extras->running);
+    set_shown(maker, extras->limit_stop.part, visible);
+    set_shown(maker, extras->lit_stop.part, extras->too_fast);
+}
+
+/* A second set of wheels lies over the speed and looks lit from inside. It turns only while it shines. */
+static void light_the_speed(struct extras *extras, const struct maker *maker, double gap) {
+    struct wheels *lit = &extras->lit_speed;
+    if (!lit->strips[0].part || !extras->lit_speed_window) return;
+    if (fade(&extras->lamp_share, extras->too_fast, extras, gap)) {
+        for (int i = 0; i < LIT_SPEED.count; i++) maker->set_alpha(lit->strips[i].part, alpha_of(extras->lamp_share));
+        set_shown(maker, extras->lit_speed_window, extras->lamp_share > 0);
+    }
+    if (extras->lamp_share > 0) turn_alike(lit, &LIT_SPEED, maker, &extras->speed);
 }
 
 static void show_counters(struct extras *extras, const struct maker *maker, const uint8_t *car, double gap) {
@@ -373,7 +400,8 @@ static void show_counters(struct extras *extras, const struct maker *maker, cons
     roll(&extras->battery, &BATTERY, maker, car[CAR_BATTERY], gap);
     roll(&extras->outside, &OUTSIDE, maker, (int8_t)car[CAR_TEMPERATURE], gap);
     roll(&extras->power_counter, &POWER_COUNTER, maker, read_int(car + CAR_POWER), gap);
-    show_speed_limit(extras, maker, read_int(car + CAR_SPEED_LIMIT), gap);
+    show_speed_limit(extras, maker, read_int(car + CAR_SPEED_LIMIT), read_int(car + CAR_SPEED), gap);
+    light_the_speed(extras, maker, gap);
 }
 
 /* The interface knows the time zone and whether to count to 12 or 24. */

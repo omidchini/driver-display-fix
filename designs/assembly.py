@@ -58,7 +58,8 @@ class Counter:
 
 @dataclass
 class Face:
-    """One screen. Lamps, the speed limit, the gears and the brake light are each a picture and its box."""
+    """One screen. Lamps, the speed limit, the gears and the brake light are each a picture and its box.
+    The doors share the window with the distance, unless doors gives the middle of a place of their own."""
     counters: dict
     lamps: dict
     limit: tuple
@@ -69,6 +70,7 @@ class Face:
     dials: str = ""
     brake: tuple = ()
     bars: dict = field(default_factory=dict)
+    doors: tuple = ()
 
 
 class Wheels:
@@ -185,7 +187,7 @@ def build_panel(screen, face, needle_pattern, look, own):
     show_gears(found["TextView_gear"], (pictures.replace("/Day/", "/Night/"), box))
     found["SeekBarBat"].update(backgroundPic=nothing_of(own), progressPic=nothing_of(own))
     fill_the_same(found, found["Window_driving"], face, copy.deepcopy(found["TextView_BatPer"]), needle_pattern, own)
-    face.window.add_doors(found["Window_driving"], found["TextView_BatPer"])
+    face.window.add_doors(found["Window_driving"], found["TextView_BatPer"], face.doors)
     dress_for_the_night(screen, found["Window_driving"], found["TextView_BatPer"], look)
 
 
@@ -214,23 +216,28 @@ def build_full(screen, face, own, mode):
             silence(part, nothing)
             place(part, 0, 0, 1, 1)
     place(found["TextViewSaveInterval"], 0, 0, 1, 1)
-    fix_doors_and_brake(screen, found, face)
+    fix_doors_and_brake(screen, found, face, readings)
 
 
-def fix_doors_and_brake(screen, found, face):
+def fix_doors_and_brake(screen, found, face, pattern):
     """The maker's program puts the brake light at its own place in its window, so the window moves instead."""
     picture, (left, top, width, height) = face.brake
     show(found["TextView_Breaklight"], picture, (*BRAKE_PART, width, height))
     layer = left - BRAKE_PART[0], top - BRAKE_PART[1]
     left, top, *size = face.window.box()
     doors, at = found["WindowDoorStatus"], (left - layer[0], top - layer[1])
-    left_behind = copy.deepcopy(found["TextView_car"]) | {"backgroundPic": ""}
-    for name in [name for name, part in doors.items() if isinstance(part, dict) and "caption" in part]:
-        part = found["Windowads"][name] = doors.pop(name)
-        show(part, face.window.picture(DOOR_PARTS[part["caption"]]), (*at, *size))
-    car = found["TextView_car"]
-    doors[own_key("textview", "DoorCar")] = left_behind
-    car.update(caption="DoorCar", id=FILLED_BY_THE_HELPER["DoorCar"], visible=False)
+    if face.doors:
+        for part in parts(doors).values():
+            part["backgroundPic"] = ""
+        face.window.add_doors(screen, pattern, face.doors)
+    else:
+        left_behind = copy.deepcopy(found["TextView_car"]) | {"backgroundPic": ""}
+        for name in [name for name, part in doors.items() if isinstance(part, dict) and "caption" in part]:
+            part = found["Windowads"][name] = doors.pop(name)
+            show(part, face.window.picture(DOOR_PARTS[part["caption"]]), (*at, *size))
+        car = found["TextView_car"]
+        doors[own_key("textview", "DoorCar")] = left_behind
+        car.update(caption="DoorCar", id=FILLED_BY_THE_HELPER["DoorCar"], visible=False)
     keep_in_place(screen, found["Windowads"])
     place(parts(screen)["FixedLayer"], *layer, min(max(LAYER_WIDTH, at[0] + size[0]), FULL[0] - layer[0]), max(LAYER_HEIGHT, at[1] + size[1]))
 

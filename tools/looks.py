@@ -16,13 +16,14 @@ MAKER = "theme_classic"
 SHEET_WIDTH = 1600
 MIDDLE, CENTRE, RIGHT = 36, 37, 38
 FILLED_BY_THE_HELPER = {"Trip": 50101, "Time": 50102, "Temperature": 50103, "Power": 50104, "Charging": 50105, "Road": 50106,
-                        "Horizon": 50107, "NightPictures": 50108, "DoorCar": 50110, "Dials": 50121, "DoorLeftFront": 50141, "DoorRightFront": 50142,
+                        "Horizon": 50107, "NightPictures": 50108, "DoorsStay": 50109, "DoorCar": 50110, "Dials": 50121, "DoorLeftFront": 50141, "DoorRightFront": 50142,
                         "DoorLeftBack": 50143, "DoorRightBack": 50144, "DoorTrunk": 50145, "DoorHood": 50146, "Distance": 50147,
                         **{f"DistanceMark{number + 1}": 50151 + number for number in range(7)}}
 BARS = {"SpeedBar": (50501, 48), "PowerBar": (50561, 16), "BatteryBar": (50581, 15)}
 FILLED_BY_THE_HELPER |= {f"{name}{number + 1}": first + number for name, (first, count) in BARS.items() for number in range(count)}
 NIGHT_NEEDLES = 20
-NEEDLES = {"SpeedNeedle": 90101, "PowerNeedle": 90102, "BatteryNeedle": 90103, "TemperatureNeedle": 90104, "HourHand": 90105, "MinuteHand": 90106, "RadarBeam": 90107}
+NEEDLES = {"SpeedNeedle": 90101, "PowerNeedle": 90102, "BatteryNeedle": 90103, "TemperatureNeedle": 90104, "HourHand": 90105, "MinuteHand": 90106, "RadarBeam": 90107,
+           "LimitStop": 90108, "LitStop": 90109}
 NEEDLES |= {f"{name}Night": number + NIGHT_NEEDLES for name, number in NEEDLES.items()}
 SLIDERS = {"HorizonBall": 50122, "UsingColumn": 50123, "ChargingColumn": 50124, "BatteryColumn": 50125,
            "DistanceTape": 50126, "DistancePulse": 50127, "Phosphor": 50128, "BatteryPictures": 50129}
@@ -31,11 +32,11 @@ DIGITS = "01234567890"
 COUNTERS = {"Odometer": (50201, [DIGITS] * 7), "TripCounter": (50211, [DIGITS] * 5), "RangeCounter": (50221, [DIGITS] * 3),
             "Clock": (50231, ["0120", DIGITS, "0123450", DIGITS]), "Speed": (50241, [DIGITS] * 3),
             "Battery": (50251, [DIGITS] * 3), "Outside": (50261, [" -", DIGITS, DIGITS]), "SpeedLimit": (50271, [" 123456789 ", DIGITS, DIGITS]),
-            "PowerCounter": (50281, [" -", DIGITS, DIGITS]), "DistanceNumber": (50291, [DIGITS])}
-WAIT_FOR_THE_HELPER = "SpeedLimit", "DistanceNumber", "DistanceTape", "DistancePulse", "Phosphor", "RadarBeam"
+            "PowerCounter": (50281, [" -", DIGITS, DIGITS]), "DistanceNumber": (50291, [DIGITS]), "LitSpeed": (50601, [DIGITS] * 3)}
+WAIT_FOR_THE_HELPER = "SpeedLimit", "LitSpeed", "LimitStop", "LitStop", "DistanceNumber", "DistanceTape", "DistancePulse", "Phosphor", "RadarBeam"
 COUNTER_WINDOWS, SECOND_STRIPS = 110111, 100
-# Parts are drawn in this order, so the needles come after everything else.
-ORDER = *FILLED_BY_THE_HELPER, *SLIDERS, *COUNTERS, *NEEDLES
+# Parts are drawn in this order, so the needles come after everything else, and every needle has its twin for the night beside it.
+ORDER = *FILLED_BY_THE_HELPER, *SLIDERS, *COUNTERS, *sorted(NEEDLES, key=lambda name: NEEDLES[name] % NIGHT_NEEDLES)
 FIXED_LAYER = 110105
 FIRST_OWN_NUMBER = 101
 COVERS = ("above", 0, 250), ("below", 544, 56), ("middle", 232, 312)

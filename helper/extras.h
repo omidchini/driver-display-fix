@@ -1,16 +1,18 @@
 #pragma once
 #include "wheels.h"
 
-enum { SPEED_NEEDLE = 90101, POWER_NEEDLE, BATTERY_NEEDLE, TEMPERATURE_NEEDLE, HOUR_HAND, MINUTE_HAND, RADAR_BEAM };
+enum { SPEED_NEEDLE = 90101, POWER_NEEDLE, BATTERY_NEEDLE, TEMPERATURE_NEEDLE, HOUR_HAND, MINUTE_HAND, RADAR_BEAM, LIMIT_STOP, LIT_STOP };
 
 enum { MOST_BARS = 48 };
 
 struct extras {
     void *trip, *time, *temperature;
     void *power, *charging, *road, *horizon;
-    struct wheels odometer, trip_counter, range_counter, clock, speed, battery, outside, speed_limit, power_counter, distance_number;
-    void *makers_limit_sign, *limit_window;
+    struct wheels odometer, trip_counter, range_counter, clock, speed, lit_speed, battery, outside, speed_limit, power_counter, distance_number;
+    void *makers_limit_sign, *limit_window, *lit_speed_window;
     int limit;
+    bool too_fast;
+    double lamp_share;
     void *door_car, *distance, *number_window, *radar_beam;
     struct mark {
         void *part;
@@ -24,6 +26,7 @@ struct extras {
         void *part;
         bool ours;
     } doors[6];
+    bool doors_stay;
     struct needle {
         void *part;
         double angle;
@@ -31,7 +34,7 @@ struct extras {
         struct dial {
             double lowest, rest, highest, down, up;
         } dial;
-    } speed_needle, power_needle, battery_needle, temperature_needle, hour_hand, minute_hand;
+    } speed_needle, power_needle, battery_needle, temperature_needle, hour_hand, minute_hand, limit_stop, lit_stop;
     struct slider {
         void *part, *window;
         struct place place;

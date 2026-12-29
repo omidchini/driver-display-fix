@@ -47,6 +47,8 @@ Nine looks, each inspired by the style of a time and drawn from scratch, with no
 
 ![Round dials in wood, by day and glowing green by night](docs/wood_1960s.webp)
 
+From 4 km/h over the speed limit, the speed glows red. A small red stop on the dial shows where that is.
+
 **Art Deco, 1930s**
 
 ![Fan-shaped dials in green and brass, by day and by night](docs/art_deco.webp)

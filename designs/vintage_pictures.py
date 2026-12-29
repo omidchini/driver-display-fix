@@ -11,8 +11,10 @@ from PIL import Image
 from vintage_lettering import written
 
 GREEN, RED, BLUE, AMBER = "#2fd36a", "#ff3b2f", "#4b8dff", "#ffa52a"
-NEEDLE, LIT, ENAMEL = "#ff4a1c", "#f4f1e6", "#ead7ab"
-WHEEL_FACES = {"": "#303236", "white": LIT, "enamel": ENAMEL}
+NEEDLE, LIT = "#ff4a1c", "#f4f1e6"
+CAP = ('<radialGradient id="cap"><stop offset="0" stop-color="#6d7074"/><stop offset=".36" stop-color="#8f9397"/>'
+       '<stop offset=".42" stop-color="#f7f8f8"/><stop offset=".8" stop-color="#cfd2d5"/><stop offset="1" stop-color="#777b80"/></radialGradient>')
+WHEEL_FACES = {"": "#303236", "white": LIT}
 # The panel shows green 1.5 times and blue 2.4 times as strong as red, measured on photos.
 # So these colours are warmer than they look in the car.
 THEMES = {
@@ -145,14 +147,57 @@ def needle(reach, hub):
     """Thin and red with a bright metal cap. The cap is round, so it looks the same at every angle."""
     middle = (hub, reach)
     half = max(1.6, hub * .13)
-    return svg(2 * hub, reach + hub, '<defs><radialGradient id="cap"><stop offset="0" stop-color="#6d7074"/><stop offset=".36" stop-color="#8f9397"/>'
-               '<stop offset=".42" stop-color="#f7f8f8"/><stop offset=".8" stop-color="#cfd2d5"/><stop offset="1" stop-color="#777b80"/></radialGradient></defs>'
+    return svg(2 * hub, reach + hub, f'<defs>{CAP}</defs>'
                f'<path d="M{hub - half * 1.5} {reach}L{hub - half * .6} 2L{hub} 0L{hub + half * .6} 2L{hub + half * 1.5} {reach}Z" fill="{NEEDLE}"/>'
                f'<circle cx="{middle[0]}" cy="{middle[1]}" r="{hub - 1}" fill="#0a0a0b"/><circle cx="{middle[0]}" cy="{middle[1]}" r="{hub - 4}" fill="url(#cap)"/>')
 
 
+def stop_size(radius):
+    """How far the stop reaches from the hub, and half its width."""
+    return round(radius * 1.08), round(radius * .1)
+
+
+def stop_arm(colours):
+    """Tapers like the needle, whose edge arrives in the middle. For a dial with a radius of 192, like all of the stop."""
+    return f'<path d="M-1.2 -190H7.2L4.6 -162Q3 -159.5 1.4 -162L.2 -166Z" {colours}/>'
+
+
+def stop_picture(radius, shapes, drawn):
+    reach, half = stop_size(radius)
+    return svg(2 * half, reach + 2, f'{shapes}<g transform="translate({half} {reach}) scale({radius / 192:.4f})">{drawn}</g>')
+
+
+def needle_stop(radius, theme):
+    """A clamp on the rim holds an arm in the colour of the needle. Its cap is the one of the hub."""
+    dark = ' style="filter:brightness(.45)"' if theme["glow"] else ""
+    return stop_picture(radius, f"{shared_shapes(theme)}<defs>{CAP}</defs>",
+                        f"""<g transform="translate(2 3)" opacity=".45">{stop_arm('fill="#000"')}</g>""" + stop_arm(f'fill="{NEEDLE}"')
+                        + '<path d="M-9 -203H15V-181Q3 -176 -9 -181Z" fill="url(#chrome)" stroke="#2a2622"/><circle cx="3" cy="-191" r="6.6" fill="#0a0a0b"/>'
+                        f'<circle cx="3" cy="-191" r="5.5" fill="url(#cap)"{dark}/>')
+
+
+def shining_stop(radius):
+    """Lies over the arm. The clamp above it stays free."""
+    return stop_picture(radius, '<defs><filter id="shine" x="-300%" y="-100%" width="700%" height="300%"><feGaussianBlur stdDeviation="3.2"/></filter>'
+                        '<clipPath id="below"><rect x="-30" y="-180" width="60" height="180"/></clipPath></defs>',
+                        f"""<g clip-path="url(#below)"><g filter="url(#shine)">{stop_arm('fill="#ff2a18" stroke="#ff2a18" stroke-width="7"')}</g>{stop_arm('fill="#ff8a6c"')}</g>""")
+
+
+def lit_strip(signs, width, height):
+    """The numbers of a wheel with a red lamp inside."""
+    high = height * len(signs)
+    middles = [(sign, (width / 2, height * (number + .5))) for number, sign in enumerate(signs)]
+    return svg(width, high, '<defs><radialGradient id="lamp" r=".75"><stop offset="0" stop-color="#7a160d"/><stop offset="1" stop-color="#260504"/></radialGradient>'
+               f'<filter id="shine" x="-50%" width="200%"><feGaussianBlur stdDeviation="{height * .07}"/></filter></defs><rect width="{width}" height="{high}" fill="#000"/>'
+               + "".join(f'<rect x=".7" y="{height * number}" width="{width - 1.4}" height="{height}" fill="url(#lamp)"/>' for number in range(len(signs)))
+               + "".join(f'<g filter="url(#shine)">{written(sign, middle, height * .74, "#ff2a16", thickness=20)}</g>{written(sign, middle, height * .74, "#ff7a5c", thickness=13)}'
+                         for sign, middle in middles))
+
+
 def strip(signs, width, height, colour, face=""):
     """The numbers of one wheel below each other, each as high as the window they roll behind."""
+    if face == "lit":
+        return lit_strip(signs, width, height)
     ink = "#111" if face else colour
     return svg(width, height * len(signs), f'<rect width="{width}" height="{height * len(signs)}" fill="#000"/><rect x=".7" width="{width - 1.4}" '
                f'height="{height * len(signs)}" fill="{WHEEL_FACES[face]}"/>'
@@ -224,15 +269,3 @@ def brake_lamp(width, height, on):
     layer = lambda edge, fill: f'<rect x="{edge}" y="{edge}" width="{width - 2 * edge}" height="{height - 2 * edge}" rx="{8 - edge}" fill="{fill}"/>'
     return svg(width, height, lamp_glass(RED, on) + layer(1, "url(#ring)") + layer(3, "#08090a") + layer(4, "url(#glass)")
                + words((width / 2, height / 2 + 1), "BRAKE", height * .55, lamp_ink(on), spacing=1.5))
-
-
-def speed_limit(size):
-    """An old enamel sign: a thin gold edge, dark red, and a face in the colour of the wheels inside it."""
-    enamel = ("<defs>" + gradient("edge", ("#f3dca0", "#8a6a2c", "#d9b765")) + gradient("red", ("#c4392c", "#9c2219", "#7a1610"))
-              + f'<radialGradient id="aged"><stop offset=".8" stop-color="{ENAMEL}"/><stop offset="1" stop-color="#c9b588"/></radialGradient>'
-              '<linearGradient id="shine" x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/>'
-              '<stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>')
-    rings = "".join(f'<circle cx="37" cy="37" r="{radius}" fill="{fill}"/>' for radius, fill in (
-        (37, "url(#edge)"), (35.6, "#2a0d09"), (35, "url(#red)"), (28.6, "#5d120d"), (28, "url(#aged)")))
-    return (f'<svg width="{size}" height="{size}" viewBox="0 0 74 74">{enamel}{rings}'
-            '<circle cx="37" cy="37" r="31.8" fill="none" stroke="url(#shine)" stroke-width="5.4"/></svg>')

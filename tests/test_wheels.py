@@ -5,10 +5,10 @@ import unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 from tests import test_extras
-from tests.test_extras import MakerString, Place, TIME
+from tests.test_extras import LIMIT_WINDOW, MAKERS_LIMIT_SIGN, MakerString, Place, TIME
 
 ODOMETER, TRIP, RANGE, CLOCK, SPEED, BATTERY, OUTSIDE, LIMIT, POWER = range(50201, 50291, 10)
-MAKERS_LIMIT_SIGN, LIMIT_WINDOW = 50038, 110118
+LIT_SPEED, LIT_SPEED_WINDOW = 50601, 110121
 FADING = 100
 LIBRARY = test_extras.ROOT / "build" / "wheels.dll"
 HEIGHT = 40
@@ -151,6 +151,24 @@ class Wheels(test_extras.Helper, unittest.TestCase):
         self.visible[MAKERS_LIMIT_SIGN] = False
         self.car(limit=0)
         self.assertFalse(self.visible[LIMIT_WINDOW])
+
+    def test_a_red_lamp_inside_the_wheels_shines_when_driving_too_fast(self):
+        lit = [LIT_SPEED + number for number in range(3)]
+        self.places |= {wheel: Place(0, 0, 26, HEIGHT * 11) for wheel in lit}
+        self.fit(SPEED, 3, *lit, LIT_SPEED_WINDOW, MAKERS_LIMIT_SIGN, LIMIT_WINDOW)
+        self.visible[MAKERS_LIMIT_SIGN] = True
+        self.settle(speed=100, limit=100)
+        self.assertFalse(self.visible[LIT_SPEED_WINDOW])
+        light = []
+        for speed in [*range(101, 113)] + [112] * 40:
+            self.car(speed=speed, limit=100, after=TICK)
+            light.append(self.alpha[LIT_SPEED] if self.visible[LIT_SPEED_WINDOW] else 0)
+            if light[-1]:
+                self.assertEqual(self.shown_by_wheels(), [round(-self.places[wheel].top / HEIGHT, 2) for wheel in lit], "both turn together")
+        self.assertEqual((0, 255, sorted(light)), (light[0], light[-1], light))
+        self.assertGreater(len(set(light)), 10, "the lamp lights up softly")
+        self.settle(speed=90, limit=100)
+        self.assertFalse(self.visible[LIT_SPEED_WINDOW])
 
     def test_the_clock_turns_slowly_enough_to_be_seen(self):
         self.fit(CLOCK, 4, TIME)

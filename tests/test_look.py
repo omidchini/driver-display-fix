@@ -14,13 +14,13 @@ MAKER = ROOT / "captures/2026-12-26_first/res/ui"
 SCREENS = ("phonelink", "daymode", "nightmode")
 COUNTERS = {"Odometer": (test_wheels.ODOMETER, 7), "TripCounter": (test_wheels.TRIP, 5), "RangeCounter": (test_wheels.RANGE, 3), "Clock": (test_wheels.CLOCK, 4),
             "Speed": (test_wheels.SPEED, 3), "Battery": (test_wheels.BATTERY, 3), "Outside": (test_wheels.OUTSIDE, 3), "SpeedLimit": (test_wheels.LIMIT, 3),
-            "PowerCounter": (test_wheels.POWER, 3), "DistanceNumber": (test_extras.DISTANCE_NUMBER, 1)}
+            "PowerCounter": (test_wheels.POWER, 3), "DistanceNumber": (test_extras.DISTANCE_NUMBER, 1), "LitSpeed": (test_wheels.LIT_SPEED, 3)}
 SLIDERS = {"HorizonBall": "HORIZON_BALL", "UsingColumn": "USING_COLUMN", "ChargingColumn": "CHARGING_COLUMN", "BatteryColumn": "BATTERY_COLUMN",
            "DistanceTape": "DISTANCE_TAPE", "DistancePulse": "DISTANCE_PULSE", "Phosphor": "PHOSPHOR", "BatteryPictures": "BATTERY_PICTURES"}
 NEEDLES = {"SpeedNeedle": "SPEED_NEEDLE", "PowerNeedle": "POWER_NEEDLE", "BatteryNeedle": "BATTERY_NEEDLE", "TemperatureNeedle": "TEMPERATURE_NEEDLE",
-           "HourHand": "HOUR_HAND", "MinuteHand": "MINUTE_HAND", "RadarBeam": "RADAR_BEAM"}
+           "HourHand": "HOUR_HAND", "MinuteHand": "MINUTE_HAND", "RadarBeam": "RADAR_BEAM", "LimitStop": "LIMIT_STOP", "LitStop": "LIT_STOP"}
 PANEL_CAR = {"DoorLeftFront": "OWN_LEFT_FRONT", "DoorRightFront": "OWN_RIGHT_FRONT", "DoorLeftBack": "OWN_LEFT_BACK", "DoorRightBack": "OWN_RIGHT_BACK",
-             "DoorTrunk": "OWN_TRUNK", "DoorHood": "OWN_HOOD", "Distance": "DISTANCE", "NightPictures": "NIGHT_PICTURES"}
+             "DoorTrunk": "OWN_TRUNK", "DoorHood": "OWN_HOOD", "Distance": "DISTANCE", "NightPictures": "NIGHT_PICTURES", "DoorsStay": "DOORS_STAY"}
 DISTANCE_MARKS = {f"DistanceMark{number}": part for number, part in enumerate(test_extras.DISTANCE_MARKS, 1)}
 BARS = {f"{name}{number}": part for name, row in (("SpeedBar", test_extras.SPEED_BARS), ("PowerBar", test_extras.POWER_BARS), ("BatteryBar", test_extras.BATTERY_BARS)) for number, part in enumerate(row, 1)}
 PAGES = ("Windowads", "WindowDoorStatus", "WindowTirpre", "WindowSafeInterval")

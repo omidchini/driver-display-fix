@@ -3,10 +3,12 @@
 #include <math.h>
 
 enum { NO_GEAR, PARK };
+enum { SPEED_LIMIT_AT = 4 };
 
 static const double FULL_CIRCLE = 6.283185307179586;
 static const double SPEED_SWEEP_SECONDS = 20, BATTERY_SWEEP_SECONDS = 40, SECONDS_PER_MILE_OF_RANGE = 3;
 static const double HIGHEST_KMH = 140, HIGHEST_POWER = 70, TRIP_METRES_PER_SECOND = 100;
+static const uint8_t SPEED_LIMITS[] = {100, 50, 130};
 
 size_t demo_size(void) { return sizeof(struct demo); }
 
@@ -33,13 +35,15 @@ static void move(uint8_t command, uint8_t *payload, uint8_t key, double seconds)
         uint32_t left = read_big(payload + 8, 2, key), driven = (uint32_t)(seconds / SECONDS_PER_MILE_OF_RANGE);
         write_big(payload + 4, 4, read_big(payload + 4, 4, key) + (uint32_t)(seconds * TRIP_METRES_PER_SECOND), key);
         write_big(payload + 8, 2, left > driven ? left - driven : 0, key);
+    } else if (command == GEAR) {
+        write_big(payload + SPEED_LIMIT_AT, 1, SPEED_LIMITS[(int)(seconds / SPEED_SWEEP_SECONDS) % (int)sizeof SPEED_LIMITS], key);
     } else if (command == BATTERY) {
         write_big(payload + 3, 1, (uint32_t)(100 * (1 - sweep(seconds, BATTERY_SWEEP_SECONDS))), key);
     }
 }
 
 static size_t shortest_payload(uint8_t command) {
-    return command == RANGE ? 10 : command == POWER_AND_SPEED ? 9 : command == BATTERY ? 4 : 1;
+    return command == RANGE ? 10 : command == POWER_AND_SPEED ? 9 : command == BATTERY ? 4 : command == GEAR ? SPEED_LIMIT_AT + 1 : 1;
 }
 
 void move_everything(struct demo *demo, uint8_t *messages, size_t size, double seconds) {

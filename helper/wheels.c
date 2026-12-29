@@ -40,6 +40,7 @@ const struct counter TRIP_COUNTER = {50211, 5, turn_all, {DIGITS, DIGITS, DIGITS
 const struct counter RANGE_COUNTER = {50221, 3, turn_all, {DIGITS, DIGITS, DIGITS}, ROLL_SECONDS};
 const struct counter CLOCK = {50231, 4, turn_the_clock, {TENS_OF_HOURS, DIGITS, TENS_OF_MINUTES, DIGITS}, .roll_seconds = 0.8};
 const struct counter SPEED = {50241, 3, turn_all, {DIGITS, DIGITS, DIGITS}, .roll_seconds = 0.12};
+const struct counter LIT_SPEED = {50601, 3, turn_all, {DIGITS, DIGITS, DIGITS}, .roll_seconds = 0.12};
 const struct counter BATTERY = {50251, 3, turn_all, {DIGITS, DIGITS, DIGITS}, ROLL_SECONDS};
 const struct counter OUTSIDE = {50261, 3, turn_with_a_sign, {NOTHING_AND_MINUS, DIGITS, DIGITS}, ROLL_SECONDS};
 const struct counter POWER_COUNTER = {50281, 3, turn_with_a_sign, {NOTHING_AND_MINUS, DIGITS, DIGITS}, ROLL_SECONDS};
@@ -111,6 +112,12 @@ static void fade_wheels(struct wheels *wheels, const struct counter *counter, co
     wheels->running = true;
 }
 
+void turn_alike(struct wheels *wheels, const struct counter *counter, const struct maker *maker, const struct wheels *others) {
+    double turned[MOST_WHEELS];
+    counter->turn(others->shown, counter->count, turned);
+    for (int i = 0; i < counter->count; i++) turn(&wheels->strips[i], maker, turned[i], counter->numbers_on[i]);
+}
+
 void roll(struct wheels *wheels, const struct counter *counter, const struct maker *maker, double value, double gap) {
     if (!wheels->strips[0].part) return;
     if (wheels->fades) {
@@ -120,7 +127,5 @@ void roll(struct wheels *wheels, const struct counter *counter, const struct mak
     double way = value > wheels->shown ? value - wheels->shown : wheels->shown - value;
     wheels->shown = wheels->running && way < LONGEST_ROLL ? nearer(wheels->shown, value, CLOSE, gap, counter->roll_seconds) : value;
     wheels->running = true;
-    double turned[MOST_WHEELS];
-    counter->turn(wheels->shown, counter->count, turned);
-    for (int i = 0; i < counter->count; i++) turn(&wheels->strips[i], maker, turned[i], counter->numbers_on[i]);
+    turn_alike(wheels, counter, maker, wheels);
 }

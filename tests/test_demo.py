@@ -75,6 +75,16 @@ class Demo(unittest.TestCase):
         self.assertGreater(len({trip for trip, _ in seen}), 20)
         self.assertGreater(len({left for _, left in seen}), 5)
 
+    def test_the_speed_limit_changes_and_the_doors_and_the_distance_stay(self):
+        """So that the warning can be seen in a parked car."""
+        limits = set()
+        for _ in range(60):
+            (_, payload), = messages(self.pass_on(gear_message(PARK), after=1))
+            limits.add(payload[4])
+            self.assertEqual(gear_message(PARK), message(0x14, payload[:4] + b"\x1e" + payload[5:]))
+        self.assertGreater(len(limits), 1)
+        self.assertLess(min(limits), 136)
+
     def test_the_odometer_always_stays_what_the_car_sent(self):
         self.pass_on(gear_message(PARK))
         for _ in range(100):

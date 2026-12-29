@@ -32,7 +32,7 @@ struct counter {
     double roll_seconds;
 };
 
-extern const struct counter ODOMETER, TRIP_COUNTER, RANGE_COUNTER, CLOCK, SPEED, BATTERY, OUTSIDE, SPEED_LIMIT, POWER_COUNTER, DISTANCE_NUMBER;
+extern const struct counter ODOMETER, TRIP_COUNTER, RANGE_COUNTER, CLOCK, SPEED, LIT_SPEED, BATTERY, OUTSIDE, SPEED_LIMIT, POWER_COUNTER, DISTANCE_NUMBER;
 
 /* Goes part of the way from shown to target, and all of it once they are close. */
 double nearer(double shown, double target, double close, double gap, double seconds);
@@ -40,3 +40,5 @@ double nearer(double shown, double target, double close, double gap, double seco
 bool find_wheels(struct wheels *wheels, const struct counter *counter, const struct maker *maker, void *screen);
 /* The value counts in steps of the last wheel. */
 void roll(struct wheels *wheels, const struct counter *counter, const struct maker *maker, double value, double gap);
+/* For wheels that lie over others that roll, and have to stand exactly as they do. */
+void turn_alike(struct wheels *wheels, const struct counter *counter, const struct maker *maker, const struct wheels *others);

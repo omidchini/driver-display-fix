@@ -11,14 +11,15 @@ TRIP, TIME, TEMPERATURE, POWER, CHARGING, ROAD, HORIZON = range(50101, 50108)
 DOOR_CAR = 50110
 DIALS, HORIZON_BALL, USING_COLUMN, CHARGING_COLUMN, BATTERY_COLUMN, DISTANCE_TAPE, DISTANCE_PULSE, PHOSPHOR, BATTERY_PICTURES = range(50121, 50130)
 FIRST_SLIDER_WINDOW = 110131
-SPEED_NEEDLE, POWER_NEEDLE, BATTERY_NEEDLE, TEMPERATURE_NEEDLE, HOUR_HAND, MINUTE_HAND, RADAR_BEAM = range(90101, 90108)
+SPEED_NEEDLE, POWER_NEEDLE, BATTERY_NEEDLE, TEMPERATURE_NEEDLE, HOUR_HAND, MINUTE_HAND, RADAR_BEAM, LIMIT_STOP, LIT_STOP = range(90101, 90110)
 MAKERS_OWN = 50001
 LEFT_FRONT_DOOR, TRUNK = 50035, 50040
 OWN_LEFT_FRONT, OWN_RIGHT_FRONT, OWN_LEFT_BACK, OWN_RIGHT_BACK, OWN_TRUNK, OWN_HOOD, DISTANCE = range(50141, 50148)
 DISTANCE_MARKS = range(50151, 50158)
 SPEED_BARS, POWER_BARS, BATTERY_BARS = range(50501, 50549), range(50561, 50577), range(50581, 50596)
 DISTANCE_NUMBER, NUMBER_WINDOW = 50291, 110120
-NIGHT_PICTURES, NIGHT_NEEDLES = 50108, 20
+NIGHT_PICTURES, DOORS_STAY, NIGHT_NEEDLES = 50108, 50109, 20
+MAKERS_LIMIT_SIGN, LIMIT_WINDOW = 50038, 110118
 LEFT_FRONT_IS_OPEN, TRUNK_IS_OPEN = 0x80, 0x08
 PARK, REVERSE, NEUTRAL, DRIVE = 1, 2, 3, 4
 P = ctypes.c_void_p
@@ -261,6 +262,55 @@ class Extras(Helper, unittest.TestCase):
             self.assertEqual({seen}, shown(), (doors, after))
         self.settle(distance=3)
         self.assertEqual(3, self.lit().count(255))
+
+    def test_doors_with_a_place_of_their_own_leave_the_distance_alone(self):
+        self.open(DOORS_STAY, DOOR_CAR, OWN_LEFT_FRONT, OWN_TRUNK, DISTANCE, *DISTANCE_MARKS)
+        for doors, open_ones in ((0, set()), (LEFT_FRONT_IS_OPEN, {OWN_LEFT_FRONT}), (LEFT_FRONT_IS_OPEN | TRUNK_IS_OPEN, {OWN_LEFT_FRONT, OWN_TRUNK}), (TRUNK_IS_OPEN, {OWN_TRUNK}), (0, set())):
+            self.car(distance=3, doors=doors)
+            self.assertEqual((True, 255, True, 3), (self.visible[DOOR_CAR], self.alpha[DOOR_CAR], self.visible[DISTANCE], self.lit().count(255)), doors)
+            self.assertEqual(open_ones, {door for door in (OWN_LEFT_FRONT, OWN_TRUNK) if self.visible[door]})
+
+    def test_the_stop_waits_a_little_above_the_speed_limit(self):
+        self.open(SPEED_NEEDLE, LIMIT_STOP, LIT_STOP, MAKERS_LIMIT_SIGN, LIMIT_WINDOW)
+        self.settle(limit=50)
+        self.assertFalse(self.visible[LIMIT_STOP], "the maker's program shows no limit")
+        self.visible[MAKERS_LIMIT_SIGN] = True
+        for limit in (50, 100):
+            self.settle(limit=limit, speed=limit)
+            self.assertEqual((True, False, limit + 4), (self.visible[LIMIT_STOP], self.visible[LIT_STOP], self.angle[LIMIT_STOP]))
+        self.car(limit=50, after=0.02)
+        self.assertTrue(54 < self.angle[LIMIT_STOP] < 104, "it glides")
+        self.visible[MAKERS_LIMIT_SIGN] = False
+        self.car()
+        self.assertFalse(self.visible[LIMIT_STOP])
+
+    def test_the_stop_turns_on_the_dial_of_the_look(self):
+        self.written = MakerString(b"speed 0 240 120", 15)
+        self.open(DIALS, SPEED_NEEDLE, LIMIT_STOP, MAKERS_LIMIT_SIGN, LIMIT_WINDOW)
+        self.visible[MAKERS_LIMIT_SIGN] = True
+        self.settle(limit=96)
+        self.assertEqual(50, self.angle[LIMIT_STOP])
+
+    def test_the_stop_shines_from_4_kilometres_per_hour_too_fast_and_does_not_flicker(self):
+        self.open(SPEED_NEEDLE, LIMIT_STOP, LIT_STOP, MAKERS_LIMIT_SIGN, LIMIT_WINDOW)
+        self.visible[MAKERS_LIMIT_SIGN] = True
+        for speed, limit, shines in ((103, 100, False), (104, 100, True), (103, 100, True), (104, 100, True), (102, 100, False), (103, 100, False), (140, 100, True), (140, 0, False), (140, 140, False)):
+            self.car(speed=speed, limit=limit)
+            self.assertEqual(shines, self.visible[LIT_STOP], (speed, limit))
+        self.car(speed=200, limit=100)
+        self.assertEqual(self.angle[LIMIT_STOP], self.angle[LIT_STOP])
+        self.visible[MAKERS_LIMIT_SIGN] = False
+        self.car(speed=200, limit=100)
+        self.assertFalse(self.visible[LIT_STOP], "no warning about a limit that nobody sees")
+
+    def test_at_night_the_stop_gives_way_to_its_twin(self):
+        twin = LIMIT_STOP + NIGHT_NEEDLES
+        self.open_with_night_pictures(SPEED_NEEDLE, LIMIT_STOP, twin, MAKERS_LIMIT_SIGN, LIMIT_WINDOW)
+        self.visible[MAKERS_LIMIT_SIGN] = True
+        self.settle(limit=100)
+        self.light(True)
+        self.car(limit=100)
+        self.assertEqual((False, True, 104), (self.visible[LIMIT_STOP], self.visible[twin], self.angle[twin]))
 
     def test_without_a_distance_only_the_empty_window_is_left(self):
         always, known = self.moving_parts()

@@ -23,6 +23,7 @@ COUNTERS = {"Speed", "Battery", "Outside", "SpeedLimit", "PowerCounter", "TripCo
 MARKS = set(test_look.DISTANCE_MARKS)
 MOVING = {"DistanceTape", "DistancePulse", "Phosphor", "DistanceNumber", "RadarBeam"}
 IN_THE_WINDOW = {"Distance", "DoorCar"} | MARKS | MOVING
+MAKERS_DOORS = {"TextView_car", "TextView_LF", "TextView_RF", "TextView_LB", "TextView_RB", "TextView_T", "TextView_H"}
 
 
 CLOCK = {"Clock"}
@@ -48,6 +49,9 @@ def apart(first, second):
 
 
 class Instruments(test_look.Look):
+    def doors_stay(self, name):
+        return "DoorsStay" in self.added[name]
+
     def test_every_needle_lies_above_the_numbers(self):
         for name in test_look.SCREENS:
             for group in (test_look.screen(self.ours, name), *parts(test_look.screen(self.ours, name)).values()):
@@ -59,8 +63,11 @@ class Instruments(test_look.Look):
     def test_the_doors_are_not_swiped_in(self):
         for name in ("daymode", "nightmode"):
             found = parts(test_look.screen(self.ours, name))
-            self.assertEqual([("TextView_car", "")], [(caption, part["backgroundPic"]) for caption, part in parts(found["WindowDoorStatus"]).items()])
-            self.assertLessEqual({"DoorCar", "TextView_LF", "TextView_T"}, set(parts(found["FixedLayer"])))
+            left = {caption: part["backgroundPic"] for caption, part in parts(found["WindowDoorStatus"]).items()}
+            self.assertEqual({""}, set(left.values()))
+            self.assertEqual(MAKERS_DOORS if self.doors_stay(name) else {"TextView_car"}, set(left))
+            if not self.doors_stay(name):
+                self.assertLessEqual({"DoorCar", "TextView_LF", "TextView_T"}, set(parts(found["FixedLayer"])))
             self.assertFalse(found["DoorCar"]["visible"])
 
     def test_no_tire_pressure_is_left(self):
@@ -94,27 +101,30 @@ class Instruments(test_look.Look):
     def test_nothing_covers_anything_else(self):
         for name in test_look.SCREENS:
             everything = test_look.screen(self.ours, name)
-            wanted = self.added[name] & (test_look.COUNTERS.keys() | IN_THE_WINDOW) - {"SpeedLimit"} | set(LAMP_PARTS) | {"TextView_LimitSpeed"}
+            wanted = self.added[name] & (test_look.COUNTERS.keys() | IN_THE_WINDOW) - {"SpeedLimit", "LitSpeed"} | set(LAMP_PARTS) | {"TextView_LimitSpeed"}
             wanted |= {"TextView_gearDay"} if name == "phonelink" else {"TextViewGear", "TextView_Breaklight"}
             places = {caption: place_on_screen(everything, caption) for caption in wanted}
             for (one, first), (other, second) in itertools.combinations(sorted(places.items()), 2):
-                self.assertTrue(apart(first, second) or {one, other} <= IN_THE_WINDOW, (name, one, first, other, second))
+                share = IN_THE_WINDOW - ({"DoorCar"} if self.doors_stay(name) else set())
+                self.assertTrue(apart(first, second) or {one, other} <= share, (name, one, first, other, second))
 
     def test_the_covers_of_the_swipe_pages_hide_neither_the_brake_nor_the_doors(self):
         for name, caption, cover in itertools.product(FULL_SCREENS, ("TextView_Breaklight", "DoorCar"), ("TextView1", "TextView3")):
+            if caption == "DoorCar" and self.doors_stay(name):
+                continue
             everything = test_look.screen(self.ours, name)
             self.assertTrue(apart(place_on_screen(everything, caption), place_on_screen(everything, cover)), (name, caption, cover))
 
     def test_the_doors_share_one_place(self):
-        for name, captions in {"phonelink": OWN_DOOR_PARTS, **dict.fromkeys(FULL_SCREENS, ("DoorCar", "TextView_LF", "TextView_RF", "TextView_LB", "TextView_RB", "TextView_T", "TextView_H"))}.items():
+        for name, captions in {"phonelink": OWN_DOOR_PARTS, **dict.fromkeys(FULL_SCREENS, OWN_DOOR_PARTS if self.doors_stay("daymode") else MAKERS_DOORS - {"TextView_car"} | {"DoorCar"})}.items():
             everything = test_look.screen(self.ours, name)
             self.assertEqual(1, len({place_on_screen(everything, caption) for caption in captions}), name)
 
     def test_the_distance_stays_inside_the_window_of_the_doors(self):
         for name in test_look.SCREENS:
             everything = test_look.screen(self.ours, name)
-            left, top, width, height = place_on_screen(everything, "DoorCar")
-            for caption in self.added[name] & IN_THE_WINDOW:
+            left, top, width, height = place_on_screen(everything, "Distance")
+            for caption in self.added[name] & IN_THE_WINDOW - ({"DoorCar"} if self.doors_stay(name) else set()):
                 x, y, wide, high = place_on_screen(everything, f"{caption}Window" if caption in test_look.SLIDERS else caption)
                 self.assertTrue(left <= x and top <= y and x + wide <= left + width and y + high <= top + height, (name, caption))
 

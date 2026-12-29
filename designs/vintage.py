@@ -5,13 +5,13 @@ Usage: python designs/vintage.py <the display's own ui folder> <Chrome program>
 import functools
 import sys
 
-from assembly import FULL as FULL_SIZE, PANEL as PANEL_SIZE, Face, Needle, Wheels, build
+from assembly import FULL as FULL_SIZE, PANEL as PANEL_SIZE, Face, Needle, Wheels, build, nothing_of
 from looks import MAKER, Look
 from round_window import RoundWindow
 from scenes import vintage as scene
 from sidebar import SIZE, sidebar_drawings
-from vintage_pictures import (AMBER, GREEN, RED, SYMBOLS, THEMES, arc, big_dial, brake_lamp, dash, frame, gears, lamp, needle, roundness, shared_shapes, small_dial,
-                              speed_limit, strip, words)
+from vintage_pictures import (AMBER, GREEN, RED, SYMBOLS, THEMES, arc, big_dial, brake_lamp, dash, frame, gears, lamp, needle, needle_stop, roundness, shared_shapes,
+                              shining_stop, small_dial, stop_size, strip, words)
 
 LOOK, OWN = Look("vintage"), "vintage"
 FIRST_ANGLE, NO_POWER, EMPTY = -120, -50, -125
@@ -20,13 +20,12 @@ PANEL = {"speed": ((288, 214), 172), "power": ((488, 430), 68), "battery": ((88,
 FULL_WOOD, PANEL_WOOD = (8, 8, 1584, 584, 46), (2, 2, 572, 596, 34)
 MIDDLE, PANEL_MIDDLE = 800, 288
 UPPER, LOWER, ABOVE_UPPER, IN_SMALL_DIAL, BELOW_SMALL_HUB = -.31, .42, -.52, -.43, .385
-WHEELS = Wheels(OWN, {"small": (15, 22), "sign": (17, 26), "medium": (20, 30), "drum": (26, 38), "large": (34, 50)},
-                faces={"Odometer": {6: "white"}, "TripCounter": {4: "white"}, "SpeedLimit": dict.fromkeys(range(3), "enamel")},
+WHEELS = Wheels(OWN, {"small": (15, 22), "small_limit": (17, 25), "large_limit": (21, 32), "medium": (20, 30), "drum": (26, 38), "large": (34, 50)},
+                faces={"Odometer": {6: "white"}, "TripCounter": {4: "white"}, "LitSpeed": dict.fromkeys(range(3), "lit")},
                 between={"Clock": (2, "colon", .47)})
 SIGNS = {"colon": ":"}
 GEARS = {"large": 56, "small": 46}
 LAMP, PANEL_LAMP, TURN = 54, 38, 58
-LIMITS = {"large": 120, "small": 76}
 BRAKE = (86, 30)
 FULL_LAMPS = {"low": (98, 450), "side": (166, 450), "high": (98, 510), "fog": (166, 510), "hold": (1434, 450), "belt": (1502, 450), "wheel": (1468, 510)}
 PANEL_LAMPS = {"low": (219, 504), "side": (265, 504), "high": (311, 504), "fog": (357, 504), "hold": (242, 549), "wheel": (288, 549), "belt": (334, 549)}
@@ -55,8 +54,8 @@ def temperature_angle(degrees):
 
 def speedometer(centre, radius, theme):
     x, y = centre
-    return big_dial(centre, radius, theme, speed_angle, range(0, 241, 2), range(0, 241, 20), "KM/H",
-                    arc(centre, radius * .955, speed_angle(130), speed_angle(240), radius * .022, RED))
+    return big_dial(centre, radius, theme, speed_angle, range(0, 241, 2), range(0, 241, 20), "",
+                    words((x, y + radius * .205), "KM/H", max(11, radius * .068), theme["dim"], spacing=1.5) + arc(centre, radius * .955, speed_angle(130), speed_angle(240), radius * .022, RED))
 
 
 def power_dial(centre, radius, theme, title="POWER"):
@@ -82,14 +81,15 @@ def on_dial(dial, up):
     return x, y + up * radius
 
 
-FULL_LIMIT, PANEL_LIMIT, PANEL_WINDOW, FULL_WINDOW = (MIDDLE, 171), (45, 132), ((531, 132), 32), ((MIDDLE, 349), 52)
+FULL_LIMIT, PANEL_LIMIT = ((478, 448), 52), ((288, 377), 43)
+FULL_WINDOW, PANEL_WINDOW, FULL_DOORS, PANEL_DOORS = ((MIDDLE, 350), 52), ((531, 132), 32), (MIDDLE, 182), (45, 132)
 FULL_COUNTERS = WHEELS.places(Speed=(on_dial(FULL["speed"], LOWER), "large"), Odometer=(on_dial(FULL["speed"], UPPER), "drum"),
                               TripCounter=(on_dial(FULL["power"], UPPER), "drum"), PowerCounter=(on_dial(FULL["power"], LOWER), "large"), RangeCounter=((132, 113), "large"), Clock=((1468, 113), "large"),
                                Battery=(on_dial(FULL["battery"], IN_SMALL_DIAL), "medium"), Outside=(on_dial(FULL["temperature"], IN_SMALL_DIAL), "medium"),
-                               SpeedLimit=(FULL_LIMIT, "drum"))
+                               SpeedLimit=(FULL_LIMIT[0], "large_limit"), LitSpeed=(on_dial(FULL["speed"], LOWER), "large"))
 PANEL_COUNTERS = WHEELS.places(Speed=(on_dial(PANEL["speed"], LOWER), "large"), TripCounter=(on_dial(PANEL["speed"], UPPER), "drum"),
                                 RangeCounter=((88, 556), "drum"), Outside=((488, 556), "drum"), Battery=(on_dial(PANEL["battery"], IN_SMALL_DIAL), "small"), PowerCounter=(on_dial(PANEL["power"], BELOW_SMALL_HUB), "small"),
-                                SpeedLimit=(PANEL_LIMIT, "sign"))
+                                SpeedLimit=(PANEL_LIMIT[0], "small_limit"), LitSpeed=(on_dial(PANEL["speed"], LOWER), "large"))
 
 
 def frames(counters, *names):
@@ -106,31 +106,40 @@ def titled_frame(place, title, theme):
     return frame(left, top - 18, width, height + 18) + words((left + width / 2, top - 9), title, 13, theme["dim"], spacing=1)
 
 
+def limit_dial(dial, theme):
+    """Its edge touches the edge of the large dial from inside. The red ring says that it is a limit."""
+    (x, y), radius = dial
+    k = radius / 52
+    ring = lambda reach, fill: f'<circle cx="{x}" cy="{y}" r="{reach * k:.2f}" fill="{fill}"/>'
+    lit = ' filter="url(#lit)"' if theme["glow"] else ""
+    return (ring(52, "url(#gold)") + ring(49, "#0c0b0a") + ring(43, "url(#face)") + f'<g{lit}><circle cx="{x}" cy="{y}" r="{45 * k:.2f}" fill="none" stroke="{RED}" stroke-width="{4 * k:.2f}"/>'
+            + words((x, y - 31.5 * k), "LIMIT", 11 * k, theme["ink"], spacing=1) + "</g>")
+
+
 def full_background(theme):
     return dash(1600, 600, FULL_WOOD, theme, speedometer(*FULL["speed"], theme) + power_dial(*FULL["power"], theme) + battery_dial(*FULL["battery"], theme)
                 + temperature_dial(*FULL["temperature"], theme) + counter_title(FULL["speed"], ABOVE_UPPER, "TOTAL KM", theme) + counter_title(FULL["power"], ABOVE_UPPER, "TRIP KM", theme)
-                + frames(FULL_COUNTERS, "Speed", "Odometer", "TripCounter", "PowerCounter", "Battery", "Outside")
+                + limit_dial(FULL_LIMIT, theme) + frames(FULL_COUNTERS, "Speed", "SpeedLimit", "Odometer", "TripCounter", "PowerCounter", "Battery", "Outside")
                 + titled_frame(FULL_COUNTERS["RangeCounter"][1], "RANGE KM", theme) + titled_frame(FULL_COUNTERS["Clock"][1], "CLOCK", theme) + dark_lamps(FULL_LAMPS, LAMP)
                 + dark_lamps(FULL_TURNS, TURN)
-                + f'<g transform="translate({BRAKE_BOX[0]} {BRAKE_BOX[1]})">{brake_lamp(*BRAKE, on=False)}</g>' + small_glass(FULL_WINDOW) + frame(*FULL_GEARS, 4 * GEARS["large"], GEARS["large"]))
+                + f'<g transform="translate({BRAKE_BOX[0]} {BRAKE_BOX[1]})">{brake_lamp(*BRAKE, on=False)}</g>' + small_glass(FULL_WINDOW) + small_glass((FULL_DOORS, FULL_WINDOW[1])) + frame(*FULL_GEARS, 4 * GEARS["large"], GEARS["large"]))
 
 
 def panel_background(theme):
     return dash(576, 600, PANEL_WOOD, theme, speedometer(*PANEL["speed"], theme) + power_dial(*PANEL["power"], theme) + battery_dial(*PANEL["battery"], theme)
-                + counter_title(PANEL["speed"], ABOVE_UPPER, "TRIP KM", theme) + frames(PANEL_COUNTERS, "Speed", "TripCounter", "PowerCounter", "Battery")
+                + counter_title(PANEL["speed"], ABOVE_UPPER, "TRIP KM", theme) + limit_dial(PANEL_LIMIT, theme) + frames(PANEL_COUNTERS, "Speed", "SpeedLimit", "TripCounter", "PowerCounter", "Battery")
                 + titled_frame(PANEL_COUNTERS["RangeCounter"][1], "RANGE KM", theme) + titled_frame(PANEL_COUNTERS["Outside"][1], "OUTSIDE &#176;C", theme) + dark_lamps(PANEL_LAMPS, PANEL_LAMP) + dark_lamps(PANEL_TURNS, TURN)
-                + small_glass(PANEL_WINDOW) + frame(*PANEL_GEARS, 4 * GEARS["small"], GEARS["small"]))
+                + small_glass(PANEL_WINDOW) + small_glass((PANEL_DOORS, PANEL_WINDOW[1])) + frame(*PANEL_GEARS, 4 * GEARS["small"], GEARS["small"]))
 
 
 def small_glass(window):
-    """As wide with its rings as the speed limit on the other side."""
     (x, y), radius = window
     return "".join(f'<circle cx="{x}" cy="{y}" r="{radius * (1 + rim / 32):.1f}" fill="{fill}"/>' for rim, fill in ((6, "url(#gold)"), (5, "url(#lip)"), (2, "url(#chrome)"), (0, "url(#face)")))
 
 
 def needle_size(radius):
     """Length and half width of the needle."""
-    return round(radius * (.80 if radius > 100 else .74)), round(radius * (.135 if radius > 100 else .19))
+    return round(radius * (.90 if radius > 100 else .74)), round(radius * (.135 if radius > 100 else .19))
 
 
 def drawings():
@@ -152,14 +161,17 @@ def drawings():
     for size, box in (("large", LAMP), ("small", PANEL_LAMP), ("turn", TURN)):
         for name in SYMBOLS:
             yield f"{OWN}/lamp_{size}_{name}.png", box, box, lamp(name, box, on=True)
-    for size, width in LIMITS.items():
-        yield f"{OWN}/limit_{size}.png", width, width, speed_limit(width)
     for size in WHEELS.fronts(FULL_COUNTERS, PANEL_COUNTERS):
         yield WHEELS.front(*size), *size, roundness(*size)
     yield f"{OWN}/brake.png", *BRAKE, brake_lamp(*BRAKE, on=True)
     for radius in sorted({radius for _, radius in (*FULL.values(), *PANEL.values())}):
         reach, hub = needle_size(radius)
         yield f"{OWN}/needle{radius}.png", 2 * hub, reach + hub, needle(reach, hub)
+    for _, radius in (FULL["speed"], PANEL["speed"]):
+        reach, half = stop_size(radius)
+        for mode, theme in THEMES.items():
+            yield f"{OWN}/{mode}/stop{radius}.png", 2 * half, reach + 2, needle_stop(radius, theme)
+        yield f"{OWN}/lit_stop{radius}.png", 2 * half, reach + 2, shining_stop(radius)
     yield from sidebar_drawings(OWN, sidebar_style(), dial_in_walnut())
 
 
@@ -181,9 +193,9 @@ def lamps(places, size, box):
     return {name: (f"{OWN}/lamp_{size}_{name}.png", (x - box // 2, y - box // 2, box, box)) for name, (x, y) in places.items()}
 
 
-def limit(size, middle):
-    width = LIMITS[size]
-    return f"{OWN}/limit_{size}.png", (middle[0] - width // 2, middle[1] - width // 2, width, width)
+def limit(dial):
+    (x, y), radius = dial
+    return nothing_of(OWN), (x - radius, y - radius, 2 * radius, 2 * radius)
 
 
 def gear_box(size, at):
@@ -194,6 +206,16 @@ def turning(dial, rests_at):
     centre, radius = dial
     reach, hub = needle_size(radius)
     return Needle(f"{OWN}/needle{radius}.png", 2 * hub, reach, hub, centre, rests_at)
+
+
+def stop(dial, picture):
+    centre, radius = dial
+    reach, half = stop_size(radius)
+    return Needle(picture, 2 * half, reach, 2, centre, FIRST_ANGLE)
+
+
+def stops(mode, dial):
+    return {"LimitStop": stop(dial, f"{OWN}/{mode}/stop{dial[1]}.png"), "LitStop": stop(dial, f"{OWN}/lit_stop{dial[1]}.png")}
 
 
 def needles(dials):
@@ -208,13 +230,13 @@ def round_window(mode, glass, folder=""):
 
 def panel_face(mode):
     return Face(WHEELS.counters(mode, PANEL_COUNTERS), lamps(PANEL_LAMPS, "small", PANEL_LAMP) | lamps(PANEL_TURNS, "turn", TURN),
-                limit("small", PANEL_LIMIT), gear_box("small", PANEL_GEARS), round_window(mode, PANEL_WINDOW, "panel/"), needles(PANEL))
+                limit(PANEL_LIMIT), gear_box("small", PANEL_GEARS), round_window(mode, PANEL_WINDOW, "panel/"), needles(PANEL) | stops(mode, PANEL["speed"]), doors=PANEL_DOORS)
 
 
 def full_face(mode):
     return Face(WHEELS.counters(mode, FULL_COUNTERS), lamps(FULL_LAMPS, "large", LAMP) | lamps(FULL_TURNS, "turn", TURN),
-                limit("large", FULL_LIMIT), gear_box("large", FULL_GEARS),
-                round_window(mode, FULL_WINDOW), needles(FULL), brake=(f"{OWN}/brake.png", BRAKE_BOX))
+                limit(FULL_LIMIT), gear_box("large", FULL_GEARS),
+                round_window(mode, FULL_WINDOW), needles(FULL) | stops(mode, FULL["speed"]), brake=(f"{OWN}/brake.png", BRAKE_BOX), doors=FULL_DOORS)
 
 
 def main(maker, chrome):

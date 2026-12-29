@@ -145,6 +145,8 @@ The controller sends the speed about 10 times a second and the rest about once.
   sets their strength (`set_alpha`).
 - **The clock** has no value of its own: the interface writes the time into our part `Time`, and the wheels follow that text.
 - **The speed limit** has two parts: the maker's program shows and hides its own sign, and the helper shows the wheels inside it while the sign is visible.
+- **Too fast:** from 4 km/h over the limit, a look can warn (`TOO_FAST_FROM` in `helper/extras.c`), and it stops at 2 km/h over, so that it does not flicker. The display shows about 1 km/h more than
+  the car. Only a limit that is on the screen counts. How reliable the limit is that the car sends has not been checked.
 - **The power** in digits is the dial's steps, as on the needle, not kilowatts.
 - **Measured in the demo**, with everything moving at once: 20 to 24 pictures a second. The thread that draws took about 60 % of one core, so drawing itself is the likely limit.
 
@@ -202,7 +204,7 @@ display after 10 minutes unless `keep` is given. `stay` changes the stick for go
 stick that already holds `relay`, `starter.so` and `EasyUI.cfg`. Every copy goes in under another name first and the last one stays beside
 it as `.old`, because the connection drops often. In a trial, **THEME** changes only the settings in memory, so a restart undoes it too.
 
-`demo` is `look` with `build/demo` in place of the relay. It waits until the controller reports P, then moves speed, power, battery, range and trip. It ends for
+`demo` is `look` with `build/demo` in place of the relay. It waits until the controller reports P, then moves speed, power, battery, range and trip, and changes the speed limit every 20 seconds. It ends for
 good once the car leaves P or moves. The odometer stays what the car sent, and must. The demo never goes on the stick.
 
 ## Looks
@@ -250,7 +252,8 @@ our own that the helper fills (`add` with `Power` and `Charging`).
 
 **The looks in `designs/`:**
 
-- Every screen has a round window. It shows the following distance, and a car while a door is open. No drawn car stands for one that was built, and that must stay so.
+- Every screen has a round window. It shows the following distance, and a car while a door is open. In `vintage` the doors have a window of their own.
+- Only `vintage` warns when the car is too fast. No drawn car stands for one that was built, and that must stay so.
 
 | Look | Following distance | Doors |
 |---|---|---|
@@ -269,7 +272,7 @@ our own that the helper fills (`add` with `Power` and `Charging`).
 - Radar and oscilloscope never stand still, so the display draws all the time. Whether that costs the other movements smoothness has not been measured on it. The same goes for the many small bars of `digital`.
 - The fonts EB Garamond, Josefin Sans, Rokkitt and Saira come from Google Fonts under the SIL Open Font License 1.1; each licence lies beside its font and goes into the package.
 - All but `vintage` are drawn in true colours and then mixed a little warmer (`WARMER` in `assembly.py`). That strength has not been compared with the real panel.
-- In `vintage`, the round window sits above the gears, and the brake light fits only just between it and the cover of the swipe pages. No free font at hand has digits this tall and
+- In `vintage`, the brake light fits only just below the cover of the swipe pages, halfway between the doors and the distance. The maker's own speed limit shows nothing there, but the helper follows it: the limit stands on wheels in a small dial at the edge of the large one. No free font at hand has digits this tall and
   narrow, so `vintage_lettering.py` draws them line by line. The wood grain is a photo without its light and shadow.
 - None of them shows the tire pressures, on purpose.
 - Chrome does not draw every picture exactly alike each time: two builds of the same source differ in about 49 pictures by a few shades.
@@ -298,7 +301,8 @@ recordings of one car, so a change was never seen). Any screen can show it for g
 - `Phosphor`, a strip twice as wide as its window, slides over the drawn trace of an oscilloscope and covers what has faded. It repeats itself every 1.8 seconds, so its two halves must be alike.
 - `Distance` is the still picture behind them.
 
-All of them share the place of the open doors: they vanish as soon as one opens, and return when the car has faded out. What stands for a value stays hidden until the car has sent one.
+All of them share the place of the open doors: they vanish as soon as one opens, and return when the car has faded out. If a look gives the doors a place of their own (`doors` in `Face`, as `vintage` does),
+the hidden part `DoorsStay` says so: the car always shows, only the open doors come and go, and the distance stays. On the full-width screens the doors are then our own parts too, because the fixed layer ends below the cover. What stands for a value stays hidden until the car has sent one.
 
 **Strips that slide:** `add_slider` puts a strip behind a window, and the helper slides it: `HorizonBall` with the power, `UsingColumn`, `ChargingColumn` and `BatteryColumn` like the liquid in a
 thermometer (a strip half dark, half lit). A strip wider than its window slides sideways. `front` lies over it, for example with a round hole.
@@ -310,6 +314,9 @@ phases of the moon in `atlas`.
 `startAngle` (where it rests). Copy the maker's `Pointer_Speed` and use an id from `NEEDLES`. Parts are drawn in the order of the number
 at the end of their key, so needles need the highest ones. A hidden part `Dials` says how far they turn, as
 `speed 0 240 264 battery 0 100 260`: name, lowest value, highest value, degrees between. Without it the numbers at the top of `helper/extras.c` hold. `HourHand` and `MinuteHand` follow the clock.
+
+**The stop for the needle:** `LimitStop` is a needle that waits 4 km/h above the speed limit, on the dial of the speed. `LitStop` lies over it and shines while the car is too fast. The speed needle slips under both, because it always
+shows the true speed. The counter `LitSpeed` lies exactly over `Speed`, with numbers that look lit from inside, and fades in at the same moment. It works for wheels that roll, not yet for numbers that fade.
 
 **Covers:** two parts of the maker, `TextView1` and `TextView3`, hide the pages while they are not swiped in. They lie above the fixed layer and cannot move, so nothing on that layer may reach under
 them, neither the brake light nor the doors.
