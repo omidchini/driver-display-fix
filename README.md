@@ -100,11 +100,11 @@ values since the car updates of late 2026.
 
 ## What is not proven yet
 
-- **This way of installing it.** It passes its tests on the PC. An earlier version, installed by hand, runs in one car.
-- Every look on a real display, except an earlier version of the one with the wood: how smoothly they move, and whether their colours are right.
+- **Any display or car other than the one this was made for.** There it starts from the stick, all nine looks run, and Android Auto works beside them.
+- Apple CarPlay, and long drives with this version.
+- The red warning and the speed limit on the road. So far they were seen with made-up values, while parked.
 - The power value. It moves with the car, but nobody has compared it with the real one.
 - The battery value below 33 % and above 80 %. Between them, on one car, it was never more than 1 point off.
-- Any display or car other than the one this was made for.
 
 ## Your own look, and all the details
 

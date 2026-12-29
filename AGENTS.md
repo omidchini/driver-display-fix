@@ -349,7 +349,7 @@ phases of the moon in `atlas`.
 
 **Colours that change:** `Neon1` and `Neon2` lie over the background and fade in and out, so that the light goes from the colour of the background to theirs and back in 24 seconds (`SECONDS_FOR_ALL_COLOURS`).
 
-**Brake light beside the phone:** the maker shows none there. `BrakeLight` is our own part, and the helper lights it from the car's values. Not yet seen in the car.
+**Brake light beside the phone:** the maker shows none there. `BrakeLight` is our own part, and the helper lights it from the car's values. Seen working in the car.
 
 **Needles:** a part with `pointerPic`, `pointerSize`, `fixedPoint` (the hub in the picture), `rotationPoint` (the hub in the part) and
 `startAngle` (where it rests). Copy the maker's `Pointer_Speed` and use an id from `NEEDLES`. Parts are drawn in the order of the number
