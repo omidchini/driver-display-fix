@@ -3,7 +3,6 @@
 
 #define SETTINGS "EasyUI.cfg"
 /* Where the interface looks for its screens, and where our own part of them lies. The interface does not know the second. */
-#define ALL_SCREENS "resPath"
 #define OWN_SCREENS "ownScreens"
 
 enum { MOST_THEMES = 24, TILES = 6, MAKERS_BUTTONS = 3, LONGEST_PATH = 512 };

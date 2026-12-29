@@ -13,14 +13,14 @@ from round_window import RoundWindow
 from scenes import tubes as scene
 from sidebar import SIZE, sidebar_drawings
 from too_fast import RED_NUMBERS
-from vintage_pictures import AMBER, BLUE, svg
+from vintage_pictures import AMBER, BLUE, svg, walnut
 
 LOOK, OWN = Look("tubes", {"Saira": pathlib.Path(__file__).resolve().parent.parent / "fonts/saira.ttf"}), "tubes"
 GREEN, RED, SCALE_INK = "#3fd77f", "#ff3b2f", "#e8b98c"
 THEMES = {
-    "Day": dict(metal=("#d8d3c8", "#b9b3a7", "#a29c90"), brush=.5, grain=(1, 1, 1), ink="#2a2723", wood=("#8a5a34", "#5a3619"), edge="#fff", panel="#100c0a",
+    "Day": dict(metal=("#d8d3c8", "#b9b3a7", "#a29c90"), brush=.5, grain=(1, 1, 1), ink="#2a2723", wood=(128, 82, 48), edge="#fff", panel="#100c0a",
                 lip=("#3a3733", "#0c0b0a", "#8e887d"), lens="#6c645a", mark="#a89c8c"),
-    "Night": dict(metal=("#2a2826", "#1f1d1b", "#161412"), brush=.22, grain=(.8, .75, .7), ink="#c98a4e", wood=("#38200f", "#1d0f06"), edge="#6b6258", panel="#070504",
+    "Night": dict(metal=("#2a2826", "#1f1d1b", "#161412"), brush=.22, grain=(.8, .75, .7), ink="#c98a4e", wood=(46, 27, 14), edge="#6b6258", panel="#070504",
                   lip=("#1c1a18", "#060505", "#3d3833"), lens="#3b332c", mark="#7a6856"),
 }
 # Every kind of tube with its width, its height and the room it takes in a row. The numbers stand in the middle of it.
@@ -74,14 +74,13 @@ COLOURS = {"low": GREEN, "side": GREEN, "high": BLUE, "fog": AMBER, "hold": GREE
 def shapes(theme):
     red, green, blue = theme["grain"]
     glass = "".join(f"<stop offset='{at}' stop-color='#fff' stop-opacity='{share}'/>" for at, share in ((0, .30), (.07, .07), (.2, .02), (.8, .02), (.93, .09), (1, .26)))
-    return ("<defs>" + linear("metal", *theme["metal"]) + linear("wood", *theme["wood"]) + linear("bay", "#020101", theme["panel"], "#1b120c") + linear("lip", *theme["lip"])
+    return ("<defs>" + linear("metal", *theme["metal"]) + linear("bay", "#020101", theme["panel"], "#1b120c") + linear("lip", *theme["lip"])
             + f"<linearGradient id='tube' x1='0' y1='0' x2='1' y2='0'>{glass}</linearGradient>" + radial("warm", (0, "#ff6a1a", .62), (.5, "#ff4d08", .22), (1, "#ff3b00", 0))
             + linear("socket", "#4b4640", "#15120f", "#050404")
             + '<pattern id="mesh" width="7" height="6" patternUnits="userSpaceOnUse"><path d="M0 0L3.500 2L7 0M3.500 2V5L0 7M3.500 5L7 7" fill="none" stroke="#d6a27c" stroke-width=".55" opacity=".32"/></pattern>'
             f'<filter id="brushed" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".004 .9" numOctaves="3" seed="3"/>'
             f'<feColorMatrix values="0 0 0 0 {red}  0 0 0 0 {green}  0 0 0 0 {blue}  1.5 0 0 0 -.55"/></filter>'
-            '<filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".09 .006" numOctaves="4" seed="11"/>'
-            '<feColorMatrix values="0 0 0 0 .08  0 0 0 0 .03  0 0 0 0 .01  2.6 0 0 0 -1"/></filter>'
+            '<linearGradient id="cheek"><stop offset="0" stop-opacity=".35"/><stop offset=".4" stop-opacity="0"/><stop offset="1" stop-opacity=".3"/></linearGradient>'
             '<filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#000" flood-opacity=".55"/></filter></defs>')
 
 
@@ -182,7 +181,7 @@ def dark_lenses(places, radius, theme):
 def full_background(theme):
     drawn = shapes(theme) + metal(*FULL, theme)
     for x in (0, 1562):
-        drawn += f'<rect x="{x}" width="38" height="600" fill="url(#wood)"/><rect x="{x}" width="38" height="600" filter="url(#grain)" opacity=".8"/>'
+        drawn += f'<g transform="translate({x + 38} 0) rotate(90)">{walnut(theme["wood"], 600, 38)}</g><rect x="{x}" width="38" height="600" fill="url(#cheek)"/>'
     drawn += f'<path d="M38 0V600M1562 0V600" stroke="#000" stroke-width="4" opacity=".6"/><path d="M41 0V600M1559 0V600" stroke="{theme["edge"]}" opacity=".35"/>'
     drawn += "".join(bay(box, theme) for box in FULL_BAYS.values()) + round_glass(FULL_WINDOW) + round_glass((FULL_DOORS, FULL_WINDOW[1]))
     drawn += column(FULL_COLUMNS["power"], power_marks(True)) + column(FULL_COLUMNS["battery"], battery_marks(True))

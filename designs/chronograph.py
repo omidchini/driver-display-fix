@@ -1,4 +1,4 @@
-"""Builds the chronograph look, after steel wrist watches on stitched leather, into build/chronograph/ui from the maker's own screens.
+"""Builds the chronograph look, after steel wrist watches with leather straps on a wooden table, into build/chronograph/ui from the maker's own screens.
 
 Usage: python designs/chronograph.py <the display's own ui folder> <Chrome program>
 """
@@ -9,12 +9,13 @@ from assembly import FULL, PANEL, Wheels
 from drawing import SHADOW, arc, circle, light, linear, path, placed, point, radial, rect, shining, ticks, type_, wedge, written
 from drawn_look import DrawnLook, Hand, Layout, glass_lamp, reflection, stops, two_rows
 from round_window import Scene
+from vintage_pictures import walnut
 
 GEOMETRIC = "Josefin"
 THEMES = {
-    "Day": dict(leather=("#9a5a2c", "#7a4320", "#54290f"), stitch="#f3dfb8", steel_ink="#16202c", steel=("#ffffff", "#8b929a", "#eef1f4", "#5c636b", "#d5dae0"), dial=("#fdfdfb", "#c9ced2"), sun="#fff", brushed=.55, ink="#16202c",
+    "Day": dict(table=(112, 76, 50), leather=("#9a5a2c", "#7a4320", "#54290f"), stitch="#f3dfb8", steel_ink="#16202c", steel=("#ffffff", "#8b929a", "#eef1f4", "#5c636b", "#d5dae0"), dial=("#fdfdfb", "#c9ced2"), sun="#fff", brushed=.55, ink="#16202c",
                 sub=("#1d2b3f", "#0c1420"), sub_ink="#f3f5f7", sub_hand="#ffffff", needle="#d8232e", hand="#16202c", steel_hand="url(#steel)", window_ink="#16202c", ring=("#1a2738", "#0b121c"), ring_ink="#f3f5f7", grain=.75, closed="#0c1420", full="#2fae74", limit="#fdfdfb", shines=False),
-    "Night": dict(leather=("#2a1a10", "#1c1109", "#0e0804"), stitch="#6d5a3d", steel_ink="#a8b4b8", steel=("#565c63", "#1a1d21", "#484e55", "#0d0f12", "#33383e"), dial=("#0c1720", "#04090d"), sun="#5fd9d0", brushed=.10, ink="#8ffff0",
+    "Night": dict(table=(30, 20, 13), leather=("#2a1a10", "#1c1109", "#0e0804"), stitch="#6d5a3d", steel_ink="#a8b4b8", steel=("#565c63", "#1a1d21", "#484e55", "#0d0f12", "#33383e"), dial=("#0c1720", "#04090d"), sun="#5fd9d0", brushed=.10, ink="#8ffff0",
                   sub=("#071018", "#020507"), sub_ink="#8ffff0", sub_hand="#ff6a3a", needle="#ff6a3a", hand="#a8fff2", steel_hand="#1b2b30", window_ink="#a8fff2", ring=("#060b10", "#020406"), ring_ink="#5fd9cc", grain=.5, closed="#020507", full="#1f7a63", limit="#061014", shines=True),
 }
 # The shades of the steel around something turned: dark at its edges, bright a little above its middle.
@@ -62,6 +63,24 @@ def leather(size, theme):
     drawn = rect(0, 0, width, height, fill="url(#leather)") + rect(0, 0, width, height, filter="url(#hide)", style="mix-blend-mode:multiply", opacity=theme["grain"])
     seam = lambda top, **stroke: rect(13, top, width - 26, height - 26, fill="none", rx=20, **stroke)
     return drawn + seam(13, stroke="#0007", stroke_width=5) + seam(12, stroke=theme["stitch"], stroke_width=3, stroke_dasharray="13 7", stroke_linecap="round")
+
+
+def table(size, theme):
+    return walnut(theme["table"], *size) + rect(0, 0, *size, fill="url(#lamplight)")
+
+
+def strap(watch, height, theme):
+    """Padded leather that runs under the watch, and the four steel lugs that hold it."""
+    (x, y), radius = watch
+    half, edge = radius * .5, radius * .05
+    drawn = rect(x - half, -20, 2 * half, height + 40, fill="url(#leather)") + rect(x - half, -20, 2 * half, height + 40, filter="url(#hide)", style="mix-blend-mode:multiply", opacity=theme["grain"])
+    drawn += rect(x - half, -20, 2 * half, height + 40, fill="url(#padding)")
+    for side in (-1, 1):
+        seam = f"M{x + side * (half - edge - 3):.1f} 0V{height}"
+        drawn += path(seam, stroke="#0008", stroke_width=4) + path(seam, stroke=theme["stitch"], stroke_width=2.4, stroke_dasharray="10 6", stroke_linecap="round")
+    lug = path(f"M{half:.1f} {-radius * .8:.1f}L{half:.1f} {-radius * 1.17:.1f}Q{half + radius * .06:.1f} {-radius * 1.2:.1f} {half + radius * .12:.1f} {-radius * 1.15:.1f}L{radius * .78:.1f} {-radius * .7:.1f}Z", fill="url(#steel)", stroke="#000", stroke_opacity=.5, stroke_width=.8)
+    lugs = "".join(f'<g transform="translate({x} {y}) scale({across} {down})">{lug}</g>' for across in (-1, 1) for down in (-1, 1))
+    return f'<g filter="url(#shadow)">{drawn}</g><g filter="url(#shadow)">{lugs}</g>'
 
 
 def crown(radius):
@@ -222,14 +241,16 @@ class Chronograph(DrawnLook):
         hide = ('<filter id="hide" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".22" numOctaves="3" seed="5" result="n"/><feDiffuseLighting in="n" surfaceScale="2.2" diffuseConstant="1.05" lighting-color="#fff">'
                 '<feDistantLight azimuth="225" elevation="55"/></feDiffuseLighting></filter>')
         glass = "<linearGradient id='glass' x1='0' y1='0' x2='.6' y2='1'><stop offset='0' stop-color='#fff' stop-opacity='.28'/><stop offset='.5' stop-color='#fff' stop-opacity='.04'/><stop offset='1' stop-color='#fff' stop-opacity='0'/></linearGradient>"
-        return ("<defs>" + linear("leather", *theme["leather"]) + linear("steel", *steel, to="x2='.7' y2='1'") + linear("other_steel", *reversed(steel), to="x2='.7' y2='1'") + linear("polished", *(steel[at] for at in (3, 1, 0, 2, 0, 1, 3)), to="x2='1' y2='0'") + linear("barrel", *(steel[at] for at in BARREL)) + linear("upright_barrel", *(steel[at] for at in BARREL), to="x2='1' y2='0'") + light("weak", 2.4) + SHADOW + hide + glass
+        lamplight = "<radialGradient id='lamplight' cx='.5' cy='.35' r='.75'><stop offset='0' stop-color='#fff' stop-opacity='.07'/><stop offset='.5' stop-opacity='0'/><stop offset='1' stop-opacity='.45'/></radialGradient>"
+        padding = "<linearGradient id='padding'><stop offset='0' stop-opacity='.5'/><stop offset='.16' stop-opacity='.08'/><stop offset='.35' stop-color='#fff' stop-opacity='.10'/><stop offset='.84' stop-opacity='.08'/><stop offset='1' stop-opacity='.5'/></linearGradient>"
+        return ("<defs>" + lamplight + padding + linear("leather", *theme["leather"]) + linear("steel", *steel, to="x2='.7' y2='1'") + linear("other_steel", *reversed(steel), to="x2='.7' y2='1'") + linear("polished", *(steel[at] for at in (3, 1, 0, 2, 0, 1, 3)), to="x2='1' y2='0'") + linear("barrel", *(steel[at] for at in BARREL)) + linear("upright_barrel", *(steel[at] for at in BARREL), to="x2='1' y2='0'") + light("weak", 2.4) + SHADOW + hide + glass
                 + "".join(radial(name, (0, theme[name][0], 1), (1, theme[name][1], 1)) for name in ("dial", "sub", "ring")) + "</defs>")
 
     def background(self, theme, layout):
         ink, sub_ink, full = theme["ink"], theme["sub_ink"], layout.name == "full"
         mild = [(0, 1 / 3, "#4b8dff"), (1 / 3, .75, theme["full"]), (.75, 1, "#c8202a")]
         reserve = [(0, .15, "#c8202a"), (.15, .3, AMBER), (.3, 1, theme["full"])]
-        drawn = leather(layout.size, theme)
+        drawn = table(layout.size, theme) + "".join(strap(watch, layout.size[1], theme) for watch in ((CLOCK, WATCH, RESERVE) if full else (PANEL_WATCH,)))
         if full:
             drawn += watch_dial(WATCH, theme) + power_dial(POWER_DIAL, theme) + sunk_dial(SPEED_DIAL) + clock_dial(CLOCK, theme) + case(RESERVE) + sunburst(*RESERVE[0], RESERVE[1], theme)
             drawn += quarter_scale(RESERVE, BATTERY, reserve, ("", "25", "50", "75", ""), ink, theme) + "".join(lit(number_on(name, (1350 + side * 126, 396), 20, ink), theme) for name, side in (("0", -1), ("100", 1)))

@@ -31,6 +31,7 @@
 #define MEMORY "/tmp"
 #define RELAY MEMORY "/relay"
 #define RESTART MEMORY "/restart"
+#define SCREENS_IN_USE MEMORY "/screens" /* The settings of every look name this folder. */
 #define COLOURS MEMORY "/colours"
 #define COLOUR_NUMBERS "colours.txt"
 #define BATTERY_READING "battery.txt"
@@ -91,6 +92,15 @@ static void leave_the_interface(void) {
     for (int file = 3; file < 256; file++) close(file);
 }
 
+/* The interface is too large for a copy of itself when memory runs short. This way it lends its memory to the new program for a moment. */
+static bool start_program(const char *program, char *const arguments[]) {
+    pid_t started = vfork();
+    if (started) return started > 0;
+    leave_the_interface();
+    execv(program, arguments);
+    _exit(127);
+}
+
 static void watch_phone_addresses(void) {
     if (fork()) return;
     leave_the_interface();
@@ -123,10 +133,7 @@ static void read_battery_reading(char *reading, size_t size) {
 static void start_relay(void) {
     char reading[256];
     read_battery_reading(reading, sizeof reading);
-    if (fork()) return;
-    leave_the_interface();
-    execl(RELAY, RELAY, LINE, CORRECTED_LINE, REMEMBERED, reading, (char *)NULL);
-    _exit(127);
+    start_program(RELAY, (char *[]){RELAY, LINE, CORRECTED_LINE, REMEMBERED, reading, NULL});
 }
 
 /* The program runs from memory, because the stick may be pulled out. */
@@ -157,14 +164,14 @@ static int make_folders(const char *path) {
 
 /* Without our own screens this leaves the maker's in the folder the interface reads. */
 static bool gather_the_look(bool with_ours) {
-    char settings[256], ours[256], all[256];
+    char settings[256], ours[256];
     struct platform platform = {.link = symlink, .make_folder = make_folders};
     void *packer = dlopen(PACKER, RTLD_LAZY);
     const struct wanted wanted[] = {{&platform.unpack, "uncompress"}, {&platform.pack, "compress"}};
     if (!next_to_this_library(SETTINGS, settings, sizeof settings)) return true;
-    if (!read_setting(settings, OWN_SCREENS, ours, sizeof ours) || !read_setting(settings, ALL_SCREENS, all, sizeof all)) return true;
+    if (!read_setting(settings, OWN_SCREENS, ours, sizeof ours)) return true;
     bool ready = with_ours && packer && find_all(packer, wanted, sizeof wanted / sizeof *wanted);
-    return gather_screens(&platform, MAKERS_SCREENS, ready ? ours : NULL, all);
+    return gather_screens(&platform, MAKERS_SCREENS, ready ? ours : NULL, SCREENS_IN_USE);
 }
 
 static bool know_this_interface(uint32_t *size, uint32_t *sum) {
@@ -209,10 +216,7 @@ static void use_the_font_of_the_look(void) {
 static void set_the_colours(void) {
     char numbers[256];
     if (!next_to_this_library(COLOUR_NUMBERS, numbers, sizeof numbers) || access(numbers, R_OK)) return;
-    if (!bring_into_memory("colours", COLOURS) || fork()) return;
-    leave_the_interface();
-    execl(COLOURS, COLOURS, "start", numbers, (char *)NULL);
-    _exit(127);
+    if (bring_into_memory("colours", COLOURS)) start_program(COLOURS, (char *[]){COLOURS, "start", numbers, NULL});
 }
 
 static bool interface_is_known;
@@ -422,15 +426,11 @@ static void switch_theme(const char *settings) {
     static bool switching;
     char folder[256];
     if (switching || !folder_of_this_library(folder, sizeof folder) || !use_settings(settings)) return;
-    switching = true;
     if (strcmp(folder, MEMORY)) {
-        reboot(RB_AUTOBOOT);
+        switching = !reboot(RB_AUTOBOOT);
         return;
     }
-    if (fork()) return;
-    leave_the_interface();
-    execl(RESTART, RESTART, (char *)NULL);
-    _exit(127);
+    switching = start_program(RESTART, (char *[]){RESTART, NULL});
 }
 
 void _ZN7navibar7onClickEP6ZKBase(void *sidebar, void *button) {

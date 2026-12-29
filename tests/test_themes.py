@@ -39,7 +39,7 @@ class Folder(unittest.TestCase):
         self.library = ctypes.CDLL(str(LIBRARY))
 
     def settings(self, name):
-        return json.dumps({"rotateScreen": 270, "resPath": f"/tmp/screens/{name}/", "ownScreens": f"{(self.folder / name).as_posix()}/ui/"}, indent=1)
+        return json.dumps({"rotateScreen": 270, "resPath": "/tmp/screens/", "ownScreens": f"{(self.folder / name).as_posix()}/ui/"}, indent=1)
 
     def offer(self, *names, tile=True):
         for name in names:

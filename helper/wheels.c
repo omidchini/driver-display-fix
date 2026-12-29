@@ -4,7 +4,7 @@
 #define ROLL_SECONDS 0.3
 static const double CLOSE = 0.005, LONGEST_ROLL = 100, FADE_SECONDS = 0.16;
 enum { SECOND_STRIPS = 100, UNKNOWN = -1 };
-enum { DIGITS = 11, TENS_OF_HOURS = 4, TENS_OF_MINUTES = 7, NOTHING_AND_MINUS = 2 };
+enum { DIGITS = 11, TENS_OF_HOURS = 4, TENS_OF_MINUTES = 7, PLUS_AND_MINUS = 2 };
 
 double nearer(double shown, double target, double close, double gap, double seconds) {
     double next = shown + (target - shown) * gap / (seconds + gap);
@@ -42,8 +42,8 @@ const struct counter CLOCK = {50231, 4, turn_the_clock, {TENS_OF_HOURS, DIGITS, 
 const struct counter SPEED = {50241, 3, turn_all, {DIGITS, DIGITS, DIGITS}, .roll_seconds = 0.12};
 const struct counter LIT_SPEED = {50601, 3, turn_all, {DIGITS, DIGITS, DIGITS}, .roll_seconds = 0.12};
 const struct counter BATTERY = {50251, 3, turn_all, {DIGITS, DIGITS, DIGITS}, ROLL_SECONDS};
-const struct counter OUTSIDE = {50261, 3, turn_with_a_sign, {NOTHING_AND_MINUS, DIGITS, DIGITS}, ROLL_SECONDS};
-const struct counter POWER_COUNTER = {50281, 3, turn_with_a_sign, {NOTHING_AND_MINUS, DIGITS, DIGITS}, ROLL_SECONDS};
+const struct counter OUTSIDE = {50261, 3, turn_with_a_sign, {PLUS_AND_MINUS, DIGITS, DIGITS}, ROLL_SECONDS};
+const struct counter POWER_COUNTER = {50281, 3, turn_with_a_sign, {PLUS_AND_MINUS, DIGITS, DIGITS}, ROLL_SECONDS};
 const struct counter DISTANCE_NUMBER = {50291, 1, turn_all, {DIGITS}, ROLL_SECONDS};
 const struct counter SPEED_LIMIT = {50271, 3, turn_all, {DIGITS, DIGITS, DIGITS}, ROLL_SECONDS};
 

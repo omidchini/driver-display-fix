@@ -9,12 +9,13 @@ from drawing import SHADOW, arc, circle, light, linear, path, placed, point, rad
 from drawn_look import CAR, CAR_LINES, CAR_WINDOWS, DrawnLook, Hand, Layout, doors, glass_lamp, reflection, stops, two_rows
 from round_window import Scene
 from too_fast import cap
+from vintage_pictures import walnut
 
 SERIF, GEOMETRIC = "Garamond", "Josefin"
 THEMES = {
-    "Day": dict(steel="#1f3d57", low="#0f2436", light=1.0, shade=0, rivet="#4c6b84", shine=.35, brass=("#fff3bf", "#a8792c", "#f3d683", "#6e4a14", "#dcb65c"), wood=("#b9793f", "#9c602d", "#7d481d"), dial=("#fffdf4", "#e9e2cc"), bright=.72, ink="#15202b",
+    "Day": dict(steel="#1f3d57", low="#0f2436", light=1.0, shade=0, rivet="#4c6b84", shine=.35, brass=("#fff3bf", "#a8792c", "#f3d683", "#6e4a14", "#dcb65c"), wood=(168, 104, 52), dial=("#fffdf4", "#e9e2cc"), bright=.72, ink="#15202b",
                 red="#c21f1c", green="#1c7a4c", charge="#1c7a4c", drive="#c21f1c", engraved="#3b2607", enamel="#3b2607", hand="#15202b", ivory="#fff8e6", card="#15202b", card_ink="#fff8e6", sky=("#7fb6cf", "#cfe6e6"), sea=("#2f6f8a", "#123f57"), glint="#fff2b8", sun=.8, glass=".5", body="#ffffff", shines=False),
-    "Night": dict(steel="#0a141d", low="#04090e", light=.42, shade=.55, rivet="#1a2a38", shine=.12, brass=("#8a7440", "#3a2a10", "#7a6231", "#1f1507", "#5d4820"), wood=("#33200f", "#24160a", "#160d05"), dial=("#d2954a", "#54300f"), bright=.55, ink="#1a0d03",
+    "Night": dict(steel="#0a141d", low="#04090e", light=.42, shade=.55, rivet="#1a2a38", shine=.12, brass=("#8a7440", "#3a2a10", "#7a6231", "#1f1507", "#5d4820"), wood=(42, 25, 12), dial=("#d2954a", "#54300f"), bright=.55, ink="#1a0d03",
                   red="#8d0f0c", green="#0f4a2c", charge="#1a0d03", drive="#1a0d03", engraved="#0f0903", enamel="#ffc06a", hand="#1a0d03", ivory="#e6a650", card="#0c0805", card_ink="#ffc06a", sky=("#0a1626", "#15283c"), sea=("#0a1a2a", "#040a12"), glint="#ffd98a", sun=.95, glass=".16", body="#d99a48", shines=True),
 }
 TENTH, SIGNAL = "#ff6a4a", "#d3201c"
@@ -59,7 +60,7 @@ def wall(size, rail, seams, theme):
     for x in seams:
         drawn += path(f"M{x} 0V{height}", stroke="#0009", stroke_width=3) + path(f"M{x + 2.5} 0V{height}", stroke="#fff", opacity=.12) + "".join(rivet(x + side * 15, y, theme) for side in (-1, 1) for y in range(20, height, 44))
     top, bottom = rail
-    drawn += rect(0, top, width, bottom - top, fill="url(#wood)") + rect(0, top, width, bottom - top, filter="url(#grain)")
+    drawn += placed(walnut(theme["wood"], width, bottom - top), 0, top) + rect(0, top, width, bottom - top, fill="url(#rail)")
     drawn += "".join(path(f"M0 {y}H{width}", stroke="#120a04", stroke_width=3.4) + path(f"M0 {y + 2.4}H{width}", stroke="#fff", stroke_width=.8, opacity=.14) for y in range(top + 44, bottom - 10, 44))
     return drawn + rect(0, top - 9, width, 10, fill="url(#brass)", filter="url(#shadow)")
 
@@ -187,12 +188,12 @@ class Bridge(DrawnLook):
         whole = 'x="0" y="0" width="100%" height="100%"'
         paint = (f'<filter id="paint" {whole}><feTurbulence type="fractalNoise" baseFrequency=".035 .05" numOctaves="4" seed="9" result="n"/><feDiffuseLighting in="n" surfaceScale="1.5" diffuseConstant="{theme["light"]}" lighting-color="#fff">'
                  '<feDistantLight azimuth="235" elevation="62"/></feDiffuseLighting></filter>')
-        grain = f'<filter id="grain" {whole}><feTurbulence type="fractalNoise" baseFrequency=".006 .16" numOctaves="4" seed="21"/><feColorMatrix values="0 0 0 0 .10  0 0 0 0 .04  0 0 0 0 .01  2.6 0 0 0 -1.05"/></filter>'
         fall = f'<linearGradient id="fall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".07"/><stop offset="1" stop-color="{theme["low"]}" stop-opacity=".8"/></linearGradient>'
+        rail = '<linearGradient id="rail" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".10"/><stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient>'
         glass = f'<linearGradient id="glass" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="{theme["glass"]}"/><stop offset=".6" stop-color="#fff" stop-opacity=".02"/></linearGradient>'
         brass = theme["brass"]
         return ("<defs>" + linear("brass", *brass, to="x2='.6' y2='1'") + linear("other_brass", *reversed(brass), to="x2='.6' y2='1'") + radial("dial", (0, theme["dial"][0], 1), (theme["bright"], theme["dial"][0], 1), (1, theme["dial"][1], 1))
-                + linear("wood", *theme["wood"]) + linear("sky", *theme["sky"]) + linear("sea", *theme["sea"]) + light("weak", 2.4) + SHADOW + paint + grain + fall + glass + "</defs>")
+                + linear("sky", *theme["sky"]) + linear("sea", *theme["sea"]) + light("weak", 2.4) + SHADOW + paint + rail + fall + glass + "</defs>")
 
     def background(self, theme, layout):
         speed, power, battery, plates = self.instruments[layout.name]

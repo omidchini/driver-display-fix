@@ -12,7 +12,7 @@ struct platform {
 };
 
 /* The stick holds only what is ours: pictures, and for each screen what differs from the maker's.
- * This puts them together with the maker's own files, which every display has, in one folder made of links.
+ * This puts them together with the maker's own files, which every display has, in one folder made of links. Whatever was in that folder goes.
  * If one of the maker's screens is not the one we know, the folder shows the maker's look and the answer is false. */
 bool gather_screens(const struct platform *platform, const char *makers, const char *ours, const char *into);
 

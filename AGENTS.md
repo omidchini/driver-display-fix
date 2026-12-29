@@ -57,7 +57,7 @@ Facts only: what is, and why; no history of how it got there.
 | `designs/tubes.py` | The look with glowing number tubes, after laboratory instruments of the 1970s, with the font Saira |
 | `designs/atlas.py` | The look after old star charts, with the font EB Garamond |
 | `designs/jukebox.py` | The look after jukeboxes of the 1950s, with the fonts Rokkitt and Josefin Sans |
-| `designs/chronograph.py` | The look with three steel watches on leather, with the fonts Josefin Sans and Saira |
+| `designs/chronograph.py` | The look with three steel watches on a wooden table, with the fonts Josefin Sans and Saira |
 | `designs/bridge.py` | The look after the wheelhouse of an old ship, with the fonts EB Garamond and Josefin Sans |
 | `designs/digital.py` | The look after digital dashboards of the 1980s, with the font Saira |
 | `designs/assembly.py`, `drawing.py` | What all of them share: putting the screens together, and drawing |
@@ -137,6 +137,8 @@ shows the maker's screens and writes `not_changed.txt` beside itself, once, with
 The panel refreshes 60 times a second (`m_DsiFps` in the display's `/misc/config.ini`). The interface's timers count in steps of 10 ms.
 The controller sends the speed about 10 times a second and the rest about once.
 
+- **Memory is short:** Linux has 52 MB, and 22 MB of it were free with one look running. Pictures lie apart, in 45 MB of their own. When memory runs out, the display reads its programs from its storage again and again: it stutters, first
+  beside the phone, and in the end it hangs. So the starter copies nothing it does not need, and starts other programs without a copy of the interface (`start_program`), which a full memory refuses.
 - **Threads:** the values arrive on a thread of their own. The starter only copies them there (`keep_newest`), and moves everything from a timer
   of the open screen, every 20 ms (`TICK_MILLISECONDS`). That timer runs on the thread that draws. Never call the maker while holding our lock.
 - **Movement follows the clock, not the ticks**, so a late tick costs smoothness and never a wrong value.
@@ -148,6 +150,7 @@ The controller sends the speed about 10 times a second and the rest about once.
 - **The speed limit** has two parts: the maker's program shows and hides its own sign, and the helper shows the wheels inside it while the sign is visible.
 - **Too fast:** from 4 km/h over the limit, every look in `designs/` warns (`TOO_FAST_FROM` in `helper/extras.c`), and it stops at 2 km/h over, so that it does not flicker. The display shows about 1 km/h more than
   the car. Only a limit that is on the screen counts. How reliable the limit is that the car sends has not been checked.
+- **Numbers fill their window:** battery and speed limit show a leading 0, power and outside temperature a plus or a minus.
 - **The power** in digits is the dial's steps, as on the needle, not kilowatts.
 - **Measured in the demo**, with everything moving at once: 20 to 24 pictures a second. The thread that draws took about 60 % of one core, so drawing itself is the likely limit.
 
@@ -168,10 +171,10 @@ late, the display starts the maker's way.
 **Nothing of the maker is on the stick.** Every display holds the maker's screens in `/res/ui`. The settings of a look name two folders: `resPath`, in memory, where the interface looks for its screens,
 and `ownScreens`, on the stick, which only our program reads. Before any screen opens, the starter fills the first:
 
-1. A link for each of the maker's files.
+1. A link for each of the maker's files. A folder that only one side has becomes a single link, and whatever an earlier look left in memory goes first: every link takes memory, and the display has little.
 2. The changed screens. `<screen>.changes` holds size and checksum of the maker's unpacked text and of ours, and then pieces: copy so many bytes from here in the maker's text, then add these of ours. The starter
    unpacks and packs with the display's own zlib.
-3. A link for each of our files, over the maker's of the same name.
+3. A link for each of our files, over the maker's of the same name, folders as in step 1.
 
 If one screen of the maker is not the expected one, none is changed, and the folder shows the maker's look. `tests/test_changes.py` puts every built look together this way on the PC and compares it with the original.
 Whether the interface accepts a folder that is empty until our library has started has not been tried on the display. It asks for each file only when it needs it, so it should.
@@ -205,7 +208,7 @@ display after 10 minutes unless `keep` is given. `stay` changes the stick for go
 stick that already holds `relay`, `starter.so` and `EasyUI.cfg`. Every copy goes in under another name first and the last one stays beside
 it as `.old`, because the connection drops often. In a trial, **THEME** changes only the settings in memory, so a restart undoes it too.
 
-`demo` is `look` with `build/demo` in place of the relay. It waits until the controller reports P, then moves speed, power, battery, range and trip, and changes the speed limit every 20 seconds. It ends for
+`demo` is `look` with `build/demo` in place of the relay. It waits until the controller reports P, which a sleeping car does not until someone presses the brake, then moves speed, power, battery, range and trip, and changes the speed limit every 20 seconds. It ends for
 good once the car leaves P or moves. The odometer stays what the car sent, and must. The demo never goes on the stick.
 
 ## Looks
@@ -280,7 +283,7 @@ our own that the helper fills (`add` with `Power` and `Charging`).
 - The fonts EB Garamond, Josefin Sans, Rokkitt and Saira come from Google Fonts under the SIL Open Font License 1.1; each licence lies beside its font and goes into the package.
 - All but `vintage` are drawn in true colours and then mixed a little warmer (`WARMER` in `assembly.py`). That strength has not been compared with the real panel.
 - In `vintage`, the brake light fits only just below the cover of the swipe pages, halfway between the doors and the distance. The maker's own speed limit shows nothing there, but the helper follows it: the limit stands on wheels in a small dial at the edge of the large one. No free font at hand has digits this tall and
-  narrow, so `vintage_lettering.py` draws them line by line. The wood grain is a photo without its light and shadow.
+  narrow, so `vintage_lettering.py` draws them line by line. The wood grain is a photo without its light and shadow. `bridge`, `tubes` and `chronograph` use it too, each in its own shade (`walnut`).
 - None of them shows the tire pressures, on purpose.
 - Chrome does not draw every picture exactly alike each time: two builds of the same source differ in about 49 pictures by a few shades.
 

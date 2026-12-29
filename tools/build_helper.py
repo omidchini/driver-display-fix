@@ -46,8 +46,8 @@ def own_screens_of(look, folder):
 
 def settings_starting_from(folder, look=None):
     """The interface reads its settings from a stick or from memory before it reads its own.
-    The starter fills the folder of a look in memory before the interface opens a screen."""
-    screens = {"resPath": f"{MEMORY}/{SCREENS}/{look}/", "ownScreens": own_screens_of(look, folder)} if look else {}
+    The starter fills the folder in memory before the interface opens a screen."""
+    screens = {"resPath": f"{MEMORY}/{SCREENS}/", "ownScreens": own_screens_of(look, folder)} if look else {}
     return json.dumps({**SETTINGS, "startupLibPath": f"{folder}/starter.so", **screens}, indent=1)
 
 

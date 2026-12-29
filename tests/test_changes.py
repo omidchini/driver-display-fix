@@ -19,6 +19,7 @@ LIBRARY = ROOT / "build" / "screens.dll"
 PACKER = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.POINTER(ctypes.c_ubyte), ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_ubyte), ctypes.c_ulong)
 LINKER = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_char_p, ctypes.c_char_p)
 FOLDER_MAKER = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_char_p)
+LINKED = []
 
 
 def setUpModule():
@@ -46,7 +47,8 @@ def with_zlib(work):
 
 def copy_as_link(file, name):
     """Windows allows links only to administrators, so a copy stands in."""
-    shutil.copyfile(file.decode(), name.decode())
+    LINKED.append(name.decode())
+    (shutil.copytree if pathlib.Path(file.decode()).is_dir() else shutil.copyfile)(file.decode(), name.decode())
     return 0
 
 
@@ -124,6 +126,24 @@ class Gather(unittest.TestCase):
     def test_gathering_again_changes_nothing(self):
         self.assertTrue(self.gather() and self.gather())
         self.assertEqual(self.texts(self.look), self.texts(self.gathered))
+
+    def test_an_earlier_look_leaves_nothing_behind(self):
+        """The display's memory is small, and every look puts hundreds of links there."""
+        (self.gathered / "earlier/Day").mkdir(parents=True)
+        for name in ("earlier/Day/dial.png", "earlier/dial.png", "dial.png"):
+            (self.gathered / name).write_bytes(b"earlier")
+        self.assertTrue(self.gather())
+        self.assertEqual(self.texts(self.look), self.texts(self.gathered))
+
+    def test_a_folder_that_only_one_side_has_takes_one_link(self):
+        for folder in (self.maker, self.look):
+            (folder / "setting/more").mkdir(parents=True)
+            for name in ("setting/one.png", "setting/more/two.png"):
+                (folder / name).write_bytes(b"the maker's")
+        LINKED.clear()
+        self.assertTrue(self.gather())
+        self.assertEqual(self.texts(self.look), self.texts(self.gathered))
+        self.assertEqual({"setting", "plain", "daymode.ftu", "speed/same.png", "speed/drawn.png"}, {pathlib.Path(name).relative_to(self.gathered).as_posix() for name in LINKED})
 
     def test_an_unknown_screen_leaves_the_makers_look_as_a_whole(self):
         (self.maker / "daymode.ftu").write_bytes(pack({**self.makers_screen, "id": 1}))

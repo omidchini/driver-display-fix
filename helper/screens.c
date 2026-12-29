@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 #define SCREEN ".ftu"
 #define CHANGES ".changes"
@@ -131,19 +132,36 @@ static size_t length_before(const char *name, const char *ending) {
     return length > end && !strcmp(name + length - end, ending) ? length - end : 0;
 }
 
-static bool link_everything(const struct platform *platform, const char *from, const char *into) {
-    char file[LONGEST_PATH_HERE], name[LONGEST_PATH_HERE];
+/* What is linked stays where it is: this removes only the link. */
+static void remove_everything(const char *path) {
+    char name[LONGEST_PATH_HERE];
+    if (!remove(path)) return;
+    DIR *folder = opendir(path);
+    if (!folder) return;
+    for (struct dirent *entry; (entry = readdir(folder));)
+        if (strcmp(entry->d_name, ".") && strcmp(entry->d_name, "..") && join(name, path, entry->d_name, "")) remove_everything(name);
+    closedir(folder);
+    rmdir(path);
+}
+
+static bool is_folder(const char *path) {
     struct stat about;
+    return !stat(path, &about) && S_ISDIR(about.st_mode);
+}
+
+/* Every link takes memory, so a folder that the other side does not have becomes a single one. */
+static bool link_everything(const struct platform *platform, const char *from, const char *other, const char *into) {
+    char file[LONGEST_PATH_HERE], name[LONGEST_PATH_HERE], same[LONGEST_PATH_HERE] = "";
     DIR *folder = opendir(from);
     if (!folder) return false;
     platform->make_folder(into);
     bool all = true;
     for (struct dirent *entry; (entry = readdir(folder));) {
         if (*entry->d_name == '.' || length_before(entry->d_name, CHANGES)) continue;
-        if (!join(file, from, entry->d_name, "") || !join(name, into, entry->d_name, "") || stat(file, &about)) {
+        if (!join(file, from, entry->d_name, "") || !join(name, into, entry->d_name, "") || (other && !join(same, other, entry->d_name, ""))) {
             all = false;
-        } else if (S_ISDIR(about.st_mode)) {
-            all &= link_everything(platform, file, name);
+        } else if (is_folder(file) && other && is_folder(same)) {
+            all &= link_everything(platform, file, same, name);
         } else {
             remove(name);
             all &= !platform->link(file, name);
@@ -178,6 +196,7 @@ static bool for_every_change(const struct platform *platform, const char *makers
 }
 
 bool gather_screens(const struct platform *platform, const char *makers, const char *ours, const char *into) {
-    link_everything(platform, makers, into);
-    return ours && for_every_change(platform, makers, ours, into, false) && for_every_change(platform, makers, ours, into, true) && link_everything(platform, ours, into);
+    remove_everything(into);
+    link_everything(platform, makers, ours, into);
+    return ours && for_every_change(platform, makers, ours, into, false) && for_every_change(platform, makers, ours, into, true) && link_everything(platform, ours, makers, into);
 }

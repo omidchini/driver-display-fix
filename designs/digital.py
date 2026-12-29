@@ -14,7 +14,7 @@ THEMES = {
     "Night": dict(main="#1fc9b0", bright="#7fe6d6", ghost=.055, amber="#d98a1c", red="#e0382a", green="#4fbf3c", blue="#3f78cf", glass=("#040809", "#010202"), frame=("#1d2022", "#0f1112", "#070808"), edge="#34393c", writing="#4f6a68", floor=.10),
 }
 LAMPS = {"low": "green", "side": "green", "hold": "green", "left": "green", "right": "green", "high": "blue", "wheel": "blue", "fog": "amber", "belt": "red", "brake": "red"}
-SEGMENTS = {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg", "-": "g"}
+SEGMENTS = {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg", "-": "g", "+": "gv"}
 DIGIT = .845  # Of the height of its place, so that its light has room.
 SLANT = -7
 MOST_SPEED, SPEED_BARS, FAST = 240, 48, 130
@@ -42,7 +42,7 @@ def segment(name, width, height, thick):
     across = lambda y: f"M{thick * .6 + gap:.2f} {y:.2f}L{thick * 1.1 + gap:.2f} {y - half:.2f}H{width - thick * 1.1 - gap:.2f}L{width - thick * .6 - gap:.2f} {y:.2f}L{width - thick * 1.1 - gap:.2f} {y + half:.2f}H{thick * 1.1 + gap:.2f}Z"
     down = lambda x, top, low: f"M{x:.2f} {top + gap:.2f}L{x + half:.2f} {top + end + gap:.2f}V{low - end - gap:.2f}L{x:.2f} {low - gap:.2f}L{x - half:.2f} {low - end - gap:.2f}V{top + end + gap:.2f}Z"
     return {"a": lambda: across(half), "g": lambda: across(middle), "d": lambda: across(height - half), "f": lambda: down(half, half, middle), "b": lambda: down(width - half, half, middle),
-            "e": lambda: down(half, middle, height - half), "c": lambda: down(width - half, middle, height - half)}[name]()
+            "e": lambda: down(half, middle, height - half), "c": lambda: down(width - half, middle, height - half), "v": lambda: f"M{width / 2 - thick * .36:.2f} {height * .27:.2f}h{thick * .72:.2f}V{height * .73:.2f}h{-thick * .72:.2f}Z"}[name]()
 
 
 def slanted(content, width, height):

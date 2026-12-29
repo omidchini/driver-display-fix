@@ -31,8 +31,8 @@ SLIDER_WINDOWS, FRONTS = 110131, 50
 DIGITS = "01234567890"
 COUNTERS = {"Odometer": (50201, [DIGITS] * 7), "TripCounter": (50211, [DIGITS] * 5), "RangeCounter": (50221, [DIGITS] * 3),
             "Clock": (50231, ["0120", DIGITS, "0123450", DIGITS]), "Speed": (50241, [DIGITS] * 3),
-            "Battery": (50251, [DIGITS] * 3), "Outside": (50261, [" -", DIGITS, DIGITS]), "SpeedLimit": (50271, [" 123456789 ", DIGITS, DIGITS]),
-            "PowerCounter": (50281, [" -", DIGITS, DIGITS]), "DistanceNumber": (50291, [DIGITS]), "LitSpeed": (50601, [DIGITS] * 3)}
+            "Battery": (50251, [DIGITS] * 3), "Outside": (50261, ["+-", DIGITS, DIGITS]), "SpeedLimit": (50271, [DIGITS] * 3),
+            "PowerCounter": (50281, ["+-", DIGITS, DIGITS]), "DistanceNumber": (50291, [DIGITS]), "LitSpeed": (50601, [DIGITS] * 3)}
 WAIT_FOR_THE_HELPER = "SpeedLimit", "LitSpeed", "LimitStop", "LitStop", "LimitMark", "DistanceNumber", "DistanceTape", "DistancePulse", "Phosphor", "RadarBeam", "DistanceNeedle"
 COUNTER_WINDOWS, SECOND_STRIPS = 110111, 100
 # Parts are drawn in this order, so the needles come after everything else, and every needle has its twin for the night beside it.

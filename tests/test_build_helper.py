@@ -18,7 +18,7 @@ class Settings(unittest.TestCase):
 
     def test_a_look_is_read_from_memory_and_its_own_part_lies_on_the_stick(self):
         for folder, own in ((STICK, "/mnt/usb1/screens/plain/"), (MEMORY, "/mnt/usb1/trial/screens/plain/")):
-            self.assertEqual({**SETTINGS, "startupLibPath": f"{folder}/starter.so", "resPath": "/tmp/screens/plain/", "ownScreens": own}, json.loads(settings_starting_from(folder, "plain")))
+            self.assertEqual({**SETTINGS, "startupLibPath": f"{folder}/starter.so", "resPath": "/tmp/screens/", "ownScreens": own}, json.loads(settings_starting_from(folder, "plain")))
             self.assertEqual(own, own_screens_of("plain", folder))
 
     def test_offers_only_looks_with_a_tile(self):
