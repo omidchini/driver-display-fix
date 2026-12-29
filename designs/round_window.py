@@ -1,4 +1,4 @@
-"""The round window of a look: it shows the following distance, and the car with its doors while one is open."""
+"""The two round windows of a look: one shows the following distance, the other the car with its open doors."""
 import copy
 from dataclasses import dataclass, field
 
@@ -32,7 +32,7 @@ class Number:
 
 @dataclass
 class Scene:
-    """Everything is drawn around (0, 0) in a window with a radius of 100. The marks light up one after another, the beam turns.
+    """Everything is drawn around (0, 0) in a window with a radius of 100. The marks light up one after another, the beam turns, the hand points to the distance.
     shapes holds the colours the drawings refer to. doors gives each open door over the car."""
     shapes: str
     behind: str
@@ -41,6 +41,8 @@ class Scene:
     marks: list = field(default_factory=list)
     strips: dict = field(default_factory=dict)
     beam: str = ""
+    hand: str = ""
+    hand_rests_at: int = 0
     number: Number = None
 
 
@@ -89,20 +91,20 @@ class RoundWindow:
             yield self.drawn(name, strip.drawn, self.box(*strip.box), self.length(strip))
             if strip.front:
                 yield self.drawn(f"{name}_front", strip.front, self.box(*strip.box))
-        if scene.beam:
-            yield self.drawn("beam", scene.beam, whole)
+        for name, content in (("beam", scene.beam), ("hand", scene.hand)):
+            if content:
+                yield self.drawn(name, content, whole)
         if scene.number:
             signs, (width, height) = COUNTERS["DistanceNumber"][1][0], self.number_box()[2:]
             scale = self.glass[1] / 100
             yield self.picture("numbers"), width, height * len(signs), svg(width, height * len(signs), scene.shapes + "".join(
                 f'<g transform="translate({width / 2} {height * (at + .5)}) scale({scale:.4f})">{scene.number.sign(sign)}</g>' for at, sign in enumerate(signs)))
 
-    def add_doors(self, group, pattern, middle=None):
-        """With a middle of their own, the doors leave the window to the distance and always show the car."""
+    def add_doors(self, group, pattern, middle):
+        """The doors have a window of the same size around this middle. DoorsStay tells the helper that the car always shows there."""
         left, top, width, height = self.box()
-        if middle:
-            left, top = left + middle[0] - self.glass[0][0], top + middle[1] - self.glass[0][1]
-            add(group, "DoorsStay", pattern, (0, 0, 1, 1))
+        left, top = left + middle[0] - self.glass[0][0], top + middle[1] - self.glass[0][1]
+        add(group, "DoorsStay", pattern, (0, 0, 1, 1))
         for name, picture in OWN_DOOR_PARTS.items():
             add(group, name, pattern, (left, top, width, height), self.picture(picture))["visible"] = False
 
@@ -116,9 +118,10 @@ class RoundWindow:
         if scene.number:
             box = self.number_box()
             add_counter(group, "DistanceNumber", pattern, box, [(self.picture("numbers"), 0, box[2])], "", fades=scene.number.fades)
-        if scene.beam:
-            left, top, width, height = self.box()
-            add_needle(group, "RadarBeam", needle_pattern, self.picture("beam"), (left + width // 2, top + height // 2), width, height // 2, height - height // 2)
+        left, top, width, height = self.box()
+        for name, picture, content, rests_at in (("RadarBeam", "beam", scene.beam, 0), ("DistanceNeedle", "hand", scene.hand, scene.hand_rests_at)):
+            if content:
+                add_needle(group, name, needle_pattern, self.picture(picture), (left + width // 2, top + height // 2), width, height // 2, height - height // 2, rests_at)
 
 
 def trim(windows):
@@ -135,10 +138,10 @@ def trim(windows):
             window.trimmed[number] = left + edges[0], top + edges[1], *small.size
 
 
-def add_needle(group, name, pattern, picture, hub, width, above, below, rests_at=0):
-    """Its picture stands upright and reaches so far above and below the hub, which lies in the middle of its width."""
+def add_needle(group, name, pattern, picture, hub, width, above, below, rests_at=0, low=False):
+    """Its picture stands upright and reaches so far above and below the hub, which lies in the middle of its width. A low one lies under the others."""
     part, (x, y) = copy.deepcopy(pattern), hub
     part.update(caption=name, id=NEEDLES[name], pointerPic=picture, pointerSize={"width": width, "height": above + below}, fixedPoint={"x": width // 2, "y": above},
                 rotationPoint={"x": above, "y": above}, startAngle=rests_at, backgroundPic="", visible=name not in WAIT_FOR_THE_HELPER)
     place(part, x - above, y - above, 2 * above, 2 * above)
-    group[own_key("pointer", name)] = part
+    group[own_key("pointer", name, low)] = part

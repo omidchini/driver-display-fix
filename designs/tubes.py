@@ -6,36 +6,39 @@ import functools
 import pathlib
 import sys
 
-from assembly import FULL, PANEL, Face, Slider, Wheels, build
+from assembly import FULL, PANEL, Face, Slider, Wheels, build, nothing_of
 from drawing import LETTERS, icon, linear, radial, type_
 from looks import MAKER, Look
 from round_window import RoundWindow
 from scenes import tubes as scene
 from sidebar import SIZE, sidebar_drawings
+from too_fast import RED_NUMBERS
 from vintage_pictures import AMBER, BLUE, svg
 
 LOOK, OWN = Look("tubes", {"Saira": pathlib.Path(__file__).resolve().parent.parent / "fonts/saira.ttf"}), "tubes"
 GREEN, RED, SCALE_INK = "#3fd77f", "#ff3b2f", "#e8b98c"
 THEMES = {
-    "Day": dict(metal=("#d8d3c8", "#b9b3a7", "#a29c90"), brush=.5, grain=(1, 1, 1), ink="#2a2723", wood=("#8a5a34", "#5a3619"), edge="#fff", panel="#100c0a", ring="#b52c1d",
+    "Day": dict(metal=("#d8d3c8", "#b9b3a7", "#a29c90"), brush=.5, grain=(1, 1, 1), ink="#2a2723", wood=("#8a5a34", "#5a3619"), edge="#fff", panel="#100c0a",
                 lip=("#3a3733", "#0c0b0a", "#8e887d"), lens="#6c645a", mark="#a89c8c"),
-    "Night": dict(metal=("#2a2826", "#1f1d1b", "#161412"), brush=.22, grain=(.8, .75, .7), ink="#c98a4e", wood=("#38200f", "#1d0f06"), edge="#6b6258", panel="#070504", ring="#7d1d12",
+    "Night": dict(metal=("#2a2826", "#1f1d1b", "#161412"), brush=.22, grain=(.8, .75, .7), ink="#c98a4e", wood=("#38200f", "#1d0f06"), edge="#6b6258", panel="#070504",
                   lip=("#1c1a18", "#060505", "#3d3833"), lens="#3b332c", mark="#7a6856"),
 }
 # Every kind of tube with its width, its height and the room it takes in a row. The numbers stand in the middle of it.
-TUBES = {"speed": (158, 286, 176), "panel_speed": (102, 190, 114), "narrow": (25, 78, 28), "wide": (34, 78, 38), "medium": (30, 66, 33), "slim": (23, 58, 25), "limit": (27, 62, 30), "tiny": (17, 40, 18)}
+TUBES = {"speed": (158, 286, 176), "panel_speed": (102, 190, 114), "narrow": (25, 78, 28), "wide": (34, 78, 38), "medium": (30, 66, 33), "slim": (23, 58, 25), "limit": (23, 58, 27), "low": (18, 40, 19)}
 NUMBER, ROOM_FOR_GLOW, NARROW, BELOW_MIDDLE = .56, 1.36, .78, .02
 ANY_LIGHT = "any_light"
 WHEELS = Wheels(OWN, {kind: (step, round(height * NUMBER * ROOM_FOR_GLOW)) for kind, (_, height, step) in TUBES.items()}, fades=True,
                 between={"Clock": (2, "colon", .42), "Odometer": (6, "dot", .42), "TripCounter": (4, "dot", .42)})
+# The colours of a tube that shines: its halo, its glow, its line and its hot middle.
+ORANGE, RED_LIGHT = ("#ff5210", "#ff7a26", "#ff9a4a", "#ffe0b0"), ("#ff1200", "#ff1e0a", "#ff3420", "#ff9a86")
 SIGNS = {"colon": ":", "dot": "."}
 FULL_BAYS = {"speed": (520, 74, 560, 318), "power": (300, 74, 176, 318), "battery": (1124, 74, 176, 318), "odometer": (52, 74, 220, 102), "trip": (52, 252, 220, 102),
-             "clock": (1328, 74, 220, 102), "outside": (1328, 252, 220, 102), "gear": (671, 434, 258, 84), "range": (1124, 434, 176, 84)}
-PANEL_BAYS = {"speed": (112, 50, 352, 212), "power": (28, 310, 132, 130), "battery": (416, 310, 132, 130), "gear": (182, 310, 212, 52), "trip": (182, 376, 212, 64),
+             "clock": (1328, 74, 220, 102), "outside": (1328, 252, 220, 102), "gear": (526, 432, 196, 72), "limit": (747, 432, 106, 72), "range": (878, 432, 196, 72)}
+PANEL_BAYS = {"speed": (112, 50, 352, 212), "limit": (245, 281, 86, 42), "power": (28, 310, 132, 130), "battery": (416, 310, 132, 130), "gear": (182, 359, 212, 44), "trip": (182, 418, 212, 62),
               "outside": (28, 488, 132, 66), "range": (416, 488, 132, 66)}
 FULL_LABELS = {"KM/H": (800, 48, 17), "POWER": (388, 48, 15), "BATTERY %": (1212, 48, 15), "TOTAL KM": (162, 48, 15), "TRIP KM": (162, 228, 15), "CLOCK": (1438, 48, 15),
-               "OUTSIDE \u00b0C": (1438, 228, 15), "GEAR": (800, 541, 14), "RANGE KM": (1212, 541, 14)}
-PANEL_LABELS = {"KM/H": (288, 28, 15), "POWER": (94, 461, 12), "BATTERY %": (482, 461, 12), "TRIP KM": (288, 461, 12), "OUTSIDE \u00b0C": (94, 573, 12), "RANGE KM": (482, 573, 12)}
+               "OUTSIDE \u00b0C": (1438, 228, 15), "GEAR": (624, 526, 14), "MAX": (800, 526, 14), "RANGE KM": (976, 526, 14)}
+PANEL_LABELS = {"KM/H": (288, 28, 15), "MAX": (288, 342, 11), "POWER": (94, 461, 12), "BATTERY %": (482, 461, 12), "TRIP KM": (288, 500, 12), "OUTSIDE \u00b0C": (94, 573, 12), "RANGE KM": (482, 573, 12)}
 
 
 def middle_of(bay):
@@ -45,9 +48,9 @@ def middle_of(bay):
 
 FULL_TUBES = {"Speed": (middle_of(FULL_BAYS["speed"]), "speed"), "PowerCounter": ((428, 233), "slim"), "Battery": ((1252, 233), "slim"), "Odometer": (middle_of(FULL_BAYS["odometer"]), "narrow"),
               "TripCounter": (middle_of(FULL_BAYS["trip"]), "narrow"), "Clock": (middle_of(FULL_BAYS["clock"]), "wide"), "Outside": (middle_of(FULL_BAYS["outside"]), "wide"),
-              "RangeCounter": (middle_of(FULL_BAYS["range"]), "medium"), "SpeedLimit": ((162, 468), "limit")}
+              "RangeCounter": ((976, 466), "medium"), "SpeedLimit": ((800, 467), "limit")}
 PANEL_TUBES = {"Speed": (middle_of(PANEL_BAYS["speed"]), "panel_speed"), "PowerCounter": ((112, 377), "slim"), "Battery": ((500, 377), "slim"), "TripCounter": (middle_of(PANEL_BAYS["trip"]), "slim"),
-               "Outside": (middle_of(PANEL_BAYS["outside"]), "slim"), "RangeCounter": (middle_of(PANEL_BAYS["range"]), "slim"), "SpeedLimit": ((50, 92), "tiny")}
+               "Outside": (middle_of(PANEL_BAYS["outside"]), "slim"), "RangeCounter": (middle_of(PANEL_BAYS["range"]), "slim"), "SpeedLimit": ((288, 301), "low")}
 
 
 def counters_in(tubes):
@@ -58,15 +61,14 @@ FULL_COUNTERS, PANEL_COUNTERS = counters_in(FULL_TUBES), counters_in(PANEL_TUBES
 MOST_POWER, COLUMN = 84, 26
 FULL_COLUMNS = {"power": (328, 233, 127), "battery": (1152, 233, 129)}
 PANEL_COLUMNS = {"power": (50, 375, 49), "battery": (438, 375, 49)}
-LENS, SMALL_LENS, TURN = 19, 15, 20
-FULL_LAMPS = {**{name: (301 + 58 * at, 455) for at, name in enumerate(("low", "side", "high", "fog"))}, **{name: (301 + 58 * at, 505) for at, name in enumerate(("hold", "wheel", "belt"))}}
-PANEL_LAMPS = {**{name: (207 + 54 * at, 501) for at, name in enumerate(("low", "side", "high", "fog"))}, **{name: (234 + 54 * at, 548) for at, name in enumerate(("hold", "wheel", "belt"))}}
+LENS, SMALL_LENS, TURN = 19, 14, 20
+FULL_LAMPS = {"low": (359, 448), "side": (417, 448), "high": (359, 502), "fog": (417, 502), "hold": (1183, 448), "wheel": (1241, 448), "belt": (1183, 502), "brake": (1241, 502)}
+PANEL_LAMPS = {**{name: (207 + 54 * at, 536) for at, name in enumerate(("low", "side", "high", "fog"))}, **{name: (207 + 54 * at, 575) for at, name in enumerate(("hold", "wheel", "belt", "brake"))}}
 FULL_TURNS, PANEL_TURNS = {"left": (497, 38), "right": (1103, 38)}, {"left": (50, 212), "right": (526, 212)}
-FULL_LIMIT, PANEL_LIMIT, PANEL_WINDOW, DOORS_GLASS = ((162, 468), 67), ((50, 92), 41), ((526, 92), 41), ((1438, 468), 67)
-GEAR = {"full": (58, 64), "panel": (48, 42)}
-FULL_GEARS, PANEL_GEARS = (684, 444), (192, 315)
-BRAKE = 448, 490, 54, 30
-COLOURS = {"low": GREEN, "side": GREEN, "high": BLUE, "fog": AMBER, "hold": GREEN, "wheel": BLUE, "belt": RED, "left": GREEN, "right": GREEN}
+FULL_WINDOW, PANEL_WINDOW, FULL_DOORS, PANEL_DOORS = ((1438, 468), 67), ((526, 92), 41), (162, 468), (50, 92)
+GEAR = {"full": (47, 58), "panel": (48, 42)}
+FULL_GEARS, PANEL_GEARS = (530, 439), (192, 360)
+COLOURS = {"low": GREEN, "side": GREEN, "high": BLUE, "fog": AMBER, "hold": GREEN, "wheel": BLUE, "belt": RED, "brake": RED, "left": GREEN, "right": GREEN}
 
 
 def shapes(theme):
@@ -94,19 +96,19 @@ def bay(box, theme):
             f'<path d="M{left + 10} {top + height + 7.5}H{left + width - 10}" stroke="{theme["edge"]}" stroke-width="1.5" opacity=".6"/>')
 
 
-def round_glass(dial, ring=""):
+def round_glass(dial):
     (x, y), radius = dial
     outer = f'<circle cx="{x}" cy="{y}" r="{radius + 5}" fill="url(#lip)" filter="url(#shadow)"/>'
-    return outer + (f'<circle cx="{x}" cy="{y}" r="{radius}" fill="{ring}"/>' if ring else "") + f'<circle cx="{x}" cy="{y}" r="{radius * (.80 if ring else 1):.1f}" fill="#0a0605"/>'
+    return outer + f'<circle cx="{x}" cy="{y}" r="{radius}" fill="#0a0605"/>'
 
 
-def glowing(shape, wide, room):
+def glowing(shape, wide, room, colours=ORANGE):
     """The same line four times: a halo, the orange glow, the bright line and its hot middle. room is how far the glow may reach."""
-    width, height, reach = room
+    (width, height, reach), (halo, glow, line, middle) = room, colours
     region = f'filterUnits="userSpaceOnUse" x="0" y="0" width="{width}" height="{height}"'
     return (f'<defs><filter id="far" {region}><feGaussianBlur stdDeviation="{reach / 3:.2f}"/></filter><filter id="near" {region}><feGaussianBlur stdDeviation="{reach / 11:.2f}"/></filter></defs>'
-            f'<g fill="none" stroke-linecap="round" stroke-linejoin="round"><g filter="url(#far)"><g stroke="#ff5210" stroke-width="{wide * 2.2:.2f}" opacity=".85">{shape}</g></g>'
-            f'<g filter="url(#near)"><g stroke="#ff7a26" stroke-width="{wide * 1.3:.2f}">{shape}</g></g><g stroke="#ff9a4a" stroke-width="{wide:.2f}">{shape}</g><g stroke="#ffe0b0" stroke-width="{wide * .42:.2f}">{shape}</g></g>')
+            f'<g fill="none" stroke-linecap="round" stroke-linejoin="round"><g filter="url(#far)"><g stroke="{halo}" stroke-width="{wide * 2.2:.2f}" opacity=".85">{shape}</g></g>'
+            f'<g filter="url(#near)"><g stroke="{glow}" stroke-width="{wide * 1.3:.2f}">{shape}</g></g><g stroke="{line}" stroke-width="{wide:.2f}">{shape}</g><g stroke="{middle}" stroke-width="{wide * .42:.2f}">{shape}</g></g>')
 
 
 def sign_line(sign, x, y, height, narrow=NARROW):
@@ -177,22 +179,15 @@ def dark_lenses(places, radius, theme):
     return "".join(f'<g transform="translate({x - radius - 5} {y - radius - 5})">{lens(name, radius, theme, False)}</g>' for name, (x, y) in places.items())
 
 
-def brake(burning):
-    width, height = BRAKE[2:]
-    return (f'<rect width="{width}" height="{height}" rx="5" fill="url(#lip)"/><rect x="3" y="3" width="{width - 6}" height="{height - 6}" rx="3" fill="{"#ff3b2f" if burning else "#3a1411"}"/>'
-            + type_("BRAKE", (width / 2, height / 2 + 1), 12, "#fff" if burning else "#a5736a", 700, 80))
-
-
 def full_background(theme):
     drawn = shapes(theme) + metal(*FULL, theme)
     for x in (0, 1562):
         drawn += f'<rect x="{x}" width="38" height="600" fill="url(#wood)"/><rect x="{x}" width="38" height="600" filter="url(#grain)" opacity=".8"/>'
     drawn += f'<path d="M38 0V600M1562 0V600" stroke="#000" stroke-width="4" opacity=".6"/><path d="M41 0V600M1559 0V600" stroke="{theme["edge"]}" opacity=".35"/>'
-    drawn += "".join(bay(box, theme) for box in FULL_BAYS.values()) + round_glass(FULL_LIMIT, theme["ring"]) + round_glass(DOORS_GLASS)
+    drawn += "".join(bay(box, theme) for box in FULL_BAYS.values()) + round_glass(FULL_WINDOW) + round_glass((FULL_DOORS, FULL_WINDOW[1]))
     drawn += column(FULL_COLUMNS["power"], power_marks(True)) + column(FULL_COLUMNS["battery"], battery_marks(True))
     drawn += type_("USE", (440, 104), 11, SCALE_INK, 600, 90, 1) + type_("CHARGE", (440, 364), 11, SCALE_INK, 600, 90, 1)
     drawn += rows(FULL_TUBES, FULL_COUNTERS) + labels(FULL_LABELS, theme) + dark_lenses(FULL_LAMPS, LENS, theme) + dark_lenses(FULL_TURNS, TURN, theme)
-    drawn += f'<g transform="translate({BRAKE[0]} {BRAKE[1]})">{brake(False)}</g>'
     left, top, width, height = FULL_BAYS["speed"]
     drawn += ("<defs><linearGradient id='sheen' x1='0' y1='0' x2='1' y2='.35'><stop offset='.1' stop-color='#fff' stop-opacity='0'/><stop offset='.3' stop-color='#fff' stop-opacity='.07'/>"
               f"<stop offset='.42' stop-color='#fff' stop-opacity='0'/></linearGradient></defs><rect x='{left}' y='{top}' width='{width}' height='{height}' rx='10' fill='url(#sheen)'/>")
@@ -200,23 +195,23 @@ def full_background(theme):
 
 
 def panel_background(theme):
-    drawn = shapes(theme) + metal(*PANEL, theme) + "".join(bay(box, theme) for box in PANEL_BAYS.values()) + round_glass(PANEL_LIMIT, theme["ring"]) + round_glass(PANEL_WINDOW)
+    drawn = shapes(theme) + metal(*PANEL, theme) + "".join(bay(box, theme) for box in PANEL_BAYS.values()) + round_glass(PANEL_WINDOW) + round_glass((PANEL_DOORS, PANEL_WINDOW[1]))
     drawn += column(PANEL_COLUMNS["power"], power_marks(False)) + column(PANEL_COLUMNS["battery"], battery_marks(False))
     return svg(*PANEL, drawn + rows(PANEL_TUBES, PANEL_COUNTERS) + labels(PANEL_LABELS, theme) + dark_lenses(PANEL_LAMPS, SMALL_LENS, theme) + dark_lenses(PANEL_TURNS, TURN, theme))
 
 
-def numbers(signs, kind):
+def numbers(signs, kind, colours):
     """The lit numbers below each other, each with room for its glow."""
     height, (step, cell) = TUBES[kind][1], WHEELS.sizes[kind]
     long = height * NUMBER
     wide = long * (.052 if height > 100 else .075)
-    cells = "".join(f'<g transform="translate(0 {at * cell})">{lit_sign(sign, step, cell, long, wide)}</g>' for at, sign in enumerate(signs) if sign != " ")
+    cells = "".join(f'<g transform="translate(0 {at * cell})">{lit_sign(sign, step, cell, long, wide, colours)}</g>' for at, sign in enumerate(signs) if sign != " ")
     return svg(step, cell * len(signs), cells)
 
 
-def lit_sign(sign, width, height, long, wide):
+def lit_sign(sign, width, height, long, wide, colours):
     """Every number has a glow of its own, which must not reach into the next one."""
-    return svg(width, height, glowing(sign_line(sign, width / 2, height / 2, long), wide, (width, height, (height - long) / 2)))
+    return svg(width, height, glowing(sign_line(sign, width / 2, height / 2, long), wide, (width, height, (height - long) / 2), colours))
 
 
 def dots(sign, width, kind):
@@ -247,13 +242,6 @@ def gears(chosen, size):
     return svg(4 * width, height, drawn)
 
 
-def limit_ring(dial):
-    """While a limit is known, its ring shines. The tubes in the middle belong to the background."""
-    radius = dial[1]
-    return svg(2 * radius, 2 * radius, f'<circle cx="{radius}" cy="{radius}" r="{radius * .90}" fill="none" stroke="#ff3a22" stroke-width="{radius * .19}"/>'
-               f'<circle cx="{radius}" cy="{radius}" r="{radius * .90}" fill="none" stroke="#ffb09a" stroke-width="{radius * .045}"/>')
-
-
 @functools.cache
 def window(folder, glass):
     return RoundWindow(LOOK, f"{OWN}/{folder}", glass, scene(shapes(THEMES["Day"])))
@@ -281,8 +269,8 @@ def drawings():
                 box = 2 * radius + 10
                 yield f"{OWN}/{mode}/lens{radius}_{name}.png", box, box, svg(box, box, shapes(theme) + lens(name, radius, theme, True))
     strips, between = WHEELS.used(FULL_COUNTERS, PANEL_COUNTERS)
-    for kind, signs, _ in strips:
-        yield WHEELS.picture(ANY_LIGHT, kind, signs), WHEELS.sizes[kind][0], WHEELS.sizes[kind][1] * len(signs), numbers(signs, kind)
+    for kind, signs, face in strips:
+        yield WHEELS.picture(ANY_LIGHT, kind, signs, face), WHEELS.sizes[kind][0], WHEELS.sizes[kind][1] * len(signs), numbers(signs, kind, RED_LIGHT if face == RED_NUMBERS else ORANGE)
     for kind, sign, width in between:
         yield WHEELS.picture(ANY_LIGHT, kind, sign), width, WHEELS.sizes[kind][1], dots(SIGNS[sign], width, kind)
     for half in (FULL_COLUMNS["power"][2], PANEL_COLUMNS["power"][2]):
@@ -295,9 +283,6 @@ def drawings():
     for size, box in GEAR.items():
         for letter in "PRND":
             yield f"{OWN}/gear_{size}_{letter}.png", 4 * box[0], box[1], gears(letter, box)
-    for dial in (FULL_LIMIT, PANEL_LIMIT):
-        yield f"{OWN}/limit{dial[1]}.png", 2 * dial[1], 2 * dial[1], limit_ring(dial)
-    yield f"{OWN}/brake.png", *BRAKE[2:], svg(*BRAKE[2:], shapes(THEMES["Day"]) + brake(True))
     yield from sidebar_drawings(OWN, sidebar_style(), tubes_in_metal())
 
 
@@ -321,21 +306,20 @@ def columns(places):
             "BatteryColumn": Slider(f"{OWN}/battery{battery_half}.png", (left["battery"], battery_middle - battery_half, COLUMN, 2 * battery_half), 4 * battery_half)}
 
 
-def face(mode, counters, places, lamps, limit, gear, gears_at, window, **more):
-    (x, y), radius = limit
+def face(mode, counters, places, lamps, limit, gear, gears_at, window, doors, **more):
     width, height = GEAR[gear]
-    return Face(WHEELS.counters(ANY_LIGHT, counters), lamps, (f"{OWN}/limit{radius}.png", (x - radius, y - radius, 2 * radius, 2 * radius)),
-                (f"{OWN}/gear_{gear}_{{}}.png", (*gears_at, 4 * width, height)), window, sliders=columns(places), **more)
+    return Face(WHEELS.counters(ANY_LIGHT, counters), lamps, (nothing_of(OWN), limit),
+                (f"{OWN}/gear_{gear}_{{}}.png", (*gears_at, 4 * width, height)), window, doors, sliders=columns(places), **more)
 
 
 def full_face(mode):
-    return face(mode, FULL_COUNTERS, FULL_COLUMNS, around(FULL_LAMPS, LENS, mode) | around(FULL_TURNS, TURN, mode), FULL_LIMIT, "full", FULL_GEARS,
-                window("full", DOORS_GLASS), brake=(f"{OWN}/brake.png", BRAKE))
+    return face(mode, FULL_COUNTERS, FULL_COLUMNS, around(FULL_LAMPS, LENS, mode) | around(FULL_TURNS, TURN, mode), FULL_BAYS["limit"], "full", FULL_GEARS,
+                window("full", FULL_WINDOW), FULL_DOORS)
 
 
 def panel_face(mode):
-    return face(mode, PANEL_COUNTERS, PANEL_COLUMNS, around(PANEL_LAMPS, SMALL_LENS, mode) | around(PANEL_TURNS, TURN, mode), PANEL_LIMIT, "panel", PANEL_GEARS,
-                window("panel", PANEL_WINDOW))
+    return face(mode, PANEL_COUNTERS, PANEL_COLUMNS, around(PANEL_LAMPS, SMALL_LENS, mode) | around(PANEL_TURNS, TURN, mode), PANEL_BAYS["limit"], "panel", PANEL_GEARS,
+                window("panel", PANEL_WINDOW), PANEL_DOORS)
 
 
 def main(maker, chrome):

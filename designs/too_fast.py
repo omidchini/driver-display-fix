@@ -1,0 +1,44 @@
+"""What shows that the car is too fast: numbers with a red lamp inside, and a stop on the rim of the dial that the speed needle strikes."""
+from drawing import circle, path, placed, rect
+
+RED_NUMBERS = "red"
+# The stop is drawn for a dial with this radius, around its hub. Its arm tapers like the needle, whose edge arrives in the middle.
+DRAWN_FOR, ARM = 192, "M-1.2 -190H7.2L4.6 -162Q3 -159.5 1.4 -162L.2 -166Z"
+
+
+def stop_size(radius):
+    """How far the stop reaches from the hub, and half its width."""
+    return round(radius * 1.08), round(radius * .1)
+
+
+def stop(radius, clamp, colour):
+    """A clamp on the rim holds an arm in the colour of the needle."""
+    return placed(f'<g transform="translate(2 3)" opacity=".45">{path(ARM, fill="#000")}</g>' + path(ARM, fill=colour) + clamp, 0, 0, radius / DRAWN_FOR)
+
+
+def shining_stop(radius):
+    """Lies over the arm. The clamp above it stays free."""
+    return placed('<defs><filter id="shine" x="-300%" y="-100%" width="700%" height="300%"><feGaussianBlur stdDeviation="3.2"/></filter><clipPath id="below"><rect x="-30" y="-180" width="60" height="180"/></clipPath></defs>'
+                  f'<g clip-path="url(#below)"><g filter="url(#shine)">{path(ARM, fill="#ff2a18", stroke="#ff2a18", stroke_width=7)}</g>{path(ARM, fill="#ff8a6c")}</g>', 0, 0, radius / DRAWN_FOR)
+
+
+def cap(outer, inner):
+    """The cap of the hub, small, where the arm is held."""
+    return circle(3, -191, 6.6, fill="#0a0a0b") + circle(3, -191, 5.5, fill=outer) + circle(3, -191, 2.4, fill=inner)
+
+
+def red_number(number, box):
+    """Any number in the light of a red lamp. A glow it had before does not count as part of it. The light fades out before the edge of the box, which cuts off everything."""
+    left, top, width, height = box
+    edge = height * .05
+    return (f'<defs><filter id="red_light" x="-100%" y="-50%" width="300%" height="200%"><feComponentTransfer in="SourceAlpha" result="shape"><feFuncA type="linear" slope="2.5" intercept="-1.5"/></feComponentTransfer>'
+            f'<feGaussianBlur in="shape" stdDeviation="{height * .045:.2f}" result="far"/>'
+            f'<feFlood x="{left + edge:.2f}" y="{top + edge:.2f}" width="{width - 2 * edge:.2f}" height="{height - 2 * edge:.2f}" flood-color="#ff2a16"/><feGaussianBlur x="{left:.2f}" y="{top:.2f}" width="{width}" height="{height}" stdDeviation="{edge / 2:.2f}"/><feComposite in2="far" operator="in" result="glow"/>'
+            '<feFlood flood-color="#ff7257"/><feComposite in2="shape" operator="in" result="core"/><feMerge><feMergeNode in="glow"/><feMergeNode in="glow"/><feMergeNode in="core"/></feMerge></filter></defs>'
+            f'<g filter="url(#red_light)">{number}</g>')
+
+
+def red_wheel(width, height, count):
+    """The lamp shines through the wheel behind every number."""
+    lamp = '<defs><radialGradient id="lamp" r=".75"><stop offset="0" stop-color="#7a160d"/><stop offset="1" stop-color="#260504"/></radialGradient></defs>'
+    return lamp + rect(0, 0, width, height * count, fill="#000") + "".join(rect(.7, height * at, width - 1.4, height, fill="url(#lamp)") for at in range(count))

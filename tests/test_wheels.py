@@ -281,6 +281,37 @@ class Fading(test_extras.Helper, unittest.TestCase):
         self.car(odometer=41_362_890)
         self.assertEqual([0, 4, 1, 3, 6, 2, 8], [next(iter(number)) for number in self.seen()])
 
+    def test_a_red_number_takes_the_place_of_the_other_when_driving_too_fast(self):
+        """Both fade through the same numbers. Together they are never brighter than one, so no other colour shines through."""
+        self.fit(LIT_SPEED, 3, LIT_SPEED_WINDOW, MAKERS_LIMIT_SIGN, LIMIT_WINDOW)
+        red = self.pairs
+        self.fit(SPEED, 3, *(strip for pair in red for strip in pair), LIT_SPEED_WINDOW, MAKERS_LIMIT_SIGN, LIMIT_WINDOW)
+        usual = self.pairs
+        self.visible[MAKERS_LIMIT_SIGN] = True
+        seen = lambda pairs: [{-self.places[strip].top // HEIGHT: self.light(strip) for strip in pair if self.light(strip)} for pair in pairs]
+        self.car(speed=100, limit=100)
+        self.assertEqual(([{1: 255}, {0: 255}, {0: 255}], [{}, {}, {}], False), (seen(usual), seen(red), self.visible[LIT_SPEED_WINDOW]))
+        light = []
+        for speed in [*range(101, 113)] + [112] * 40:
+            self.car(speed=speed, limit=100, after=TICK)
+            light.append(self.light(red[0][0]) + self.light(red[0][1]))
+            together = [sum(shown.values()) for shown in map(lambda pair: {strip: self.light(strip) for strip in pair}, zip(*(sum(pairs, ()) for pairs in (usual, red))))]
+            self.assertAlmostEqual(255, self.light(usual[0][0]) + self.light(usual[0][1]) + light[-1], delta=2)
+            self.assertLessEqual(max(together), 257)
+        self.assertEqual((sorted(light), 255), (light, light[-1]))
+        self.assertGreater(len(set(light)), 10, "it lights up softly")
+        self.assertEqual(([{}, {}, {}], [{1: 255}, {1: 255}, {2: 255}], True), (seen(usual), seen(red), self.visible[LIT_SPEED_WINDOW]))
+        for _ in range(60):
+            self.car(speed=90, limit=100, after=TICK)
+        self.assertEqual(([{0: 255}, {9: 255}, {0: 255}], [{}, {}, {}], False), (seen(usual), seen(red), self.visible[LIT_SPEED_WINDOW]))
+
+    def test_a_look_without_red_numbers_keeps_showing_the_speed(self):
+        self.fit(SPEED, 3, MAKERS_LIMIT_SIGN, LIMIT_WINDOW)
+        self.visible[MAKERS_LIMIT_SIGN] = True
+        for _ in range(60):
+            self.car(speed=112, limit=100, after=TICK)
+        self.assertEqual([{1: 255}, {1: 255}, {2: 255}], self.seen())
+
     def test_nothing_is_drawn_again_while_the_value_stays(self):
         self.fit(SPEED, 3)
         for _ in range(20):

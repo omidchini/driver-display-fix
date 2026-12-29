@@ -6,9 +6,10 @@ import random
 import sys
 
 from assembly import FULL, PANEL, Wheels
-from drawing import SHADOW, arc, circle, light, linear, path, placed, point, radial, rect, shining, ticks, wedge, written
-from drawn_look import Column, DrawnLook, Hand, Layout, doors, glass_lamp, seven_lamps
+from drawing import SHADOW, arc, circle, light, linear, path, point, radial, rect, shining, ticks, wedge, written
+from drawn_look import Bars, Column, DrawnLook, Hand, Layout, doors, glass_lamp, stops, two_rows
 from round_window import Number, Scene
+from too_fast import cap
 from vintage_pictures import RED
 
 SLAB, GEOMETRIC = "Rokkitt", "Josefin"
@@ -27,9 +28,12 @@ FULL_ARCH, PANEL_ARCH = ((800, 350), ((334, 24), (296, 18)), 276), ((288, 236), 
 # The left edge, the middle, and half the length of a column of bubbles, and its width.
 FULL_COLUMNS, PANEL_COLUMNS = {"power": (376, 282, 186, 40), "battery": (1184, 282, 186, 40)}, {"power": (20, 262, 118, 22), "battery": (534, 262, 118, 22)}
 FULL_CARDS = {"TOTAL KM": (50, 46, 248, 96), "TRIP KM": (50, 170, 248, 96), "CLOCK": (1302, 46, 248, 96), "OUTSIDE \u00b0C": (1302, 170, 118, 96), "RANGE KM": (1432, 170, 118, 96)}
-PANEL_CARDS = {"TRIP KM": (202, 416, 172, 56), "OUTSIDE \u00b0C": (18, 488, 92, 56), "RANGE KM": (466, 488, 92, 56)}
+PANEL_CARDS = {"TRIP KM": (202, 446, 172, 48), "OUTSIDE \u00b0C": (134, 326, 92, 54), "RANGE KM": (350, 326, 92, 54)}
+FULL_NEON, PANEL_NEON = (424, 0, 752, 600), (56, 0, 464, 600)
+# The tubes begin in the colours of the theme and go on to these.
+MORE_COLOURS = {"neon1": ("#ff6fd0", "#c04dff", "#5a6bff", "#22c9ee"), "neon2": ("#d9ff5a", "#4fe07a", "#1fc9b4", "#2f8bff")}
 GROOVES = range(7)
-WHEELS = Wheels("jukebox", {"speed": (50, 66), "panel_speed": (36, 48), "card": (23, 44), "clock": (28, 50), "narrow": (21, 44), "limit": (24, 50), "small": (17, 32), "tiny": (13, 24), "panel": (14, 28), "panel_limit": (14, 30)},
+WHEELS = Wheels("jukebox", {"speed": (50, 66), "panel_speed": (36, 48), "card": (23, 44), "clock": (28, 50), "limit": (21, 34), "small": (17, 32), "tiny": (13, 24), "panel": (14, 28), "panel_limit": (15, 25)},
                 {"Odometer": {6: "tenth"}, "TripCounter": {4: "tenth"}, "Battery": dict.fromkeys(range(3), "lit"), "PowerCounter": dict.fromkeys(range(3), "lit"), "Speed": dict.fromkeys(range(3), "flap")},
                 {"Clock": (2, "colon", .5), "Odometer": (6, "dot", .4), "TripCounter": (4, "dot", .4)})
 
@@ -52,10 +56,14 @@ def arch(middle, radius, low=620):
     return f"M{x - radius} {low}V{y}A{radius} {radius} 0 0 1 {x + radius} {y}V{low}"
 
 
-def tube(line, wide, theme):
-    lit = path(line, fill="none", stroke="url(#tube)", stroke_width=wide)
-    return (path(line, fill="none", stroke="url(#chrome)", stroke_width=wide + 14) + path(line, fill="none", stroke="#1a0506", stroke_width=wide + 3) + (shining(lit, "strong") if theme["shines"] else lit)
+def neon(line, wide, theme, colours="tube"):
+    lit = path(line, fill="none", stroke=f"url(#{colours})", stroke_width=wide)
+    return ((shining(lit, "strong") if theme["shines"] else lit)
             + path(line, fill="none", stroke="#fff", stroke_width=wide * .22, opacity=.7 if theme["shines"] else .55, stroke_linecap="round"))
+
+
+def tube(line, wide, theme):
+    return path(line, fill="none", stroke="url(#chrome)", stroke_width=wide + 14) + path(line, fill="none", stroke="#1a0506", stroke_width=wide + 3) + neon(line, wide, theme)
 
 
 def front(place, theme):
@@ -118,11 +126,11 @@ def liquid(width, length, fill, lit_from, lit_to, seed):
 
 
 def record(theme):
-    """One groove more shines for every step of the distance, from the outside in."""
+    """One groove more shines for every step of the distance, from the label out."""
     behind = circle(0, 0, 100, fill="#0b0a0b") + "".join(circle(0, 0, radius, fill="none", stroke="#3a3638", stroke_width=.7) for radius in range(34, 99, 3))
     behind += "".join(wedge((0, 0), 30, 98, angle, angle + wide, "#fff", 'opacity=".09"') for angle, wide in ((28, 26), (208, 26), (35, 12), (215, 12)))
-    behind += "".join(circle(0, 0, 93 - groove * 9, fill="none", stroke="#5b4a44", stroke_width=1.4) for groove in GROOVES)
-    return behind + circle(0, 0, 29, fill="#d3222a") + circle(0, 0, 29, fill="none", stroke="#ffe2a6", stroke_width=1.5), [shining(circle(0, 0, 93 - groove * 9, fill="none", stroke="#ffb02e", stroke_width=4.6)) for groove in GROOVES]
+    behind += "".join(circle(0, 0, 39 + groove * 9, fill="none", stroke="#5b4a44", stroke_width=1.4) for groove in GROOVES)
+    return behind + circle(0, 0, 29, fill="#d3222a") + circle(0, 0, 29, fill="none", stroke="#ffe2a6", stroke_width=1.5), [shining(circle(0, 0, 39 + groove * 9, fill="none", stroke="#ffb02e", stroke_width=4.6)) for groove in GROOVES]
 
 
 def cabriolet(theme):
@@ -144,20 +152,21 @@ class Jukebox(DrawnLook):
     dials = f"speed 0 {MOST_SPEED} {SPEED[1]}"
     room_for_light = 7
     full = Layout("full", FULL, WHEELS.places(Speed=((800, 441), "speed"), PowerCounter=((396, 556), "small"), Battery=((1198, 556), "small"), Odometer=((174, 104), "card"), TripCounter=((174, 228), "card"),
-                                              Clock=((1426, 104), "clock"), Outside=((1361, 228), "card"), RangeCounter=((1491, 228), "card"), SpeedLimit=((116, 364), "limit")),
-                  seven_lamps(173, 478, 66, 60), 21,
-                  {"left": (585, 512), "right": (1015, 512)}, 24, ((116, 362), 58), (656, 510, 72, 58), ((1426, 430), 116), {"SpeedNeedle": (FULL_DIAL[0], SPEED[0])}, (190, 342, 96, 40))
-    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 300), "panel_speed"), PowerCounter=((30, 440), "tiny"), Battery=((546, 440), "tiny"), TripCounter=((288, 449), "panel"), Outside=((64, 522), "panel"),
-                                                 RangeCounter=((512, 522), "panel"), SpeedLimit=((48, 47), "panel_limit")),
-                   seven_lamps(288, 505, 54, 50), 16,
-                   {"left": (150, 412), "right": (426, 412)}, 16, ((48, 46), 34), (184, 353, 52, 42), ((524, 52), 44), {"SpeedNeedle": (PANEL_DIAL[0], SPEED[0])})
+                                              Clock=((1426, 104), "clock"), Outside=((1361, 228), "card"), RangeCounter=((1491, 228), "card"), SpeedLimit=((960, 477), "limit")),
+                  {"low": (75, 552), "side": (141, 552), "high": (207, 552), "fog": (273, 552), "hold": (1360, 552), "wheel": (1426, 552), "belt": (1492, 552)}, 21,
+                  {"left": (590, 548), "right": (1010, 548)}, 24, (912, 444, 96, 64), (676, 524, 62, 52), ((1426, 396), 104), (174, 396), dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), (FULL_DIAL[0], SPEED[0])), (596, 458, 88, 36))
+    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 290), "panel_speed"), PowerCounter=((30, 440), "tiny"), Battery=((546, 440), "tiny"), TripCounter=((288, 475), "panel"), Outside=((180, 359), "panel"),
+                                                 RangeCounter=((396, 359), "panel"), SpeedLimit=((288, 354), "panel_limit")),
+                   two_rows(288, 522, 50, 44), 15,
+                   {"left": (150, 412), "right": (426, 412)}, 16, (253, 329, 70, 48), (200, 393, 44, 34), ((524, 52), 44), (52, 52), dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), (PANEL_DIAL[0], SPEED[0])))
     instruments = {"full": (FULL_DIAL, FULL_ARCH, FULL_COLUMNS, FULL_CARDS), "panel": (PANEL_DIAL, PANEL_ARCH, PANEL_COLUMNS, PANEL_CARDS)}
 
     def shapes(self, theme):
         glass = "".join(f'<stop offset="{at}" stop-color="{colour}" stop-opacity="{seen}"/>' for at, colour, seen in ((0, "#fff", .55), (.25, "#fff", .12), (.7, "#000", .05), (1, "#000", .4)))
-        glowing = "".join(f'<stop offset="{at / 3:.2f}" stop-color="{colour}"/>' for at, colour in enumerate(theme["tube"]))
+        stops_of = lambda colours: "".join(f'<stop offset="{at / 3:.2f}" stop-color="{colour}"/>' for at, colour in enumerate(colours))
+        glowing = "".join(f'<linearGradient id="{name}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="600">{stops_of(colours)}</linearGradient>' for name, colours in {"tube": theme["tube"], **MORE_COLOURS}.items())
         return ("<defs>" + linear("body", *theme["body"]) + linear("chrome", *theme["chrome"]) + linear("across", *theme["chrome"], to="x2='1' y2='0'") + radial("dial", (0, theme["dial"][0], 1), (1, theme["dial"][1], 1), at="cx='.5' cy='.75' r='.8'")
-                + f'<linearGradient id="tube" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="600">{glowing}</linearGradient><linearGradient id="glass" x1="0" y1="0" x2="1" y2="0">{glass}</linearGradient>'
+                + f'{glowing}<linearGradient id="glass" x1="0" y1="0" x2="1" y2="0">{glass}</linearGradient>'
                 + linear("using", *theme["using"]) + linear("charging", *theme["charging"]) + linear("key", *theme["key"]) + light("weak", 3) + light("strong", 12) + SHADOW + "</defs>")
 
     def background(self, theme, layout):
@@ -176,10 +185,10 @@ class Jukebox(DrawnLook):
             size = 16 if full else 9
             across = left + wide / 2
             drawn += geometric(name.upper(), (across, 526 if full else 419), size, theme["writing"], 1.5 if full else .5)
-        (x, y), radius = layout.limit
-        drawn += circle(x, y, radius + 5, fill="url(#chrome)", filter="url(#shadow)") + circle(x, y, radius, fill=theme["off"]) + circle(x, y, radius * .76, fill=theme["card"])
-        (x, y), radius = layout.window
-        drawn += circle(x, y, radius + 7, fill="url(#chrome)", filter="url(#shadow)") + circle(x, y, radius, fill="#0b0a0b")
+        left, top, width, height = layout.limit
+        drawn += frame((left + 1, top + 1, width - 2, height - 2), 5)
+        radius = layout.window[1]
+        drawn += "".join(circle(x, y, radius + 7, fill="url(#chrome)", filter="url(#shadow)") + circle(x, y, radius, fill="#0b0a0b") for x, y in (layout.window[0], layout.doors))
         left, top, step, high = layout.gears
         return drawn + frame(layout.counters["Speed"][1]) + frame((left, top, 4 * step, high))
 
@@ -195,8 +204,11 @@ class Jukebox(DrawnLook):
         return ((shining(key) if chosen else key) + rect(6 - width / 2, 4 - height / 2, width - 12, height * .22, fill="#fff", rx=3, opacity=.45 if chosen or not theme["shines"] else .2)
                 + slab(letter, (0, height * .06), height * .62, "#fff" if chosen else theme["key_ink"]))
 
-    def limit(self, radius, theme):
-        return circle(0, 0, radius, fill="#d3141c") + circle(0, 0, radius * .76, fill=theme["card"])
+    def limit(self, width, height, theme, known):
+        """A title strip as in the front of a jukebox."""
+        band = height * .23
+        drawn = rect(-width / 2, -height / 2, width, height, fill=theme["tenth"] if known else theme["off"], rx=3) + rect(-width / 2, band - height / 2, width, height - 2 * band, fill=theme["card"])
+        return drawn + "".join(geometric(text, (0, side * (height - band) / 2), band * .78, "#fff3d6" if known else theme["mark"], 1.5) for text, side in (("MAX", -1), ("KM/H", 1))[:2 if width > 90 else 1])
 
     def wheel(self, width, height, theme, face):
         return "" if face == "lit" else rect(0, 0, width, height, fill=theme["card"])
@@ -213,7 +225,8 @@ class Jukebox(DrawnLook):
         radius = self.instruments[layout.name][0][1]
         hand = path(f"M-{radius * .022} {radius * .16}L-{radius * .012} -{radius * .80}L0 -{radius * .90}L{radius * .012} -{radius * .80}L{radius * .022} {radius * .16}Z", fill=theme["needle"], stroke="#000", stroke_opacity=.35)
         hand += circle(0, -radius * .62, radius * .035, fill="none", stroke=theme["needle"], stroke_width=radius * .018) + circle(0, 0, radius * .085, fill="url(#chrome)") + circle(0, 0, radius * .045, fill="#a3141a")
-        return {"SpeedNeedle": Hand(hand, round(radius * .09) + 2, round(radius * .91), round(radius * .17))}
+        clamp = rect(-10, -204, 26, 24, fill="url(#chrome)", rx=8, stroke="#0009") + cap("#d3141c", "#ff9a86")
+        return {"SpeedNeedle": Hand(hand, round(radius * .09) + 2, round(radius * .91), round(radius * .17))} | stops(radius, clamp, theme["needle"])
 
     def columns(self, layout, theme):
         found, places = {}, self.instruments[layout.name][2]
@@ -224,6 +237,13 @@ class Jukebox(DrawnLook):
         left, middle, half, width = places["battery"]
         found["BatteryColumn"] = Column((left, middle - half, width, 2 * half), 4 * half, liquid(width, 4 * half, "charging", 2 * half, 4 * half, 3), shine(width, 2 * half))
         return found
+
+    def bars(self, layout, theme):
+        box = FULL_NEON if layout.name == "full" else PANEL_NEON
+        middle, tubes, _ = self.instruments[layout.name][1]
+        glowing = lambda colours: "".join(neon(arch((middle[0] - box[0], middle[1]), radius), wide, theme, colours) for radius, wide in tubes)
+        fading_out = linear("sides", "#000", *["#fff"] * 24, "#000", to="x2='1' y2='0'") + f'<mask id="inside">{rect(0, 0, *box[2:], fill="url(#sides)")}</mask>'
+        return {"Neon": Bars([(box, colours) for colours in MORE_COLOURS], {colours: f'{fading_out}<g mask="url(#inside)">{glowing(colours)}</g>' for colours in MORE_COLOURS})}
 
     def scene(self, theme):
         behind, grooves = record(theme)

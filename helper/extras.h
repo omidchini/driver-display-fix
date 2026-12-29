@@ -1,9 +1,9 @@
 #pragma once
 #include "wheels.h"
 
-enum { SPEED_NEEDLE = 90101, POWER_NEEDLE, BATTERY_NEEDLE, TEMPERATURE_NEEDLE, HOUR_HAND, MINUTE_HAND, RADAR_BEAM, LIMIT_STOP, LIT_STOP };
+enum { SPEED_NEEDLE = 90101, POWER_NEEDLE, BATTERY_NEEDLE, TEMPERATURE_NEEDLE, HOUR_HAND, MINUTE_HAND, RADAR_BEAM, LIMIT_STOP, LIT_STOP, DISTANCE_NEEDLE };
 
-enum { MOST_BARS = 48 };
+enum { MOST_BARS = 48, MORE_COLOURS = 2 };
 
 struct extras {
     void *trip, *time, *temperature;
@@ -13,11 +13,15 @@ struct extras {
     int limit;
     bool too_fast;
     double lamp_share;
-    void *door_car, *distance, *number_window, *radar_beam;
+    void *door_car, *brake_light, *distance, *number_window, *radar_beam;
     struct mark {
         void *part;
         double light;
     } distance_marks[7];
+    struct neon {
+        void *part;
+        int step;
+    } neon[MORE_COLOURS];
     struct bars {
         struct mark marks[MOST_BARS];
         double shown;
@@ -34,14 +38,14 @@ struct extras {
         struct dial {
             double lowest, rest, highest, down, up;
         } dial;
-    } speed_needle, power_needle, battery_needle, temperature_needle, hour_hand, minute_hand, limit_stop, lit_stop;
+    } speed_needle, power_needle, battery_needle, temperature_needle, hour_hand, minute_hand, limit_stop, lit_stop, distance_needle;
     struct slider {
         void *part, *window;
         struct place place;
         bool sideways;
         int hidden;
         double shown;
-    } horizon_ball, using_column, charging_column, battery_column, distance_tape, distance_pulse, phosphor, battery_pictures;
+    } horizon_ball, using_column, charging_column, battery_column, distance_tape, distance_pulse, phosphor, battery_pictures, limit_mark;
     struct place power_rail, charging_rail;
     int power_width, charging_width;
     double road_share, doors_share, distance_steps;

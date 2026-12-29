@@ -56,14 +56,16 @@ static bool find_strip(struct strip *strip, const struct maker *maker, void *scr
 
 bool find_wheels(struct wheels *wheels, const struct counter *counter, const struct maker *maker, void *screen) {
     memset(wheels, 0, sizeof *wheels);
-    wheels->fades = true;
+    wheels->strength = 1;
+    bool pairs = true;
     for (int i = 0; i < counter->count; i++) {
         if (!find_strip(&wheels->strips[i], maker, screen, counter->first_id + i)) {
             wheels->strips[0].part = NULL;
             return false;
         }
-        wheels->fades &= find_strip(&wheels->second_strips[i], maker, screen, counter->first_id + i + SECOND_STRIPS);
+        pairs &= find_strip(&wheels->second_strips[i], maker, screen, counter->first_id + i + SECOND_STRIPS);
     }
+    wheels->fades = pairs;
     return true;
 }
 
@@ -89,15 +91,15 @@ static void swap(struct fading *fading) {
 }
 
 /* Of the two numbers that are lit, the weaker one makes room for a new one, so that nothing flashes. */
-static void fade_to(struct fading *fading, const struct maker *maker, int number, int numbers, double step) {
+static void fade_to(struct fading *fading, const struct maker *maker, int number, int numbers, double step, double strongest) {
     if (number != fading->number) {
         if (fading->share >= 0.5) swap(fading);
         fading->number = number;
         turn(fading->stays, maker, number, numbers);
     }
     fading->share = fading->share + step > 1 ? 1 : fading->share + step;
-    int strength = (int)(fading->share * 255 + 0.5);
-    light(fading->goes, maker, 255 - strength);
+    int most = (int)(strongest * 255 + 0.5), strength = (int)(fading->share * most + 0.5);
+    light(fading->goes, maker, most - strength);
     light(fading->stays, maker, strength);
 }
 
@@ -107,7 +109,7 @@ static void fade_wheels(struct wheels *wheels, const struct counter *counter, co
     for (int i = 0; i < counter->count; i++) {
         struct fading *fading = &wheels->fading[i];
         if (!wheels->running) *fading = (struct fading){&wheels->strips[i], &wheels->second_strips[i], UNKNOWN, 0};
-        fade_to(fading, maker, (int)numbers[i], counter->numbers_on[i], wheels->running ? gap / FADE_SECONDS : 1);
+        fade_to(fading, maker, (int)numbers[i], counter->numbers_on[i], wheels->running ? gap / FADE_SECONDS : 1, wheels->strength);
     }
     wheels->running = true;
 }

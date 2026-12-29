@@ -10,17 +10,17 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools")
 from PIL import Image
 
 from layout import parts, place, unpack
-from looks import COUNTERS, FILLED_BY_THE_HELPER, MAKER, NEEDLES, add, add_counter, add_slider, cover_pages, keep_in_place, own_key, show, signs, silence
+from looks import COUNTERS, MAKER, NEEDLES, add, add_counter, add_slider, cover_pages, keep_in_place, own_key, show, signs, silence
 from round_window import RoundWindow, add_needle, trim
 from sidebar import build_sidebar
+from too_fast import RED_NUMBERS, stop_size
+from vintage_pictures import svg
 
 MODES = "Day", "Night"
 FULL, PANEL = (1600, 600), (576, 600)
 BRAKE_PART, LAYER_HEIGHT, LAYER_WIDTH = (125, 167), 330, 493
 WARMER = 1, .95, .88
 MAKERS_DISTANCE, DISTANCES = MAKER + "/{}Mode/distance/distance{}.png", range(1, 8)
-DOOR_PARTS = {"TextView_car": "car", "TextView_LF": "left_front", "TextView_LB": "left_back", "TextView_RF": "right_front", "TextView_RB": "right_back",
-              "TextView_H": "hood", "TextView_T": "trunk"}
 LAMP_PARTS = {"TextView_nearLight": "low", "TextView_farLight": "high", "TextView_sideLight": "side", "TextView_rearFogLight": "fog",
               "TextView_turnLeft": "left", "TextView_turnRight": "right", "TextView_autoDr": "wheel", "TextView_stopSign": "hold", "TextView_seatBelts": "belt"}
 NEVER_SHOWN = ("NightMode/adas/road.png", "DayMode/adas/adas_road.png", "NightMode/adas/light.png", "NightMode/adas/targcar.png",
@@ -36,6 +36,7 @@ class Needle:
     below: int
     hub: tuple
     rests_at: float
+    low: bool = False
 
 
 @dataclass
@@ -58,28 +59,32 @@ class Counter:
 
 @dataclass
 class Face:
-    """One screen. Lamps, the speed limit, the gears and the brake light are each a picture and its box.
-    The doors share the window with the distance, unless doors gives the middle of a place of their own."""
+    """One screen. Lamps, the speed limit, the gears and the brake light are each a picture and its box. Without a box of its own, the brake light is one of the lamps.
+    doors gives the middle of the window for the open doors, which is as large as the one for the distance."""
     counters: dict
     lamps: dict
     limit: tuple
     gears: tuple
     window: RoundWindow
+    doors: tuple
+    brake: tuple = ()
     needles: dict = field(default_factory=dict)
     sliders: dict = field(default_factory=dict)
     dials: str = ""
-    brake: tuple = ()
     bars: dict = field(default_factory=dict)
-    doors: tuple = ()
+
+    def __post_init__(self):
+        self.brake = self.brake or self.lamps["brake"]
 
 
 class Wheels:
     """The counters of a look: sizes gives each kind of wheel its width and height, faces the wheels that look different,
-    and between a sign between two wheels as (which wheel it stands before, sign, share of a wheel's width)."""
+    and between a sign between two wheels as (which wheel it stands before, sign, share of a wheel's width).
+    The speed gets a second set of wheels in the same place, for when the car is too fast."""
 
     def __init__(self, own, sizes, faces=None, between=None, fades=False):
         """Wheels that roll have a front that makes them look round, numbers that fade have none."""
-        self.own, self.sizes, self.faces, self.between, self.fades = own, sizes, faces or {}, between or {}, fades
+        self.own, self.sizes, self.faces, self.between, self.fades = own, sizes, {"LitSpeed": dict.fromkeys(range(3), RED_NUMBERS)} | (faces or {}), between or {}, fades
 
     def gap(self, name, wheel):
         return round(self.sizes[wheel][0] * self.between[name][2]) if name in self.between else 0
@@ -90,7 +95,7 @@ class Wheels:
         return wheel, (round(x - whole / 2), round(y - height / 2), whole, height)
 
     def places(self, **wanted):
-        return {name: self.place(name, middle, wheel) for name, (middle, wheel) in wanted.items()}
+        return {name: self.place(name, middle, wheel) for name, (middle, wheel) in (wanted | {"LitSpeed": wanted["Speed"]}).items()}
 
     def strips(self, name, wheel):
         return [(wheel, numbers, self.faces.get(name, {}).get(at, "")) for at, numbers in enumerate(COUNTERS[name][1])]
@@ -118,6 +123,21 @@ class Wheels:
             strips = [(self.picture(mode, *used), at * width + (gap if at >= before else 0), width) for at, used in enumerate(self.strips(name, wheel))]
             found[name] = Counter(box, strips, "" if self.fades else self.front(*box[2:]), [(self.picture(mode, wheel, sign), before * width, gap)] if gap else [], self.fades)
         return found
+
+
+def stop_pictures(own, looks, radius, shining):
+    """The stop for the speed needle by mode, and the one that shines over it, all drawn around the hub. looks gives the colours it refers to and its drawing."""
+    reach, half = stop_size(radius)
+    picture = lambda name, content, colours="": (f"{own}/{name}{radius}.png", 2 * half, reach + 2, svg(2 * half, reach + 2, f'{colours}<g transform="translate({half} {reach})">{content}</g>'))
+    for mode, (colours, drawn) in looks.items():
+        yield picture(f"{mode}/stop", drawn, colours)
+    yield picture("lit_stop", shining)
+
+
+def stops(own, mode, dial, rests_at, low=False):
+    centre, radius = dial
+    reach, half = stop_size(radius)
+    return {name: Needle(f"{own}/{picture}{radius}.png", 2 * half, reach, 2, centre, rests_at, low) for name, picture in (("LimitStop", f"{mode}/stop"), ("LitStop", "lit_stop"))}
 
 
 def clear_makers_pictures(look, own):
@@ -151,7 +171,7 @@ def fill_the_same(found, group, face, pattern, needle_pattern, own):
     if face.dials:
         add(group, "Dials", pattern, (0, 0, 1, 1))["text"] = face.dials
     for name, needle in face.needles.items():
-        add_needle(group, name, needle_pattern, needle.picture, needle.hub, needle.width, needle.above, needle.below, needle.rests_at)
+        add_needle(group, name, needle_pattern, needle.picture, needle.hub, needle.width, needle.above, needle.below, needle.rests_at, needle.low)
     face.window.add_distance(group, pattern, needle_pattern)
 
 
@@ -170,9 +190,14 @@ def dress_for_the_night(screen, group, pattern, look):
         if differs(part.get("backgroundPic") or ""):
             shared.setdefault(part["backgroundPic"], []).append(str(part["id"]))
     add(group, "NightPictures", pattern, (0, 0, 1, 1), visible=False)["text"] = " ".join(" ".join((picture, *ids)) for picture, ids in shared.items())
-    for needle in [part for part in group.values() if isinstance(part, dict) and part.get("caption") in NEEDLES and differs(part["pointerPic"])]:
+    for key, needle in [(key, part) for key, part in group.items() if isinstance(part, dict) and part.get("caption") in NEEDLES and differs(part["pointerPic"])]:
         name = f"{needle['caption']}Night"
-        group[own_key("pointer", name)] = copy.deepcopy(needle) | {"caption": name, "id": NEEDLES[name], "pointerPic": twin(needle["pointerPic"]), "visible": False}
+        group[own_key("pointer", name, key == own_key("pointer", needle["caption"], low=True))] = copy.deepcopy(needle) | {"caption": name, "id": NEEDLES[name], "pointerPic": twin(needle["pointerPic"]), "visible": False}
+
+
+def add_time(group, pattern):
+    """The helper reads the time for the wheels and hands from this part."""
+    add(group, "Time", pattern, (0, 0, 1, 1))
 
 
 def build_panel(screen, face, needle_pattern, look, own):
@@ -188,6 +213,10 @@ def build_panel(screen, face, needle_pattern, look, own):
     found["SeekBarBat"].update(backgroundPic=nothing_of(own), progressPic=nothing_of(own))
     fill_the_same(found, found["Window_driving"], face, copy.deepcopy(found["TextView_BatPer"]), needle_pattern, own)
     face.window.add_doors(found["Window_driving"], found["TextView_BatPer"], face.doors)
+    picture, box = face.brake
+    add(found["Window_driving"], "BrakeLight", found["TextView_BatPer"], box, picture)
+    if "HourHand" in face.needles:
+        add_time(found["Window_driving"], found["TextView_BatPer"])
     dress_for_the_night(screen, found["Window_driving"], found["TextView_BatPer"], look)
 
 
@@ -209,8 +238,7 @@ def build_full(screen, face, own, mode):
     cover_pages(found, own, mode)
     show_gears(found["TextViewGear"], face.gears)
     fill_the_same(found, screen, face, readings, needle_pattern, own)
-    # The helper reads the time for the wheels and hands from this part.
-    add(screen, "Time", readings, (0, 0, 1, 1))
+    add_time(screen, readings)
     for name, part in found["WindowTirpre"].items():
         if isinstance(part, dict) and "caption" in part:
             silence(part, nothing)
@@ -224,22 +252,11 @@ def fix_doors_and_brake(screen, found, face, pattern):
     picture, (left, top, width, height) = face.brake
     show(found["TextView_Breaklight"], picture, (*BRAKE_PART, width, height))
     layer = left - BRAKE_PART[0], top - BRAKE_PART[1]
-    left, top, *size = face.window.box()
-    doors, at = found["WindowDoorStatus"], (left - layer[0], top - layer[1])
-    if face.doors:
-        for part in parts(doors).values():
-            part["backgroundPic"] = ""
-        face.window.add_doors(screen, pattern, face.doors)
-    else:
-        left_behind = copy.deepcopy(found["TextView_car"]) | {"backgroundPic": ""}
-        for name in [name for name, part in doors.items() if isinstance(part, dict) and "caption" in part]:
-            part = found["Windowads"][name] = doors.pop(name)
-            show(part, face.window.picture(DOOR_PARTS[part["caption"]]), (*at, *size))
-        car = found["TextView_car"]
-        doors[own_key("textview", "DoorCar")] = left_behind
-        car.update(caption="DoorCar", id=FILLED_BY_THE_HELPER["DoorCar"], visible=False)
+    for part in parts(found["WindowDoorStatus"]).values():
+        part["backgroundPic"] = ""
+    face.window.add_doors(screen, pattern, face.doors)
     keep_in_place(screen, found["Windowads"])
-    place(parts(screen)["FixedLayer"], *layer, min(max(LAYER_WIDTH, at[0] + size[0]), FULL[0] - layer[0]), max(LAYER_HEIGHT, at[1] + size[1]))
+    place(parts(screen)["FixedLayer"], *layer, min(LAYER_WIDTH, FULL[0] - layer[0]), LAYER_HEIGHT)
 
 
 def make_warmer(look, own):

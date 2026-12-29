@@ -1,5 +1,4 @@
 """Lines, letters and shapes for the drawn looks. Angles count from the top, clockwise."""
-import math
 import random
 
 from vintage_pictures import SYMBOLS, point

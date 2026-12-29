@@ -61,8 +61,9 @@ Facts only: what is, and why; no history of how it got there.
 | `designs/bridge.py` | The look after the wheelhouse of an old ship, with the fonts EB Garamond and Josefin Sans |
 | `designs/digital.py` | The look after digital dashboards of the 1980s, with the font Saira |
 | `designs/assembly.py`, `drawing.py` | What all of them share: putting the screens together, and drawing |
-| `designs/drawn_look.py` | What the last five share besides: places as a table, lamps, doors |
-| `designs/round_window.py`, `scenes.py` | The round window for the following distance and the open doors, and what the first four show in it |
+| `designs/too_fast.py` | What shows in every look that the car is too fast: red numbers, and the stop for the needle |
+| `designs/drawn_look.py` | What the last five share besides: places as a table, lamps, doors, the stop |
+| `designs/round_window.py`, `scenes.py` | The two round windows, for the following distance and for the doors, and what the first four show in them |
 | `docs/` | Pictures and films for the README, with nothing of the maker in them |
 | `tools/read_values.py` | Shows the values the controller sends, live or from a recording |
 | `tools/find_display.py` | Waits for the display on the network and shows which ways in are open |
@@ -143,9 +144,9 @@ The controller sends the speed about 10 times a second and the rest about once.
   number, and the helper slides the strip. The last wheel turns all the time, and a full wheel takes the next one along. The odometer's shows 100 metres.
 - **Numbers that fade:** if every strip of a counter has a second one in the same place (its id plus 100), the old number fades out while the new one lights up. The helper
   sets their strength (`set_alpha`).
-- **The clock** has no value of its own: the interface writes the time into our part `Time`, and the wheels follow that text.
+- **The clock** has no value of its own: on every screen, the helper lets the maker's program write the time into our part `Time`, and wheels and hands follow that text.
 - **The speed limit** has two parts: the maker's program shows and hides its own sign, and the helper shows the wheels inside it while the sign is visible.
-- **Too fast:** from 4 km/h over the limit, a look can warn (`TOO_FAST_FROM` in `helper/extras.c`), and it stops at 2 km/h over, so that it does not flicker. The display shows about 1 km/h more than
+- **Too fast:** from 4 km/h over the limit, every look in `designs/` warns (`TOO_FAST_FROM` in `helper/extras.c`), and it stops at 2 km/h over, so that it does not flicker. The display shows about 1 km/h more than
   the car. Only a limit that is on the screen counts. How reliable the limit is that the car sends has not been checked.
 - **The power** in digits is the dial's steps, as on the needle, not kilowatts.
 - **Measured in the demo**, with everything moving at once: 20 to 24 pictures a second. The thread that draws took about 60 % of one core, so drawing itself is the likely limit.
@@ -252,22 +253,28 @@ our own that the helper fills (`add` with `Power` and `Charging`).
 
 **The looks in `designs/`:**
 
-- Every screen has a round window. It shows the following distance, and a car while a door is open. In `vintage` the doors have a window of their own.
-- Only `vintage` warns when the car is too fast. No drawn car stands for one that was built, and that must stay so.
+- Every screen has two round windows of the same size: one shows the following distance, the other the car with its open doors. Both always show.
+- The speed limit stands right beside the speed (`tests/test_instruments.py` measures it), small enough that nothing covers it.
+- No drawn car stands for one that was built, and that must stay so.
 
-| Look | Following distance | Doors |
-|---|---|---|
-| `vintage` | Drum of a dashboard compass | Car etched into the dial, with a jewel lamp for each door |
-| `deco` | Road that shines from the sun towards the driver | Winged badge whose feathers turn red |
-| `cockpit` | Radar, dimmer at night | Flag windows on a car with a glass roof. Their letters are left out on the narrow screen, where they would be too small |
-| `tubes` | Oscilloscope in amber: the gap between two pulses | Car of thin lines on the same screen |
-| `atlas` | Tail of a comet | Car as a constellation |
-| `jukebox` | Grooves of a record | Open car seen from above |
-| `chronograph` | Ring of a stopwatch | Car in outline |
-| `bridge` | Light on the water before a ship | Signal pennants |
-| `digital` | Road up to the car ahead | Car of glowing lines |
+| Look | Following distance | Doors | Speed limit | What waits a little above the limit |
+|---|---|---|---|---|
+| `vintage` | Drum of a dashboard compass | Car etched into the dial, with a jewel lamp for each door | Small dial with a red ring | Chrome clamp with an orange arm |
+| `deco` | Road that shines from the sun towards the driver | Winged badge whose feathers turn red | Stepped brass plaque | Stepped brass clamp |
+| `cockpit` | Radar, dimmer at night | Flag windows on a car with a glass roof. Their letters are left out on the narrow screen, where they would be too small | Small number window | Needle with red and white stripes, as airliners have it for the highest speed allowed |
+| `tubes` | Oscilloscope in amber: the gap between two pulses | Car of thin lines on such a screen | Three small tubes | Nothing, there is no scale; only the tubes turn red |
+| `atlas` | Tail of a comet | Car as a constellation | Golden crescent | A dark moon on the ring. Once the sun has passed it, it shines red like an eclipse |
+| `jukebox` | Grooves of a record, lit from the label outwards | Open car seen from above | Title strip | Chrome clamp with a red arm |
+| `chronograph` | Small dial with a hand (`DistanceNeedle`) | Silver car with six round windows that turn red, as on watches for sailing races | Steel plate with a window | Red triangle, as on the ring of a diver's watch |
+| `bridge` | Light on the water before a ship | Signal pennants | Engraved brass plate | Brass clamp |
+| `digital` | Road up to the car ahead | Car of glowing lines | Red box | A red gate on the scale (`LimitMark`) |
 
-- Everything in the window is drawn around (0, 0) with a radius of 100, and scaled to the window of each screen.
+- When the car is too fast, `cockpit` shows dark numbers on a bright red field, because by night everything in it is red. In all others the numbers glow red.
+- The brake light is a round lamp with a brake disc wherever it stands among round lamps, in the same colour as the symbol of the seat belt. The word BRAKE stands in `cockpit`, whose lamps are square, and on the
+  wide screens of `vintage` and `jukebox`, where it stands alone.
+- In `chronograph`, only a value with a hand has a dial. The others stand in windows like the date on a watch.
+- The neon of `jukebox` changes its colour (`Neon1`, `Neon2`). These are large pictures; whether they cost the other movements smoothness has not been measured on the display.
+- Everything in a window is drawn around (0, 0) with a radius of 100, and scaled to the window of each screen.
 - The narrow screen changes to the night with the car: `dress_for_the_night` in `assembly.py` lists every picture that differs. The tubes shine the same by day and by night (`any_light`).
 - Radar and oscilloscope never stand still, so the display draws all the time. Whether that costs the other movements smoothness has not been measured on it. The same goes for the many small bars of `digital`.
 - The fonts EB Garamond, Josefin Sans, Rokkitt and Saira come from Google Fonts under the SIL Open Font License 1.1; each licence lies beside its font and goes into the package.
@@ -299,9 +306,10 @@ recordings of one car, so a change was never seen). Any screen can show it for g
 - `DistanceTape` slides on with the distance, `DistancePulse` slides back with it (strips, see below). `DistanceNumber` is a counter with one wheel.
 - `RadarBeam`, a needle, turns once in 3 seconds. `DistanceTape` then shines like an echo whenever the beam passes the top.
 - `Phosphor`, a strip twice as wide as its window, slides over the drawn trace of an oscilloscope and covers what has faded. It repeats itself every 1.8 seconds, so its two halves must be alike.
+- `DistanceNeedle`, a needle, points to the distance on a dial from 1 to 7.
 - `Distance` is the still picture behind them.
 
-All of them share the place of the open doors: they vanish as soon as one opens, and return when the car has faded out. If a look gives the doors a place of their own (`doors` in `Face`, as `vintage` does),
+All of them share the place of the open doors: they vanish as soon as one opens, and return when the car has faded out. If a look gives the doors a place of their own, as every look in `designs/` does (`doors` in `Face`),
 the hidden part `DoorsStay` says so: the car always shows, only the open doors come and go, and the distance stays. On the full-width screens the doors are then our own parts too, because the fixed layer ends below the cover. What stands for a value stays hidden until the car has sent one.
 
 **Strips that slide:** `add_slider` puts a strip behind a window, and the helper slides it: `HorizonBall` with the power, `UsingColumn`, `ChargingColumn` and `BatteryColumn` like the liquid in a
@@ -310,13 +318,18 @@ thermometer (a strip half dark, half lit). A strip wider than its window slides 
 **Bars:** `SpeedBar1` to `SpeedBar48`, `PowerBar1` to `PowerBar16` and `BatteryBar1` to `BatteryBar15` light one after another with the value. `BatteryPictures` is a strip of pictures of which one shows at a time, such as the
 phases of the moon in `atlas`.
 
+**Colours that change:** `Neon1` and `Neon2` lie over the background and fade in and out, so that the light goes from the colour of the background to theirs and back in 24 seconds (`SECONDS_FOR_ALL_COLOURS`).
+
+**Brake light beside the phone:** the maker shows none there. `BrakeLight` is our own part, and the helper lights it from the car's values. Not yet seen in the car.
+
 **Needles:** a part with `pointerPic`, `pointerSize`, `fixedPoint` (the hub in the picture), `rotationPoint` (the hub in the part) and
 `startAngle` (where it rests). Copy the maker's `Pointer_Speed` and use an id from `NEEDLES`. Parts are drawn in the order of the number
-at the end of their key, so needles need the highest ones. A hidden part `Dials` says how far they turn, as
-`speed 0 240 264 battery 0 100 260`: name, lowest value, highest value, degrees between. Without it the numbers at the top of `helper/extras.c` hold. `HourHand` and `MinuteHand` follow the clock.
+at the end of their key, so needles need the highest ones: first those of small dials, then the hands of the clock, then the needle of the speed with its stop (`NEEDLES_IN_ORDER`). A hidden part `Dials` says how far they turn, as
+`speed 0 240 264 battery 0 100 260`: name, lowest value, highest value, degrees between. Without it the numbers at the top of `helper/extras.c` hold. `HourHand` and `MinuteHand` follow the clock and need the hidden part `Time`.
 
 **The stop for the needle:** `LimitStop` is a needle that waits 4 km/h above the speed limit, on the dial of the speed. `LitStop` lies over it and shines while the car is too fast. The speed needle slips under both, because it always
-shows the true speed. The counter `LitSpeed` lies exactly over `Speed`, with numbers that look lit from inside, and fades in at the same moment. It works for wheels that roll, not yet for numbers that fade.
+shows the true speed. The counter `LitSpeed` lies exactly over `Speed`, with numbers that look lit from inside, and fades in at the same moment. Numbers that fade cannot lie over each other, so there the usual ones go out while the red ones light up. `stop` in `designs/too_fast.py` draws the arm, and every look gives its own clamp;
+the needle must reach at least 6 points over the arm's tip. On a straight scale, the strip `LimitMark` does the same: it is twice as wide as the scale, with the mark in its middle. A look without `SpeedNeedle` has no `LimitStop`.
 
 **Covers:** two parts of the maker, `TextView1` and `TextView3`, hide the pages while they are not swiped in. They lie above the fixed layer and cannot move, so nothing on that layer may reach under
 them, neither the brake light nor the doors.

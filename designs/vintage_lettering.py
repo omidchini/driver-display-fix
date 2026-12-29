@@ -31,11 +31,6 @@ SHAPES = {
     "\u2103": (60, DEGREE + "M54 28V18A12 12 0 0 0 30 18V82A12 12 0 0 0 54 82V72"),
     "\u2109": (58, DEGREE + "M54 6H31V95M31 49H49"),
 }
-CAR_SIGNS = {chr(sign.encode()[-1]): sign for sign in "\u2103\u2109"}
-
-
-def advance(sign, height):
-    return round((SHAPES[sign][0] + GAP) * height / HEIGHT)
 
 
 def written(text, middle, height, colour, turned=0, thickness=11):

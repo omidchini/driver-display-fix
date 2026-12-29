@@ -6,28 +6,28 @@ import sys
 
 from assembly import FULL, PANEL, Wheels
 from drawing import SHADOW, arc, circle, light, linear, path, placed, point, radial, rect, shining, ticks, wedge, written
-from drawn_look import CAR, CAR_LINES, CAR_WINDOWS, DrawnLook, Hand, Layout, doors, glass_lamp, reflection, seven_lamps
+from drawn_look import CAR, CAR_LINES, CAR_WINDOWS, DrawnLook, Hand, Layout, doors, glass_lamp, reflection, stops, two_rows
 from round_window import Scene
-from vintage_pictures import RED
+from too_fast import cap
 
 SERIF, GEOMETRIC = "Garamond", "Josefin"
 THEMES = {
     "Day": dict(steel="#1f3d57", low="#0f2436", light=1.0, shade=0, rivet="#4c6b84", shine=.35, brass=("#fff3bf", "#a8792c", "#f3d683", "#6e4a14", "#dcb65c"), wood=("#b9793f", "#9c602d", "#7d481d"), dial=("#fffdf4", "#e9e2cc"), bright=.72, ink="#15202b",
-                red="#c21f1c", green="#1c7a4c", charge="#1c7a4c", drive="#c21f1c", engraved="#3b2607", hand="#15202b", ivory="#fff8e6", card="#15202b", card_ink="#fff8e6", sky=("#7fb6cf", "#cfe6e6"), sea=("#2f6f8a", "#123f57"), glint="#fff2b8", sun=.8, glass=".5", body="#ffffff", shines=False),
+                red="#c21f1c", green="#1c7a4c", charge="#1c7a4c", drive="#c21f1c", engraved="#3b2607", enamel="#3b2607", hand="#15202b", ivory="#fff8e6", card="#15202b", card_ink="#fff8e6", sky=("#7fb6cf", "#cfe6e6"), sea=("#2f6f8a", "#123f57"), glint="#fff2b8", sun=.8, glass=".5", body="#ffffff", shines=False),
     "Night": dict(steel="#0a141d", low="#04090e", light=.42, shade=.55, rivet="#1a2a38", shine=.12, brass=("#8a7440", "#3a2a10", "#7a6231", "#1f1507", "#5d4820"), wood=("#33200f", "#24160a", "#160d05"), dial=("#d2954a", "#54300f"), bright=.55, ink="#1a0d03",
-                  red="#8d0f0c", green="#0f4a2c", charge="#1a0d03", drive="#1a0d03", engraved="#0f0903", hand="#1a0d03", ivory="#e6a650", card="#0c0805", card_ink="#ffc06a", sky=("#0a1626", "#15283c"), sea=("#0a1a2a", "#040a12"), glint="#ffd98a", sun=.95, glass=".16", body="#d99a48", shines=True),
+                  red="#8d0f0c", green="#0f4a2c", charge="#1a0d03", drive="#1a0d03", engraved="#0f0903", enamel="#ffc06a", hand="#1a0d03", ivory="#e6a650", card="#0c0805", card_ink="#ffc06a", sky=("#0a1626", "#15283c"), sea=("#0a1a2a", "#040a12"), glint="#ffd98a", sun=.95, glass=".16", body="#d99a48", shines=True),
 }
 TENTH, SIGNAL = "#ff6a4a", "#d3201c"
 SPEED, POWER, BATTERY = 132, 130, 120
 MOST_SPEED, MOST_POWER = 240, 84
-SPEED_DIAL, TELEGRAPH, BATTERY_DIAL, CLOCK = ((800, 268), 228), ((256, 212), 170), ((1344, 212), 170), ((1520, 508), 56)
+SPEED_DIAL, TELEGRAPH, BATTERY_DIAL, CLOCK = ((800, 268), 228), ((256, 212), 170), ((1344, 212), 170), ((1282, 508), 56)
 PANEL_SPEED_DIAL, PANEL_TELEGRAPH, PANEL_BATTERY_DIAL = ((288, 196), 158), ((92, 412), 66), ((484, 412), 66)
 # Brass plates by their box, and the upper and lower edge of the teak with the seams between the steel plates above it.
-FULL_PLATES = {"TOTAL KM": (149, 439, 214, 62), "TRIP KM": (149, 515, 214, 62), "OUTSIDE \u00b0C": (1356, 475, 96, 66)}
+FULL_PLATES = {"TOTAL KM": (155, 439, 214, 62), "TRIP KM": (155, 515, 214, 62), "OUTSIDE \u00b0C": (1352, 475, 96, 66)}
 PANEL_PLATES = {"TRIP KM": (213, 438, 150, 54), "OUTSIDE \u00b0C": (32, 517, 108, 58), "RANGE KM": (436, 517, 108, 58)}
 WALLS = {"full": ((424, 600), (24, 488, 1112, 1576)), "panel": ((500, 600), (12, 564))}
 ORDERS = (22, 58, 94, 130), ("SLOW", "HALF", "FULL")
-WHEELS = Wheels("bridge", {"speed": (45, 70), "panel_speed": (31, 48), "drum": (24, 40), "plate": (23, 34), "outside": (24, 36), "limit": (24, 46), "tiny": (13, 23), "panel": (17, 26), "panel_plate": (21, 32), "panel_limit": (16, 32)},
+WHEELS = Wheels("bridge", {"speed": (45, 70), "panel_speed": (31, 48), "drum": (24, 40), "plate": (23, 34), "outside": (24, 36), "limit": (22, 34), "tiny": (13, 23), "panel": (17, 26), "panel_plate": (21, 32), "panel_limit": (15, 25)},
                 {"Odometer": {6: "tenth"}, "TripCounter": {4: "tenth"}, "SpeedLimit": dict.fromkeys(range(3), "sign")}, {"Odometer": (6, "dot", .45), "TripCounter": (4, "dot", .45)})
 
 
@@ -173,15 +173,14 @@ class Bridge(DrawnLook):
     name, title, fonts, themes, wheels = "bridge", "SHIP'S BRIDGE", {SERIF: "garamond.ttf", GEOMETRIC: "josefin.ttf"}, THEMES, WHEELS
     dials = f"speed 0 {MOST_SPEED} {2 * SPEED} power -{MOST_POWER} {MOST_POWER} {2 * POWER} battery 0 100 {2 * BATTERY}"
     room_for_light = 7
-    full = Layout("full", FULL, WHEELS.places(Speed=((800, 382), "speed"), PowerCounter=((256, 330), "drum"), Battery=((1344, 274), "drum"), RangeCounter=((1344, 344), "plate"), Odometer=((256, 477), "plate"),
-                                              TripCounter=((256, 553), "plate"), Outside=((1404, 514), "outside"), SpeedLimit=((82, 508), "limit")),
-                  {"low": (410, 476), "side": (468, 476), "high": (410, 540), "fog": (468, 540), "hold": (1090, 476), "wheel": (1148, 476), "belt": (1090, 540)}, 20, {"left": (612, 552), "right": (988, 552)}, 22, ((82, 508), 48),
-                  (694, 532, 53, 56), ((1282, 508), 66), {"SpeedNeedle": (SPEED_DIAL[0], -SPEED), "PowerNeedle": (TELEGRAPH[0], -POWER), "BatteryNeedle": (BATTERY_DIAL[0], -BATTERY), "HourHand": (CLOCK[0], 0), "MinuteHand": (CLOCK[0], 0)},
-                  (1121, 521, 70, 38))
+    full = Layout("full", FULL, WHEELS.places(Speed=((800, 382), "speed"), PowerCounter=((256, 330), "drum"), Battery=((1344, 274), "drum"), RangeCounter=((1344, 344), "plate"), Odometer=((262, 477), "plate"),
+                                              TripCounter=((262, 553), "plate"), Outside=((1400, 514), "outside"), SpeedLimit=((800, 467), "limit")),
+                  {"low": (410, 476), "side": (468, 476), "high": (410, 540), "fog": (468, 540), "hold": (1090, 476), "wheel": (1148, 476), "belt": (1090, 540), "brake": (1148, 540)}, 20, {"left": (612, 552), "right": (988, 552)}, 22, (738, 434, 124, 66),
+                  (694, 532, 53, 56), ((1522, 508), 60), (78, 508), {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), (SPEED_DIAL[0], -SPEED)), "PowerNeedle": (TELEGRAPH[0], -POWER), "BatteryNeedle": (BATTERY_DIAL[0], -BATTERY), "HourHand": (CLOCK[0], 0), "MinuteHand": (CLOCK[0], 0)})
     panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 275), "panel_speed"), PowerCounter=((92, 455), "tiny"), Battery=((484, 446), "tiny"), TripCounter=((288, 472), "panel"), Outside=((86, 554), "panel_plate"),
-                                                 RangeCounter=((490, 554), "panel_plate"), SpeedLimit=((60, 58), "panel_limit")),
-                   seven_lamps(288, 523, 48, 48), 16, {"left": (50, 142), "right": (526, 142)}, 17, ((60, 58), 33), (208, 389, 40, 42), ((516, 58), 40),
-                   {"SpeedNeedle": (PANEL_SPEED_DIAL[0], -SPEED), "PowerNeedle": (PANEL_TELEGRAPH[0], -POWER), "BatteryNeedle": (PANEL_BATTERY_DIAL[0], -BATTERY)})
+                                                 RangeCounter=((490, 554), "panel_plate"), SpeedLimit=((288, 339), "panel_limit")),
+                   two_rows(288, 523, 48, 48), 16, {"left": (50, 142), "right": (526, 142)}, 17, (246, 314, 84, 50), (208, 389, 40, 42), ((516, 58), 40), (60, 58),
+                   {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), (PANEL_SPEED_DIAL[0], -SPEED)), "PowerNeedle": (PANEL_TELEGRAPH[0], -POWER), "BatteryNeedle": (PANEL_BATTERY_DIAL[0], -BATTERY)})
     instruments = {"full": (SPEED_DIAL, TELEGRAPH, BATTERY_DIAL, FULL_PLATES), "panel": (PANEL_SPEED_DIAL, PANEL_TELEGRAPH, PANEL_BATTERY_DIAL, PANEL_PLATES)}
 
     def shapes(self, theme):
@@ -199,30 +198,31 @@ class Bridge(DrawnLook):
         speed, power, battery, plates = self.instruments[layout.name]
         full = layout.name == "full"
         drawn = wall(layout.size, *WALLS[layout.name], theme) + telegraph(power, theme) + battery_dial(battery, theme) + speed_dial(speed, theme) + "".join(plate(name, box, theme) for name, box in plates.items())
-        drawn += "".join(drum(layout.counters[name][1], theme) for name in ("Speed", "PowerCounter", "Battery") + (("RangeCounter",) if full else ())) + housing(layout.window, 8, 0, theme["sea"][1])
+        drawn += "".join(drum(layout.counters[name][1], theme) for name in ("Speed", "PowerCounter", "Battery") + (("RangeCounter",) if full else ())) + housing(layout.window, 8, 0, theme["sea"][1]) + housing((layout.doors, layout.window[1]), 8, 0)
         dials = [speed, power, battery]
         if full:
             drawn += clock_dial(CLOCK, theme)
             dials.append(CLOCK)
         left, top, step, height = layout.gears
         drawn += "".join(reflection(dial, "url(#glass)") for dial in dials) + rect(left - 12, top, 4 * step + 24, height, fill="url(#brass)", rx=8, filter="url(#shadow)")
-        (x, y), radius = layout.limit
-        return drawn + circle(x, y, radius + 7, fill="url(#brass)", filter="url(#shadow)") + circle(x, y, radius, fill="#14191d") + circle(x, y, radius * .77, fill=theme["ivory"])
+        return drawn
 
     def lamp(self, name, radius, theme, on):
         return glass_lamp(name, radius, on, "url(#brass)", theme["shines"], "#14191d", "#8d8a7c")
-
-    def brake(self, width, height, theme, on):
-        return (rect(-width / 2, -height / 2, width, height, fill="url(#brass)", rx=5) + rect(4 - width / 2, 4 - height / 2, width - 8, height - 8, fill=RED if on else "#360d0b", rx=3)
-                + capitals("BRAKE", (0, 0), height * .38, "#fff" if on else "#a5665e", .6))
 
     def gear(self, letter, width, height, theme, chosen):
         radius = height * .39
         knob = circle(0, 0, radius, fill="#ffb53a" if chosen else theme["card"])
         return circle(0, 0, radius + 2.5, fill=theme["engraved"]) + (shining(knob) if chosen else knob) + written(letter, (0, 1), height * .52, "#1a0d03" if chosen else theme["card_ink"], SERIF, 700, extra="" if chosen else 'opacity=".55"')
 
-    def limit(self, radius, theme):
-        return circle(0, 0, radius, fill="#c21f1c") + circle(0, 0, radius * .77, fill=theme["ivory"])
+    def limit(self, width, height, theme, known):
+        """An engraved brass plate, held by two screws."""
+        band, side = height * .22, width * .18
+        drawn = rect(1 - width / 2, 1 - height / 2, width - 2, height - 2, fill="url(#brass)", rx=6, stroke="#0007", stroke_width=1.5)
+        for x in (side * .52 - width / 2, width / 2 - side * .52):
+            drawn += circle(x, 0, side * .27, fill="url(#other_brass)", stroke=theme["engraved"], stroke_width=1) + path(f"M{x - side * .17:.1f} {side * .1:.1f}L{x + side * .17:.1f} {-side * .1:.1f}", stroke=theme["engraved"], stroke_width=1.6)
+        drawn += rect(side - width / 2, band - height / 2, width - 2 * side, height - 2 * band, fill=theme["ivory"], rx=3, stroke=theme["red"] if known else theme["engraved"], stroke_width=2)
+        return drawn + "".join(capitals(text, (0, at * (height - band) / 2), band * .62, theme["enamel"], 1.5) for text, at in (("MAX", -1), ("KM/H", 1)))
 
     def wheel(self, width, height, theme, face):
         return "" if face == "sign" else rect(0, 0, width, height, fill=theme["card"])
@@ -235,7 +235,9 @@ class Bridge(DrawnLook):
 
     def hands(self, layout, theme):
         speed, power, battery = (dial[1] for dial in self.instruments[layout.name][:3])
-        found = {"SpeedNeedle": leaf(speed * .84, speed * .042, theme["red"], speed * .06), "PowerNeedle": lever(power), "BatteryNeedle": leaf(battery * .80, battery * .045, theme["hand"], battery * .065)}
+        found = {"SpeedNeedle": leaf(speed * .88, speed * .042, theme["red"], speed * .06), "PowerNeedle": lever(power), "BatteryNeedle": leaf(battery * .80, battery * .045, theme["hand"], battery * .065)}
+        clamp = path("M-15 -203H21L15 -180H-9Z", fill="url(#brass)", stroke="#0009", stroke_width=1.2) + cap("url(#other_brass)", theme["engraved"])
+        found |= stops(speed, clamp, theme["red"])
         return found | ({"HourHand": leaf(29, 4.2, theme["hand"]), "MinuteHand": leaf(46, 3.1, theme["hand"], 4.5)} if layout.name == "full" else {})
 
     def scene(self, theme):

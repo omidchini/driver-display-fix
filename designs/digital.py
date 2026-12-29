@@ -5,15 +5,15 @@ Usage: python designs/digital.py <the display's own ui folder> <Chrome program>
 import sys
 
 from assembly import FULL, PANEL, Wheels
-from drawing import SHADOW, circle, icon, light, linear, path, placed, rect, shining, type_
-from drawn_look import Bars, DrawnLook, Layout, doors, moved, seven_lamps
+from drawing import SHADOW, icon, light, linear, path, rect, shining, type_
+from drawn_look import Bars, Column, DrawnLook, Layout, doors, moved, two_rows
 from round_window import Scene
 
 THEMES = {
     "Day": dict(main="#45ffd2", bright="#b8fff0", ghost=.10, amber="#ffb02e", red="#ff4b3a", green="#7dff5a", blue="#5aa2ff", glass=("#0b1416", "#04090a"), frame=("#5a5f63", "#2c3033", "#16181a"), edge="#8d9499", writing="#9fb4b2", floor=.17),
     "Night": dict(main="#1fc9b0", bright="#7fe6d6", ghost=.055, amber="#d98a1c", red="#e0382a", green="#4fbf3c", blue="#3f78cf", glass=("#040809", "#010202"), frame=("#1d2022", "#0f1112", "#070808"), edge="#34393c", writing="#4f6a68", floor=.10),
 }
-LAMPS = {"low": "green", "side": "green", "hold": "green", "left": "green", "right": "green", "high": "blue", "wheel": "blue", "fog": "amber", "belt": "red"}
+LAMPS = {"low": "green", "side": "green", "hold": "green", "left": "green", "right": "green", "high": "blue", "wheel": "blue", "fog": "amber", "belt": "red", "brake": "red"}
 SEGMENTS = {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg", "-": "g"}
 DIGIT = .845  # Of the height of its place, so that its light has room.
 SLANT = -7
@@ -27,7 +27,7 @@ PANEL_BLOCKS = {"BatteryBar": (24, 232, 30, 16, 15), "PowerBar": (522, 232, 30, 
 GLASS = {"full": "M18 40L48 14H1552L1582 40V560L1552 586H48L18 560Z", "panel": "M8 24L24 8H552L568 24V576L552 592H24L8 576Z"}
 HORIZON = {"full": 430, "panel": 488}
 AMBER_COUNTERS = {"TripCounter": range(5), "PowerCounter": range(3)}
-WHEELS = Wheels("digital", {"speed": (131, 216), "panel_speed": (81, 132), "large": (42, 68), "middle": (29, 48), "small": (23, 38), "trip": (23, 38), "clock": (33, 54), "limit": (20, 34), "panel": (23, 38), "range": (26, 43), "panel_limit": (14, 24)},
+WHEELS = Wheels("digital", {"speed": (131, 216), "panel_speed": (81, 132), "large": (42, 68), "middle": (29, 48), "small": (23, 38), "trip": (23, 38), "clock": (33, 54), "limit": (28, 46), "panel": (23, 38), "range": (26, 43), "panel_limit": (18, 30)},
                 {name: dict.fromkeys(at, "amber") for name, at in AMBER_COUNTERS.items()} | {"SpeedLimit": dict.fromkeys(range(3), "sign")},
                 {"Clock": (2, "colon", .36), "Odometer": (6, "dot", .36), "TripCounter": (4, "dot", .36)}, fades=True)
 
@@ -120,12 +120,12 @@ def open_doors(theme):
 
 class Digital(DrawnLook):
     name, title, fonts, themes, wheels = "digital", "1980s DIGITAL", {"Saira": "saira.ttf"}, THEMES, WHEELS
-    full = Layout("full", FULL, WHEELS.places(Speed=((784, 350), "speed"), Battery=((234, 122), "large"), PowerCounter=((1370, 122), "large"), RangeCounter=((232, 226), "middle"), Outside=((1366, 226), "middle"),
-                                              Clock=((1348, 334), "clock"), Odometer=((166, 466), "small"), TripCounter=((166, 542), "trip"), SpeedLimit=((236, 336), "limit")),
-                  seven_lamps(463, 466, 64, 60), 24, {"left": (520, 350), "right": (1080, 350)}, 38, ((236, 336), 56), (664, 460, 68, 60), ((1470, 506), 80), brake=(1238, 477, 104, 38))
+    full = Layout("full", FULL, WHEELS.places(Speed=((730, 350), "speed"), Battery=((234, 122), "large"), PowerCounter=((1370, 122), "large"), RangeCounter=((232, 226), "middle"), Outside=((1366, 226), "middle"),
+                                              Clock=((1348, 334), "clock"), Odometer=((254, 334), "small"), TripCounter=((300, 522), "trip"), SpeedLimit=((1004, 327), "limit")),
+                  {**{name: (420 + 62 * at, 490) for at, name in enumerate(("low", "side", "high", "fog"))}, **{name: (994 + 62 * at, 490) for at, name in enumerate(("hold", "wheel", "belt", "brake"))}}, 24, {"left": (464, 350), "right": (1136, 350)}, 38, (944, 276, 120, 100), (664, 460, 68, 60), ((1470, 506), 80), (130, 506))
     panel = Layout("panel", PANEL, WHEELS.places(Speed=((284, 274), "panel_speed"), Battery=((102, 252), "panel"), PowerCounter=((470, 252), "panel"), TripCounter=((288, 456), "trip"), RangeCounter=((74, 546), "range"),
-                                                 Outside=((500, 546), "range"), SpeedLimit=((56, 60), "panel_limit")),
-                   seven_lamps(288, 510, 58, 48), 20, {"left": (134, 50), "right": (442, 50)}, 22, ((56, 60), 38), (180, 358, 54, 48), ((516, 62), 48))
+                                                 Outside=((500, 546), "range"), SpeedLimit=((462, 319), "panel_limit")),
+                   two_rows(288, 510, 58, 48), 20, {"left": (134, 50), "right": (442, 50)}, 22, (424, 284, 76, 68), (180, 358, 54, 48), ((516, 62), 48), (60, 62))
     instruments = {"full": (FULL_CURVE, FULL_BLOCKS), "panel": (PANEL_CURVE, PANEL_BLOCKS)}
 
     def shapes(self, theme):
@@ -148,15 +148,13 @@ class Digital(DrawnLook):
         drawn += "".join(label(value, (left + (right - left) * value / MOST_SPEED, foot + (22 if full else 18)), 17 if full else 14, theme["red"] if value > FAST else main) for value in range(0, 241, 20 if full else 40))
         for name, place in blocks.items():
             drawn += "".join(f'<g opacity="{ghost * 1.5}">{moved(block(place, theme[block_colour(name, number)]), block_box(place, number)[:2])}</g>' for number in range(place[4]))
-        drawn += self.labels(layout, blocks, theme) + rect(0, 0, width, height, fill="url(#mesh)") + rect(0, 0, width, height, fill="url(#sheen)") + "</g>"
-        (x, y), radius = layout.limit
-        return drawn + circle(x, y, radius * .84, fill="none", stroke=theme["red"], stroke_width=radius * .15, opacity=ghost * 2)
+        return drawn + self.labels(layout, blocks, theme) + rect(0, 0, width, height, fill="url(#mesh)") + rect(0, 0, width, height, fill="url(#sheen)") + "</g>"
 
     def labels(self, layout, blocks, theme):
         main, writing = theme["main"], theme["writing"]
         if layout.name == "panel":
-            return "".join(label(name, at, 11 if len(name) > 7 else 10, writing) for name, at in (("BATTERY", (44, 219)), ("POWER", (537, 219)), ("TRIP KM", (288, 430)), ("RANGE KM", (74, 514)), ("OUTSIDE \u00b0C", (500, 514)))) + label("KM/H", (412, 324), 16, theme["bright"], "start")
-        drawn = "".join(label(name, at, size, writing) for name, at, size in (("BATTERY", (234, 62), 15), ("RANGE KM", (232, 190), 13), ("TOTAL KM", (166, 436), 14), ("TRIP KM", (166, 512), 14), ("POWER", (1370, 62), 15),
+            return "".join(label(name, at, 11 if len(name) > 7 else 10, writing) for name, at in (("BATTERY", (44, 219)), ("POWER", (537, 219)), ("TRIP KM", (288, 430)), ("RANGE KM", (74, 514)), ("OUTSIDE \u00b0C", (500, 514)))) + label("KM/H", (112, 319), 16, theme["bright"])
+        drawn = "".join(label(name, at, size, writing) for name, at, size in (("BATTERY", (234, 62), 15), ("RANGE KM", (232, 190), 13), ("TOTAL KM", (254, 292), 14), ("TRIP KM", (300, 480), 14), ("POWER", (1370, 62), 15),
                                                                              ("OUTSIDE \u00b0C", (1366, 190), 13), ("CLOCK", (1348, 292), 14)))
         for name, side, numbers in (("BatteryBar", 1, ("0", "25", "50", "75", "100")), ("PowerBar", -1, ("80", "40", "0", "40", "80"))):
             left, top, width, height, count = blocks[name]
@@ -164,17 +162,11 @@ class Digital(DrawnLook):
             for step, number in enumerate(numbers):
                 y = top + count * height * (1 - step / 4)
                 drawn += path(f"M{x} {y}h{side * 10}", stroke=main, stroke_width=2) + label(number, (x + side * 16, y + 1), 15, main, "start" if side > 0 else "end")
-        return drawn + label("%", (306, 143), 20, theme["bright"], "start") + label("KM/H", (992, 432), 26, theme["bright"], "start") + label("USE", (1512, 66), 13, theme["amber"]) + label("CHARGE", (1512, 404), 13, theme["green"])
+        return drawn + label("%", (306, 143), 20, theme["bright"], "start") + label("KM/H", (1004, 418), 24, theme["bright"]) + label("USE", (1512, 66), 13, theme["amber"]) + label("CHARGE", (1512, 404), 13, theme["green"])
 
     def lamp(self, name, radius, theme, on):
         drawn = icon(name, (0, 0), 2 * radius, theme[LAMPS[name]])
         return shining(drawn) if on else f'<g opacity="{theme["ghost"] * 1.7}">{drawn}</g>'
-
-    def brake(self, width, height, theme, on):
-        inner = dict(rx=4)
-        if on:
-            return shining(rect(5 - width / 2, 5 - height / 2, width - 10, height - 10, fill=theme["red"], **inner)) + label("BRAKE", (1, 1), 17, "#1c0402")
-        return rect(5 - width / 2, 5 - height / 2, width - 10, height - 10, fill="none", stroke=theme["red"], stroke_width=1.6, opacity=.35, **inner) + type_("BRAKE", (1, 1), 17, theme["red"], 600, 115, 2, extra='opacity=".42"')
 
     def gear(self, letter, width, height, theme, chosen):
         half, size = height * .40, height * .60
@@ -182,8 +174,14 @@ class Digital(DrawnLook):
             return shining(rect(-half, -half, 2 * half, 2 * half, fill=theme["amber"], rx=4)) + type_(letter, (0, 2), size, "#120a00", 800, 100)
         return rect(-half, -half, 2 * half, 2 * half, fill="none", rx=4, stroke=theme["main"], stroke_width=1.6, opacity=.35) + type_(letter, (0, 2), size, theme["main"], 600, 100, extra='opacity=".42"')
 
-    def limit(self, radius, theme):
-        return shining(circle(0, 0, radius * .84, fill="none", stroke=theme["red"], stroke_width=radius * .15))
+    def limit(self, width, height, theme, known):
+        """A box of light whose upper edge leaves room for its name."""
+        size, across, down = width * .15, width * .44, height * .42
+        gap, corner = size * 1.75, width * .08
+        box = path(f"M{-gap:.1f} {-down:.1f}H{corner - across:.1f}Q{-across:.1f} {-down:.1f} {-across:.1f} {corner - down:.1f}V{down - corner:.1f}Q{-across:.1f} {down:.1f} {corner - across:.1f} {down:.1f}H0", fill="none", stroke=theme["red"], stroke_width=width * .032)
+        drawn = box + f'<g transform="scale(-1 1)">{box}</g>' + label("MAX", (size * .07, -down), size, theme["red"])
+        dark = "".join(moved(digit("8", height * .45 * DIGIT, theme["main"], 0), (at * width * .235, 0)) for at in (-1, 0, 1))
+        return f'<g opacity="{theme["ghost"]}">{dark}</g>' + (shining(drawn) if known else f'<g opacity="{theme["ghost"] * 2}">{drawn}</g>')
 
     def number(self, sign, width, height, theme, face):
         return digit(sign, height * DIGIT, theme[{"amber": "amber", "sign": "bright"}.get(face, "main")], 0 if face == "sign" else theme["ghost"])
@@ -207,6 +205,13 @@ class Digital(DrawnLook):
             colours = [block_colour(name, number) for number in range(place[4])]
             found[name] = Bars([(block_box(place, number), f"{name}_{colour}") for number, colour in enumerate(colours)], {f"{name}_{colour}": shining(block(place, theme[colour])) for colour in dict.fromkeys(colours)})
         return found
+
+    def columns(self, layout, theme):
+        """A gate on the scale a little above the speed limit. The strip is twice as wide as the scale, with the gate in its middle."""
+        left, right, foot, _, last = self.instruments[layout.name][0]
+        width, height = right - left, round(last * .5)
+        post = path(f"M{width - 2.5} 0H{width + 2.5}V{height - 9}L{width + 9} {height}H{width - 9}L{width - 2.5} {height - 9}Z", fill=theme["red"], stroke="#050909", stroke_width=2.5, paint_order="stroke")
+        return {"LimitMark": Column((left, foot + 6 - height, width, height), (2 * width, height), post)}
 
     def scene(self, theme):
         behind, stripes = road(theme)

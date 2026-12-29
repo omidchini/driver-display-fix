@@ -8,12 +8,13 @@ from drawing import circle, icon, path, shining
 from looks import MAKER, Look
 from round_window import RoundWindow
 from sidebar import SIZE, sidebar_drawings
+from too_fast import RED_NUMBERS, red_number, red_wheel, shining_stop, stop, stop_size
 from vintage_pictures import AMBER, BLUE, GREEN, RED, svg
 
 FONTS = pathlib.Path(__file__).resolve().parent.parent / "fonts"
 SIGNS = {"colon": ":", "dot": "."}
 GEARS = "PRND"
-LAMP_COLOURS = {"low": GREEN, "side": GREEN, "high": BLUE, "fog": AMBER, "hold": GREEN, "wheel": BLUE, "belt": RED, "left": GREEN, "right": GREEN}
+LAMP_COLOURS = {"low": GREEN, "side": GREEN, "high": BLUE, "fog": AMBER, "hold": GREEN, "wheel": BLUE, "belt": RED, "brake": RED, "left": GREEN, "right": GREEN}
 # A car from above, 176 long around (0, 0): its outline and its windows.
 CAR = "M-23 -82Q0 -89 23 -82Q31 -79 32 -64L34 -20V24L33 66Q31 82 23 85Q0 90 -23 85Q-31 82 -33 66L-34 24V-20L-32 -64Q-31 -79 -23 -82Z"
 CAR_WINDOWS = "M-24 -34Q0 -46 24 -34L20 -10V24L24 44Q0 52 -24 44L-20 24V-10Z"
@@ -38,16 +39,18 @@ class Bars:
 
 @dataclass
 class Column:
-    """A strip behind a window, drawn from its upper left corner, and what lies over it."""
+    """A strip behind a window, drawn from its upper left corner, and what lies over it. One that slides sideways gives its width and height as its length."""
     box: tuple
-    length: int
+    length: int | tuple
     drawn: str
     front: str = ""
 
 
 @dataclass
 class Layout:
-    """Where everything stands on one screen. Lamps are given by their middle, boxes by left, top, width and height."""
+    """Where everything stands on one screen. Lamps are given by their middle, boxes by left, top, width and height.
+    limit is the box of the sign with the highest speed allowed, window the round glass for the distance, doors the middle of the one for the doors.
+    brake is the box of a brake light that is not one of the lamps."""
     name: str
     size: tuple
     counters: dict
@@ -58,6 +61,7 @@ class Layout:
     limit: tuple
     gears: tuple
     window: tuple
+    doors: tuple
     needles: dict = field(default_factory=dict)
     brake: tuple = ()
 
@@ -66,9 +70,9 @@ def moved(content, at):
     return f'<g transform="translate({at[0]} {at[1]})">{content}</g>'
 
 
-def seven_lamps(x, y, step, down):
-    """Four lamps and three below them, around the middle x."""
-    return {name: (x + across * step // 2, y + row * down) for name, across, row in (("low", -3, 0), ("side", -1, 0), ("high", 1, 0), ("fog", 3, 0), ("hold", -2, 1), ("wheel", 0, 1), ("belt", 2, 1))}
+def two_rows(x, y, step, down):
+    """Four lamps above four others, around the middle x."""
+    return {name: (x + across * step // 2, y + row * down) for name, across, row in (("low", -3, 0), ("side", -1, 0), ("high", 1, 0), ("fog", 3, 0), ("hold", -3, 1), ("wheel", -1, 1), ("belt", 1, 1), ("brake", 3, 1))}
 
 
 def glass_lamp(name, radius, on, rim, shines, off, mark, wide=5):
@@ -76,7 +80,7 @@ def glass_lamp(name, radius, on, rim, shines, off, mark, wide=5):
     glass = circle(0, 0, radius, fill=LAMP_COLOURS[name] if on else off)
     return (circle(0, 0, radius + wide, fill=rim) + circle(0, 0, radius + 1, fill="#000") + (shining(glass) if on and shines else glass)
             + f'<ellipse cx="{-radius * .15}" cy="{-radius * .5}" rx="{radius * .55}" ry="{radius * .25}" fill="#fff" opacity="{.5 if on else .18}"/>'
-            + icon(name, (0, 1), radius * 1.25, mark if not on else "#fff" if name == "belt" else "#10140f"))
+            + icon(name, (0, 1), radius * 1.25, mark if not on else "#fff" if LAMP_COLOURS[name] == RED else "#10140f"))
 
 
 def doors(front_left, hood, trunk, back):
@@ -90,6 +94,12 @@ def reflection(dial, fill):
     """The light on the glass of a round dial."""
     (x, y), radius = dial
     return path(f"M{x - radius * .93:.1f} {y - radius * .12:.1f}A{radius * .94:.1f} {radius * .94:.1f} 0 0 1 {x + radius * .55:.1f} {y - radius * .76:.1f}Q{x - radius * .1:.1f} {y - radius * .61:.1f} {x - radius * .93:.1f} {y - radius * .12:.1f}Z", fill=fill)
+
+
+def stops(radius, clamp, colour):
+    """What waits for the speed needle a little above the limit, and what shines over it once the car is too fast."""
+    above, side = stop_size(radius)
+    return {"LimitStop": Hand(stop(radius, clamp, colour), side, above, 2), "LitStop": Hand(shining_stop(radius), side, above, 2)}
 
 
 class DrawnLook:
@@ -118,8 +128,8 @@ class DrawnLook:
         """Around (0, 0)."""
         raise NotImplementedError
 
-    def limit(self, radius, theme):
-        """Around (0, 0)."""
+    def limit(self, width, height, theme, known):
+        """The sign with the highest speed allowed, around (0, 0), without its number."""
         raise NotImplementedError
 
     def number(self, sign, width, height, theme, face):
@@ -159,7 +169,8 @@ class DrawnLook:
         raise NotImplementedError
 
     def file(self, mode, name):
-        return f"{self.name}/{mode}/{name}.png"
+        """What shines by itself has one picture for day and night, because Chrome may draw two a little differently."""
+        return f"{self.name}/{'any_light' if name.endswith('LitStop') else mode}/{name}.png"
 
     @functools.cache
     def window(self, mode, layout_name):
@@ -169,10 +180,13 @@ class DrawnLook:
     def dark(self, layout, theme):
         """Every lamp as it looks while it is off, for the background."""
         found = "".join(moved(self.lamp(name, radius, theme, False), at) for places, radius in ((layout.lamps, layout.lamp_radius), (layout.turns, layout.turn_radius)) for name, at in places.items())
-        if layout.brake:
-            left, top, width, height = layout.brake
-            found += moved(self.brake(width, height, theme, False), (left + width / 2, top + height / 2))
+        for _, sign, (left, top, width, height) in self.signs(layout):
+            found += moved(sign(width, height, theme, False), (left + width / 2, top + height / 2))
         return found
+
+    def signs(self, layout):
+        """What lights up in a box of its own, as (name, how it is drawn, box)."""
+        return [("limit", self.limit, layout.limit)] + ([("brake", self.brake, layout.brake)] if layout.brake else [])
 
     def drawings(self):
         """Every picture as (file, width, height, content)."""
@@ -185,8 +199,11 @@ class DrawnLook:
             strips, between = self.wheels.used(*(layout.counters for layout in layouts))
             for kind, numbers, face in strips:
                 width, height = self.wheels.sizes[kind]
-                cells = "".join(moved(svg(width, height, moved(self.number(sign, width, height, theme, face), (width / 2, height / 2))), (0, at * height)) for at, sign in enumerate(numbers) if sign != " ")
-                yield self.wheels.picture(mode, kind, numbers, face), *draw(width, height * len(numbers), self.wheel(width, height * len(numbers), theme, face) + cells)
+                red = face == RED_NUMBERS
+                sign_of = (lambda sign: red_number(self.number(sign, width, height, theme, ""), (-width / 2, -height / 2, width, height))) if red else lambda sign: self.number(sign, width, height, theme, face)
+                back = self.wheel(width, height * len(numbers), theme, face) if not red else "" if self.wheels.fades else red_wheel(width, height, len(numbers))
+                cells = "".join(moved(svg(width, height, moved(sign_of(sign), (width / 2, height / 2))), (0, at * height)) for at, sign in enumerate(numbers) if sign != " ")
+                yield self.wheels.picture(mode, kind, numbers, face), *draw(width, height * len(numbers), back + cells)
             for kind, sign, width in between:
                 usual, height = self.wheels.sizes[kind]
                 yield self.wheels.picture(mode, kind, sign), *draw(width, height, self.wheel(width, height, theme, "") + moved(self.between(SIGNS[sign], kind, usual, height, theme), (width / 2, height / 2)))
@@ -206,20 +223,17 @@ class DrawnLook:
             size = 2 * (radius + self.room_for_light)
             for name in places:
                 yield file(f"{layout.name}_{name}"), *middle(size, size, self.lamp(name, radius, theme, True))
-        if layout.brake:
-            size = layout.brake[2:]
-            yield file("brake"), *middle(*size, self.brake(*size, theme, True))
+        for name, sign, box in self.signs(layout):
+            yield file(f"{layout.name}_{name}"), *middle(*box[2:], sign(*box[2:], theme, True))
         _, _, width, height = layout.gears
         for chosen in GEARS:
             yield file(f"{layout.name}_gear_{chosen}"), *draw(4 * width, height, "".join(
                 moved(self.gear(letter, width, height, theme, letter == chosen), ((at + .5) * width, height / 2)) for at, letter in enumerate(GEARS)))
-        radius = layout.limit[1]
-        yield file(f"{layout.name}_limit"), *middle(2 * radius, 2 * radius, self.limit(radius, theme))
         for name, hand in self.hands(layout, theme).items():
             yield file(f"{layout.name}_{name}"), *draw(2 * hand.side, hand.above + hand.below, moved(hand.drawn, (hand.side, hand.above)))
         for name, column in self.columns(layout, theme).items():
             width, height = column.box[2:]
-            yield file(f"{layout.name}_{name}"), *draw(width, column.length, column.drawn)
+            yield file(f"{layout.name}_{name}"), *draw(*(column.length if isinstance(column.length, tuple) else (width, column.length)), column.drawn)
             if column.front:
                 yield file(f"{layout.name}_{name}_front"), *draw(width, height, column.front)
         for name, bars in self.bars(layout, theme).items():
@@ -234,16 +248,15 @@ class DrawnLook:
         for places, radius in ((layout.lamps, layout.lamp_radius), (layout.turns, layout.turn_radius)):
             reach = radius + self.room_for_light
             lamps |= {name: (file(name), (x - reach, y - reach, 2 * reach, 2 * reach)) for name, (x, y) in places.items()}
-        (x, y), radius = layout.limit
         left, top, width, height = layout.gears
         hands, needles = self.hands(layout, theme), {}
         for name, (hub, rests_at) in layout.needles.items():
             hand = hands[name]
             needles[name] = Needle(file(name), 2 * hand.side, hand.above, hand.below, hub, rests_at)
-        return Face(self.wheels.counters(mode, layout.counters), lamps, (file("limit"), (x - radius, y - radius, 2 * radius, 2 * radius)), (file("gear_{}"), (left, top, 4 * width, height)),
-                    self.window(mode, layout.name), needles,
+        return Face(self.wheels.counters(mode, layout.counters), lamps, (file("limit"), layout.limit), (file("gear_{}"), (left, top, 4 * width, height)),
+                    self.window(mode, layout.name), layout.doors, (file("brake"), layout.brake) if layout.brake else (), needles,
                     {name: Slider(file(name), column.box, column.length, file(f"{name}_front") if column.front else "") for name, column in self.columns(layout, theme).items()},
-                    self.dials, (self.file(mode, "brake"), layout.brake) if layout.brake else (),
+                    self.dials,
                     {f"{name}{number}": (file(picture), box) for name, bars in self.bars(layout, theme).items() for number, (box, picture) in enumerate(bars.places, 1)})
 
     def main(self, maker, chrome):

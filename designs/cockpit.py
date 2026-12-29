@@ -6,12 +6,13 @@ import functools
 import pathlib
 import sys
 
-from assembly import FULL, PANEL, Face, Needle, Slider, Wheels, build
-from drawing import arc, icon, linear, point, radial, ticks, type_
+from assembly import FULL, PANEL, Face, Needle, Slider, Wheels, build, nothing_of, stop_pictures, stops
+from drawing import arc, icon, linear, path, placed, point, radial, ticks, type_
 from looks import MAKER, Look
 from round_window import RoundWindow
 from scenes import cockpit as scene
 from sidebar import SIZE, sidebar_drawings
+from too_fast import RED_NUMBERS
 from vintage_pictures import AMBER, BLUE, svg
 
 LOOK, OWN = Look("cockpit", {"Saira": pathlib.Path(__file__).resolve().parent.parent / "fonts/saira.ttf"}), "cockpit"
@@ -19,24 +20,23 @@ GREEN, RED = "#48d27c", "#e2321f"
 THEMES = {
     "Day": dict(paint="#4a4d4c", light=1.05, shine="#8d918f", ink="#f1ecdc", dim="#c9c5b6", face=("#1d1e1e", "#0c0d0d"), needle="#f6f1e2", tail="#0d0d0d", tip="#ff7a1f",
                 bezel=("#5d605f", "#2a2c2c", "#121313"), glow=False, sky=("#3f86a8", "#8fc0cc"), ground=("#7a5230", "#432a17"), plate="#111212", screw=("#a5a8a6", "#4b4d4c"),
-                fine="#3fae68", cold="#5fa9d8", ring="#d3341f", dark="#77796f", wheel="#171817", enamel="#e9dfc6", radar=1),
+                fine="#3fae68", cold="#5fa9d8", ring="#d3341f", dark="#77796f", wheel="#171817", enamel="#e9dfc6", radar=1, stripes=("#f3efe4", "#d9261a")),
     "Night": dict(paint="#1b1a1a", light=.44, shine="#6b6563", ink="#ff6a45", dim="#d9502f", face=("#170806", "#080303"), needle="#ff7d55", tail="#0d0504", tip="#ffb14a",
                   bezel=("#2b2a2a", "#141313", "#080808"), glow=True, sky=("#3a1c1a", "#5a2a22"), ground=("#1a0c09", "#0d0504"), plate="#090808", screw=("#4c4a49", "#1c1b1b"),
-                  fine="#7d3a28", cold="#7d3a28", ring="#e0402a", dark="#5d3a30", wheel="#120706", enamel="#b8472c", radar=.62),
+                  fine="#7d3a28", cold="#7d3a28", ring="#e0402a", dark="#5d3a30", wheel="#120706", enamel="#b8472c", radar=.62, stripes=("#ffb59c", "#8d1b10")),
 }
 SPEED, BATTERY, OUTSIDE = (1.1, -132), (2.6, -130), (2.35, -23.5)
 COLDEST, WARMEST = -40, 60
 DIALS = f"speed 0 240 {240 * SPEED[0]:g} battery 0 100 {100 * BATTERY[0]:g} temperature {COLDEST} {WARMEST} {(WARMEST - COLDEST) * OUTSIDE[0]:g}"
 FULL_DIALS = {"speed": ((432, 262), 198), "battery": ((1168, 262), 198), "outside": ((108, 392), 82)}
 PANEL_DIALS = {"speed": ((288, 200), 160), "battery": ((86, 431), 70)}
-CLOCK, LIMIT, DOORS_DIAL = ((108, 140), 82), ((1492, 118), 74), ((1492, 484), 74)
-FULL_HORIZON, PANEL_HORIZON, PANEL_LIMIT = ((800, 190), 126), ((490, 431), 70), ((50, 56), 38)
-PANEL_WINDOW = (526, 56), 38
+CLOCK, FULL_HORIZON, PANEL_HORIZON = ((108, 140), 82), ((800, 190), 126), ((490, 431), 70)
+FULL_WINDOW, PANEL_WINDOW, FULL_DOORS, PANEL_DOORS = ((1492, 484), 74), ((526, 56), 38), (1492, 118), (50, 56)
 # On the narrow screen, the corners of the horizon stay on the black disc around it.
 MOST_POWER, BALL, PANEL_BALL, SINKS = 84, .80, .655, .0075
-WHEELS = Wheels(OWN, {"tiny": (14, 21), "small": (18, 26), "medium": (22, 34), "limit": (28, 44), "large": (34, 54)}, faces={"Odometer": {6: "white"}, "TripCounter": {4: "white"}},
+WHEELS = Wheels(OWN, {"tiny": (14, 21), "small": (18, 26), "medium": (22, 34), "limit": (16, 24), "panel": (28, 44), "large": (34, 54)}, faces={"Odometer": {6: "white"}, "TripCounter": {4: "white"}},
                 between={"Clock": (2, "colon", .42)})
-SIGNS = {"colon": ":"}
+SIGNS, FRAME = {"colon": ":"}, 4
 
 
 def on_dial(dial, low):
@@ -44,15 +44,15 @@ def on_dial(dial, low):
     return x, round(y + low * radius)
 
 
-FULL_COUNTERS = WHEELS.places(Speed=(on_dial(FULL_DIALS["speed"], .50), "large"), Battery=(on_dial(FULL_DIALS["battery"], .50), "large"), RangeCounter=(on_dial(FULL_DIALS["battery"], .83), "small"),
+FULL_COUNTERS = WHEELS.places(Speed=(on_dial(FULL_DIALS["speed"], .45), "large"), Battery=(on_dial(FULL_DIALS["battery"], .50), "large"), RangeCounter=(on_dial(FULL_DIALS["battery"], .83), "small"),
                               PowerCounter=(on_dial(FULL_HORIZON, .66), "small"), Clock=((108, 266), "small"), Outside=(on_dial(FULL_DIALS["outside"], .46), "tiny"),
-                              TripCounter=((1492, 262), "medium"), Odometer=((1492, 354), "medium"), SpeedLimit=((1492, 122), "limit"))
-PANEL_COUNTERS = WHEELS.places(Speed=(on_dial(PANEL_DIALS["speed"], .42), "limit"), TripCounter=(on_dial(PANEL_DIALS["speed"], .83), "small"), Battery=(on_dial(PANEL_DIALS["battery"], .50), "small"),
-                               PowerCounter=(on_dial(PANEL_HORIZON, .64), "tiny"), RangeCounter=((86, 558), "small"), Outside=((490, 558), "small"), SpeedLimit=((50, 57), "tiny"))
+                              TripCounter=((1492, 262), "medium"), Odometer=((1492, 354), "medium"), SpeedLimit=((432, 421), "small"))
+PANEL_COUNTERS = WHEELS.places(Speed=(on_dial(PANEL_DIALS["speed"], .42), "panel"), TripCounter=((324, 566), "small"), Battery=(on_dial(PANEL_DIALS["battery"], .50), "small"),
+                               PowerCounter=(on_dial(PANEL_HORIZON, .64), "tiny"), RangeCounter=((86, 558), "small"), Outside=((490, 558), "small"), SpeedLimit=((288, 314), "limit"))
 LAMP, TURN, GEAR = (56, 32), 38, {"full": (58, 40), "panel": (40, 36)}
-FULL_ROOM, PANEL_ROOM = (676, 362, 248, 82), (181, 470, 214, 80)
+FULL_ROOM, PANEL_ROOM = (676, 362, 248, 82), (181, 458, 214, 80)
 LAMP_ORDER = "low", "side", "high", "fog", "hold", "wheel", "belt"
-FULL_GEARS, PANEL_GEARS = (684, 472), (208, 411)
+FULL_GEARS, PANEL_GEARS = (684, 472), (208, 403)
 FULL_TURNS, PANEL_TURNS = {"left": (680, 38), "right": (920, 38)}, {"left": (120, 27), "right": (456, 27)}
 COLOURS = {"low": GREEN, "side": GREEN, "high": BLUE, "fog": AMBER, "hold": GREEN, "wheel": BLUE, "belt": RED}
 
@@ -64,7 +64,7 @@ def lamp_places(room, size):
 
 FULL_LAMPS, PANEL_LAMPS = lamp_places(FULL_ROOM, LAMP), lamp_places(PANEL_ROOM, LAMP)
 PANEL_LAMP = (48, 30)
-BRAKE = tuple(round(FULL_LAMPS["brake"][side] - LAMP[side] / 2) for side in (0, 1)) + LAMP
+BRAKE, PANEL_BRAKE = (tuple(round(lamps["brake"][side] - size[side] / 2) for side in (0, 1)) + size for lamps, size in ((FULL_LAMPS, LAMP), (PANEL_LAMPS, PANEL_LAMP)))
 
 
 def on(scale, value):
@@ -161,15 +161,6 @@ def clock(dial, theme):
     return instrument(dial, lit(theme, marks))
 
 
-def limit_dial(dial, theme):
-    """An instrument like the others, whose red ring makes it the speed limit."""
-    centre, radius = dial
-    (x, y), small = centre, radius < 50
-    ring = f'<circle cx="{x}" cy="{y}" r="{radius * .87}" fill="none" stroke="{theme["ring"]}" stroke-width="{radius * .13}" opacity=".3"/>'
-    marks = ticks(centre, radius * .97, radius * .77, range(0, 360, 45), 1.5, "#000") if not small else ""
-    return instrument(dial, lit(theme, ring) + marks + ("" if small else title("LIMIT", (x, y - radius * .50), 11.5, theme)))
-
-
 def horizon_window(dial):
     (x, y), radius = dial
     reach = round(radius * (PANEL_BALL if dial == PANEL_HORIZON else BALL))
@@ -214,14 +205,14 @@ def horizon(dial, theme):
     return instrument(dial, f'<circle cx="{x}" cy="{y}" r="{radius * .93}" fill="#101111"/>' + title("POWER", (x, y - radius * .885), max(8, radius * .092), theme))
 
 
-def frame(box, pad=4):
+def frame(box, pad=FRAME):
     left, top, width, height = box
     return (f'<rect x="{left - pad}" y="{top - pad}" width="{width + 2 * pad}" height="{height + 2 * pad}" rx="4" fill="url(#lip)" stroke="#000"/>'
             f'<rect x="{left - 1}" y="{top - 1}" width="{width + 2}" height="{height + 2}" fill="#000"/>')
 
 
 def frames(counters):
-    return "".join(frame(box) for name, (_, box) in counters.items() if name != "SpeedLimit")
+    return "".join(frame(box) for name, (_, box) in counters.items() if name != "LitSpeed")
 
 
 def placard(written, at, theme, size=13):
@@ -264,21 +255,22 @@ def full_background(theme):
     drawn += ('<path d="M208 0V600M1392 0V600" stroke="#000" stroke-width="3" opacity=".75"/><path d="M210.5 0V600M1394.5 0V600" stroke="#fff" stroke-width="1" opacity=".13"/>'
               + "".join(screw(x, y) for x in (16, 192, 224, 1376, 1408, 1584) for y in (18, 582)))
     drawn += speed_dial(FULL_DIALS["speed"], theme) + horizon(FULL_HORIZON, theme) + battery_dial(FULL_DIALS["battery"], theme) + clock(CLOCK, theme) + outside_dial(FULL_DIALS["outside"], theme)
-    drawn += limit_dial(LIMIT, theme) + instrument(DOORS_DIAL, "") + frames(FULL_COUNTERS) + placard("TRIP KM", (1492, 226), theme) + placard("TOTAL KM", (1492, 318), theme)
+    drawn += title("MAX", (432, 449), 12.5, theme) + instrument(FULL_WINDOW, "") + instrument((FULL_DOORS, FULL_WINDOW[1]), "") + frames(FULL_COUNTERS) + placard("TRIP KM", (1492, 226), theme) + placard("TOTAL KM", (1492, 318), theme)
     return svg(*FULL, drawn + lamps_and_gears(theme, FULL_ROOM, FULL_LAMPS, LAMP, FULL_TURNS, "full", FULL_GEARS))
 
 
 def panel_background(theme):
-    lamps = {name: at for name, at in PANEL_LAMPS.items() if name != "brake"}
     drawn = shapes(theme) + paint(*PANEL, theme) + "".join(screw(x, y, 7) for x in (14, 562) for y in (584,))
-    drawn += speed_dial(PANEL_DIALS["speed"], theme) + title("TRIP KM", on_dial(PANEL_DIALS["speed"], .655), 10, theme) + horizon(PANEL_HORIZON, theme) + battery_dial(PANEL_DIALS["battery"], theme)
-    drawn += limit_dial(PANEL_LIMIT, theme) + instrument(PANEL_WINDOW, "") + frames(PANEL_COUNTERS) + placard("RANGE KM", (86, 533), theme, 10) + placard("OUTSIDE \u00b0C", (490, 533), theme, 10)
-    return svg(*PANEL, drawn + lamps_and_gears(theme, PANEL_ROOM, lamps, PANEL_LAMP, PANEL_TURNS, "panel", PANEL_GEARS))
+    drawn += speed_dial(PANEL_DIALS["speed"], theme) + placard("TRIP KM", (234, 566), theme, 10) + horizon(PANEL_HORIZON, theme) + battery_dial(PANEL_DIALS["battery"], theme)
+    drawn += title("MAX", (288, 338), 11, theme) + instrument(PANEL_WINDOW, "") + instrument((PANEL_DOORS, PANEL_WINDOW[1]), "") + frames(PANEL_COUNTERS) + placard("RANGE KM", (86, 533), theme, 10) + placard("OUTSIDE \u00b0C", (490, 533), theme, 10)
+    return svg(*PANEL, drawn + lamps_and_gears(theme, PANEL_ROOM, PANEL_LAMPS, PANEL_LAMP, PANEL_TURNS, "panel", PANEL_GEARS))
 
 
 def wheel(signs, width, height, theme, face):
-    fill, ink = (theme["ink"], "#0b0b0b") if face else (theme["wheel"], theme["ink"])
-    numbers = "".join(type_("\u2212" if sign == "-" else sign, (width / 2, height * (at + .5) + height * .04), height * .80, ink, 600, 80) for at, sign in enumerate(signs) if sign != " ")
+    """Everything here glows red at night, so the car being too fast shows as dark numbers on a bright red wheel, like a warning light."""
+    fill, ink = {"": (theme["wheel"], theme["ink"]), RED_NUMBERS: ("#ff4a30", "#160302")}.get(face, (theme["ink"], "#0b0b0b"))
+    number = lambda sign, at: type_("\u2212" if sign == "-" else sign, (width / 2, height * (at + .5) + height * .04), height * .80, ink, 600, 80)
+    numbers = "".join(number(sign, at) for at, sign in enumerate(signs) if sign != " ")
     whole = height * len(signs)
     return svg(width, whole, f'<rect width="{width}" height="{whole}" fill="#000"/><rect x=".7" width="{width - 1.4}" height="{whole}" fill="{fill}"/>{numbers}')
 
@@ -299,7 +291,7 @@ def gears(chosen, size, theme):
     return svg(4 * width, height, drawn)
 
 
-def needle_size(radius, reach=.80):
+def needle_size(radius, reach=.88):
     """Half its width, how far it reaches from the hub and how far its tail stands out."""
     half = round(radius * .075 + 3)
     return half, round(radius * reach), round(radius * .17 + half * .4)
@@ -315,6 +307,18 @@ def needle(radius, theme):
                f'<circle cx="{half}" cy="{reach}" r="{hub}" fill="#1a1a1a" stroke="#444"/><circle cx="{half}" cy="{reach}" r="{hub * .4}" fill="#666"/>')
 
 
+STRIPED = "M-3.2 0L-5.6 -150L0 -176L5.6 -150L3.2 0Z"
+
+
+def limit_needle(radius, stripes, shines=False):
+    """The striped needle that shows airline pilots the highest speed allowed. It lies under the needle for the speed."""
+    light, dark = stripes
+    pattern = (f'<defs><pattern id="stripes" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="rotate(-32)"><rect width="22" height="22" fill="{light}"/><rect width="22" height="11" fill="{dark}"/></pattern>'
+               '<filter id="shine" x="-300%" y="-30%" width="700%" height="160%"><feGaussianBlur stdDeviation="3.2"/></filter></defs>')
+    behind = f'<g filter="url(#shine)">{path(STRIPED, fill="#ff2a18", stroke="#ff2a18", stroke_width=5)}</g>' if shines else f'<g transform="translate(2 4)" opacity=".5">{path(STRIPED, fill="#000")}</g>'
+    return placed(pattern + behind + path(STRIPED, fill="url(#stripes)", stroke="#000", stroke_width=1), 0, 0, radius / 198)
+
+
 HANDS = {"hour": (6, 44, 10), "minute": (6, 68, 12)}
 
 
@@ -323,12 +327,6 @@ def hand(name, theme):
     wide = half * (.62 if name == "hour" else .42)
     cap = "" if name == "hour" else f'<circle cx="{half}" cy="{reach}" r="{half - .5}" fill="#222" stroke="#555"/>'
     return svg(2 * half, reach + tail, f'<path d="M{half - wide} {reach + tail}V{reach * .2}L{half} 0L{half + wide} {reach * .2}V{reach + tail}Z" fill="{theme["needle"]}" stroke="#000" stroke-width=".7"/>{cap}')
-
-
-def limit_sign(dial, theme):
-    """While a limit is known, the ring shines and the wheels stand in the middle."""
-    (_, radius), middle = dial, dial[1]
-    return svg(2 * radius, 2 * radius, shapes(theme) + f'<circle cx="{middle}" cy="{middle}" r="{radius * .87}" fill="none" stroke="#ff3d25" stroke-width="{radius * .13}"/>')
 
 
 @functools.cache
@@ -370,13 +368,13 @@ def drawings():
         for size, box in GEAR.items():
             for letter in "PRND":
                 yield f"{OWN}/{mode}/gear_{size}_{letter}.png", 4 * box[0], box[1], gears(letter, box, theme)
-        for dial in (LIMIT, PANEL_LIMIT):
-            yield f"{OWN}/{mode}/limit{dial[1]}.png", 2 * dial[1], 2 * dial[1], limit_sign(dial, theme)
     for size, box in (("full", LAMP), ("panel", PANEL_LAMP)):
         for name in (*LAMP_ORDER, "brake"):
             yield f"{OWN}/lamp_{size}_{name}.png", *box, svg(*box, lamp(name, box, THEMES["Day"], True))
     for name in FULL_TURNS:
         yield f"{OWN}/turn_{name}.png", TURN, TURN, svg(TURN, TURN, shapes(THEMES["Day"]) + turn(name, THEMES["Day"], True))
+    for _, radius in (FULL_DIALS["speed"], PANEL_DIALS["speed"]):
+        yield from stop_pictures(OWN, {mode: ("", limit_needle(radius, theme["stripes"])) for mode, theme in THEMES.items()}, radius, limit_needle(radius, ("#fff", "#ff3a22"), shines=True))
     for size in WHEELS.fronts(FULL_COUNTERS, PANEL_COUNTERS):
         yield WHEELS.front(*size), *size, roundness(*size)
     yield from sidebar_drawings(OWN, sidebar_style(), engine_turned())
@@ -394,7 +392,7 @@ def around(places, size, picture):
     return {name: (picture.format(name), (round(x - width / 2), round(y - height / 2), width, height)) for name, (x, y) in places.items()}
 
 
-def face(mode, counters, dials, ball_at, lamps, lamp_size, turns, limit, gear, gears_at, window, hands=False, **more):
+def face(mode, counters, dials, ball_at, lamps, lamp_size, turns, gear, gears_at, window, doors, hands=False, **more):
     resting = {"speed": SPEED[1], "battery": BATTERY[1], "outside": on(OUTSIDE, COLDEST)}
     needles = {}
     for name, (centre, radius) in dials.items():
@@ -404,20 +402,20 @@ def face(mode, counters, dials, ball_at, lamps, lamp_size, turns, limit, gear, g
         needles[f"{name.title()}Hand"] = Needle(f"{OWN}/{mode}/hand_{name}.png", 2 * half, reach, tail, CLOCK[0], 0)
     opening, radius = horizon_window(ball_at), ball_at[1]
     slider = Slider(f"{OWN}/{mode}/ball{radius}.png", opening, round(opening[3] + 2 * MOST_POWER * radius * SINKS), f"{OWN}/{mode}/horizon{radius}.png")
-    (x, y), reach = limit
+    left, top, *limit_size = counters["SpeedLimit"][1]
     width, height = GEAR[gear]
     return Face(WHEELS.counters(mode, counters), around(lamps, lamp_size, f"{OWN}/lamp_{gear}_{{}}.png") | around(turns, (TURN, TURN), f"{OWN}/turn_{{}}.png"),
-                (f"{OWN}/{mode}/limit{reach}.png", (x - reach, y - reach, 2 * reach, 2 * reach)), (f"{OWN}/{mode}/gear_{gear}_{{}}.png", (*gears_at, 4 * width, height)),
-                window, needles, {"HorizonBall": slider}, DIALS, **more)
+                (nothing_of(OWN), (left - FRAME, top - FRAME, *(length + 2 * FRAME for length in limit_size))), (f"{OWN}/{mode}/gear_{gear}_{{}}.png", (*gears_at, 4 * width, height)),
+                window, doors, needles=needles | stops(OWN, mode, dials["speed"], SPEED[1], low=True), sliders={"HorizonBall": slider}, dials=DIALS, **more)
 
 
 def full_face(mode):
-    return face(mode, FULL_COUNTERS, FULL_DIALS, FULL_HORIZON, FULL_LAMPS, LAMP, FULL_TURNS, LIMIT, "full", FULL_GEARS, window(mode, DOORS_DIAL), hands=True,
+    return face(mode, FULL_COUNTERS, FULL_DIALS, FULL_HORIZON, FULL_LAMPS, LAMP, FULL_TURNS, "full", FULL_GEARS, window(mode, FULL_WINDOW), FULL_DOORS, hands=True,
                 brake=(f"{OWN}/lamp_full_brake.png", BRAKE))
 
 
 def panel_face(mode):
-    return face(mode, PANEL_COUNTERS, PANEL_DIALS, PANEL_HORIZON, PANEL_LAMPS, PANEL_LAMP, PANEL_TURNS, PANEL_LIMIT, "panel", PANEL_GEARS, window(mode, PANEL_WINDOW, "panel/"))
+    return face(mode, PANEL_COUNTERS, PANEL_DIALS, PANEL_HORIZON, PANEL_LAMPS, PANEL_LAMP, PANEL_TURNS, "panel", PANEL_GEARS, window(mode, PANEL_WINDOW, "panel/"), PANEL_DOORS, brake=(f"{OWN}/lamp_panel_brake.png", PANEL_BRAKE))
 
 
 def main(maker, chrome):

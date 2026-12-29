@@ -20,6 +20,8 @@ struct wheels {
     } fading[MOST_WHEELS];
     struct strip second_strips[MOST_WHEELS];
     bool fades;
+    /* How strongly numbers that fade shine, from 0 to 1. */
+    double strength;
     double shown;
     bool running;
 };

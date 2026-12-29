@@ -5,12 +5,13 @@ Usage: python designs/deco.py <the display's own ui folder> <Chrome program>
 import functools
 import sys
 
-from assembly import FULL, MODES, PANEL, Face, Needle, Wheels, build
-from drawing import arc, icon, lines, linear, point, ticks, wedge
+from assembly import FULL, PANEL, Face, Needle, Wheels, build, stop_pictures, stops
+from drawing import arc, circle, icon, lines, linear, path, point, ticks, wedge
 from looks import MAKER, Look
 from round_window import RoundWindow
 from scenes import deco as scene
 from sidebar import SIZE, sidebar_drawings
+from too_fast import RED_NUMBERS, red_number, red_wheel, shining_stop, stop
 from vintage_pictures import AMBER, BLUE, svg
 
 LOOK, OWN = Look("deco"), "deco"
@@ -25,28 +26,28 @@ THEMES = {
 SPEED, POWER, BATTERY = (.69, -82.8), (.88, 0), (1.48, -74)
 DIALS = "speed 0 240 {:g} power -84 84 {:g} battery 0 100 {:g}".format(*(round(per * span, 2) for (per, _), span in ((SPEED, 240), (POWER, 168), (BATTERY, 100))))
 RESTS = {"speed": SPEED[1], "power": -84 * POWER[0], "battery": BATTERY[1]}
-HUB, REACH = .348, .73
+# How much of a fan its hub takes. The one of the speed needs room for the limit above the number.
+HUBS, HUB, REACH = {380: .46, 232: .52}, .348, .87
 FULL_FANS = {"speed": ((800, 436), 380), "power": ((212, 262), 166), "battery": ((1388, 262), 166)}
 PANEL_FANS = {"speed": ((288, 274), 232), "power": ((108, 412), 88), "battery": ((468, 412), 88)}
-WHEELS = Wheels(OWN, {"tiny": (15, 23), "small": (20, 28), "sign": (21, 32), "medium": (24, 36), "drum": (28, 42), "speed": (30, 42), "large": (44, 62)},
+WHEELS = Wheels(OWN, {"small": (20, 28), "limit": (24, 34), "panel_limit": (16, 23), "medium": (24, 36), "drum": (28, 42), "speed": (30, 42), "large": (44, 62)},
                 faces={"Odometer": {6: "white"}, "TripCounter": {4: "white"}, "SpeedLimit": dict.fromkeys(range(3), "enamel")}, between={"Clock": (2, "colon", .46)})
 SIGNS = {"colon": ":"}
 FULL_COUNTERS = WHEELS.places(Speed=((800, 392), "large"), PowerCounter=((212, 238), "small"), Battery=((1388, 238), "small"), TripCounter=((212, 334), "drum"),
                               Outside=((212, 416), "medium"), RangeCounter=((1388, 334), "drum"), Clock=((1388, 416), "medium"), Odometer=((925, 480), "medium"),
-                              SpeedLimit=((440, 112), "sign"))
-PANEL_COUNTERS = WHEELS.places(Speed=((288, 244), "speed"), PowerCounter=((108, 446), "small"), Battery=((468, 446), "small"), TripCounter=((288, 424), "medium"),
-                               Outside=((108, 514), "medium"), RangeCounter=((468, 514), "medium"), SpeedLimit=((60, 68), "tiny"))
+                              SpeedLimit=((800, 318), "limit"))
+PANEL_COUNTERS = WHEELS.places(Speed=((288, 248), "speed"), PowerCounter=((108, 446), "small"), Battery=((468, 446), "small"), TripCounter=((288, 424), "medium"),
+                               Outside=((108, 514), "medium"), RangeCounter=((468, 514), "medium"), SpeedLimit=((288, 191), "panel_limit"))
 LAMP, TURN, GEAR = 40, (58, 42), {"full": (58, 56), "panel": (40, 42)}
 FULL_LAMPS = {**{name: (212 + 46 * at, 519) for at, name in zip((-1.5, -.5, .5, 1.5), ("low", "side", "high", "fog"))},
-              **{name: (1388 + 46 * at, 519) for at, name in zip((-1, 0, 1), ("hold", "wheel", "belt"))}}
+              **{name: (1388 + 46 * at, 519) for at, name in zip((-1.5, -.5, .5, 1.5), ("hold", "wheel", "belt", "brake"))}}
 PANEL_LAMPS = {**{name: (288 + 40 * at, 496) for at, name in zip((-1.5, -.5, .5, 1.5), ("low", "side", "high", "fog"))},
-               **{name: (288 + 40 * at, 540) for at, name in zip((-1, 0, 1), ("hold", "wheel", "belt"))}}
+               **{name: (228 + 40 * at, 540) for at, name in enumerate(("hold", "wheel", "belt", "brake"))}}
 FULL_TURNS, PANEL_TURNS = {"left": (560, 50), "right": (1040, 50)}, {"left": (146, 40), "right": (430, 40)}
-FULL_LIMIT, PANEL_LIMIT, MEDALLION = ((440, 112), 50), ((60, 68), 35), ((1160, 112), 50)
-PANEL_WINDOW = (516, 68), 35
+FULL_LIMIT, PANEL_LIMIT = (749, 284, 102, 68), (252, 166, 72, 50)
+FULL_WINDOW, PANEL_WINDOW, FULL_DOORS, PANEL_DOORS = ((1160, 112), 50), ((516, 68), 35), (440, 112), (60, 68)
 FULL_GEARS, PANEL_GEARS = (546, 454), (208, 322)
-BRAKE = 1140, 189, 72, 28
-COLOURS = {"low": "#35c877", "side": "#35c877", "high": BLUE, "fog": AMBER, "hold": "#35c877", "wheel": BLUE, "belt": "#ff3b2f"}
+COLOURS = {"low": "#35c877", "side": "#35c877", "high": BLUE, "fog": AMBER, "hold": "#35c877", "wheel": BLUE, "belt": "#ff3b2f", "brake": "#ff3b2f"}
 
 
 def on(scale, value):
@@ -104,9 +105,13 @@ def stepped(middle, top, wide, deep):
     return f'<g filter="url(#shadow)">{drawn}</g>'
 
 
+def hub_of(radius):
+    return radius * HUBS.get(radius, HUB)
+
+
 def fan(dial, scale, numbers, fine, size, theme, rays, red=None, green=None, narrow=.86):
     centre, radius = dial
-    part, inner = radius / 396, radius * HUB
+    part, inner = radius / 396, hub_of(radius)
     drawn = f'<g filter="url(#shadow)">{wedge(centre, .1, radius + 13 * part + 3, -90, 90, "url(#brass)")}</g>'
     drawn += wedge(centre, .1, radius + 8 * part + 1, -90, 90, "#0b0906") + wedge(centre, .1, radius + 3 * part, -90, 90, "url(#brass)") + wedge(centre, .1, radius, -90, 90, theme["face"])
     drawn += "".join(wedge(centre, inner, radius * .74, -90 + ray * 180 / rays, -90 + (ray + 1) * 180 / rays, theme["rays"][ray % 2]) for ray in range(rays))
@@ -181,6 +186,11 @@ def pictures_between(theme, lamps, turns):
     return standing(lamps, (LAMP, LAMP), lamp, theme) + standing(turns, TURN, turn, theme)
 
 
+def dark_limit(box, theme):
+    left, top, *size = box
+    return f'<g transform="translate({left} {top})">{limit_sign(*size, theme, known=False)}</g>'
+
+
 def full_background(theme):
     drawn = shapes(theme) + scales(*FULL, theme) + edge(*FULL)
     for middle in (212, 1388):
@@ -188,14 +198,11 @@ def full_background(theme):
         drawn += "".join(f'<path d="M{middle + side * (150 - at * 7)} 274V{446 - at * 14}" stroke="url(#brass)" stroke-width="1.4"/>' for side in (-1, 1) for at in range(4))
     drawn += stepped(800, 436, 396, ((16, 396), (36, 350), (62, 310), (86, 256)))
     drawn += power_fan(FULL_FANS["power"], theme) + battery_fan(FULL_FANS["battery"], theme) + speed_fan(FULL_FANS["speed"], theme)
-    drawn += frames(FULL_COUNTERS, "SpeedLimit") + medallion(FULL_LIMIT) + medallion(MEDALLION)
+    drawn += frames(FULL_COUNTERS, "SpeedLimit", "LitSpeed") + medallion(FULL_WINDOW) + medallion((FULL_DOORS, FULL_WINDOW[1]))
     for written, at, size in (("POWER", (212, 290), 14), ("BATTERY %", (1388, 290), 14), ("TRIP KM", (212, 375), 12), ("OUTSIDE \u00b0C", (212, 451), 10.5),
-                              ("RANGE KM", (1388, 375), 12), ("CLOCK", (1388, 451), 10.5), ("KM/H", (800, 336), 13), ("TOTAL KM", (925, 514), 10.5)):
+                              ("RANGE KM", (1388, 375), 12), ("CLOCK", (1388, 451), 10.5), ("KM/H", (800, 451), 10.5), ("TOTAL KM", (925, 514), 10.5)):
         drawn += title(written, at, size, theme)
-    left, top, width, height = BRAKE
-    drawn += f'<rect x="{left}" y="{top}" width="{width}" height="{height}" rx="4" fill="{theme["window"]}" stroke="url(#brass)" stroke-width="2"/>' + lines(
-        "BRAKE", (left + width / 2, top + height / 2), 11, theme["label"], 10, gap=26, extra='opacity=".45"')
-    return svg(*FULL, drawn + pictures_between(theme, FULL_LAMPS, FULL_TURNS))
+    return svg(*FULL, drawn + dark_limit(FULL_LIMIT, theme) + pictures_between(theme, FULL_LAMPS, FULL_TURNS))
 
 
 def panel_background(theme):
@@ -204,15 +211,18 @@ def panel_background(theme):
         drawn += tower(middle, 412, 156, 146, 10, 2)
     drawn += stepped(288, 274, 242, ((14, 242), (32, 200), (290, 84)))
     drawn += power_fan(PANEL_FANS["power"], theme) + battery_fan(PANEL_FANS["battery"], theme) + speed_fan(PANEL_FANS["speed"], theme)
-    drawn += frames(PANEL_COUNTERS, "SpeedLimit") + medallion(PANEL_LIMIT) + medallion(PANEL_WINDOW)
+    drawn += frames(PANEL_COUNTERS, "SpeedLimit", "LitSpeed") + medallion(PANEL_WINDOW) + medallion((PANEL_DOORS, PANEL_WINDOW[1]))
     for written, at, size in (("POWER", (108, 473), 10), ("BATTERY %", (468, 473), 10), ("OUTSIDE \u00b0C", (108, 544), 9.5), ("RANGE KM", (468, 544), 9.5), ("TRIP KM", (288, 457), 10.5)):
         drawn += title(written, at, size, theme)
-    return svg(*PANEL, drawn + pictures_between(theme, PANEL_LAMPS, PANEL_TURNS))
+    return svg(*PANEL, drawn + dark_limit(PANEL_LIMIT, theme) + pictures_between(theme, PANEL_LAMPS, PANEL_TURNS))
 
 
 def wheel(signs, width, height, theme, face):
-    colour, ink = {"": (theme["window"], theme["lit"]), "white": (theme["lit"], theme["window"]), "enamel": ("#f3e4bd", "#17110b")}[face]
-    numbers = "".join(lines(sign, (width / 2, height * (at + .5)), height * .66, ink, 9 if height > 50 else 11 if sign != ":" else 17, narrow=min(.8, width / height * 1.16)) for at, sign in enumerate(signs) if sign != " ")
+    colour, ink = {"white": (theme["lit"], theme["window"]), "enamel": ("#f3e4bd", "#17110b")}.get(face, (theme["window"], theme["lit"]))
+    number = lambda sign, at: lines(sign, (width / 2, height * (at + .5)), height * .66, ink, 9 if height > 50 else 11 if sign != ":" else 17, narrow=min(.8, width / height * 1.16))
+    if face == RED_NUMBERS:
+        return svg(width, height * len(signs), red_wheel(width, height, len(signs)) + "".join(red_number(number(sign, at), (0, at * height, width, height)) for at, sign in enumerate(signs)))
+    numbers = "".join(number(sign, at) for at, sign in enumerate(signs) if sign != " ")
     whole = height * len(signs)
     return svg(width, whole, f'<rect width="{width}" height="{whole}" fill="#000"/><rect x=".7" width="{width - 1.4}" height="{whole}" fill="{colour}"/>{numbers}')
 
@@ -222,9 +232,15 @@ def roundness(width, height):
     return svg(width, height, f'<defs><linearGradient id="roll" x1="0" y1="0" x2="0" y2="1">{shade}</linearGradient></defs><rect width="{width}" height="{height}" fill="url(#roll)"/>')
 
 
-def limit_sign(radius):
-    return svg(2 * radius, 2 * radius, "<defs>" + linear("red", "#c23a2b", "#8f1f16") + "</defs>"
-               f'<circle cx="{radius}" cy="{radius}" r="{radius}" fill="url(#red)"/><circle cx="{radius}" cy="{radius}" r="{radius * .77}" fill="#f3e4bd"/>')
+def limit_sign(width, height, theme, known=True):
+    """A stepped plaque like the sign over the entrance of a cinema, with the number in its middle."""
+    step, band, foot = width * .20, height * .24, height * .07
+    outline = lambda edge: (f"M{edge} {height - foot - edge}V{band * .86 + edge}H{step * .5 + edge}V{band * .43 + edge}H{step + edge}V{edge}H{width - step - edge}V{band * .43 + edge}H{width - step * .5 - edge}"
+                            f"V{band * .86 + edge}H{width - edge}V{height - foot - edge}Z")
+    left, top = width * .10, band + height * .01
+    room = f'x="{left}" y="{top}" width="{width - 2 * left}" height="{height - 2 * top}"'
+    return (shapes(theme) + f'<path d="{outline(0)}" fill="url(#brass)"/><path d="{outline(2)}" fill="{"#a5281c" if known else theme["window"]}"/><rect {room} fill="#f3e4bd" stroke="url(#brass)" stroke-width="4"/>'
+            + lines("MAX", (width / 2, band * .62), band * .50, "#ffe9bd" if known else theme["label"], 10, gap=30))
 
 
 def gears(chosen, tile, theme):
@@ -245,17 +261,20 @@ def needle_size(radius):
 
 
 def needle(radius, theme):
-    """Only the part outside the hub. Its tip ends below the numbers, so it never covers one."""
+    """Only the part outside the hub. Its thin tip passes over the numbers, far enough to strike the stop."""
     half, reach = needle_size(radius)
-    inner, foot, middle = radius * HUB - 1, half * .62, reach - radius * .52
+    inner, foot = hub_of(radius) - 1, half * .62
+    middle = reach - max(radius * .52, inner + 2 * half)
     low = reach - (inner ** 2 - foot ** 2) ** .5
     return svg(2 * half, reach + 2, f'<path d="M{half} 0L{half + foot} {low:.2f}A{inner} {inner} 0 0 0 {half - foot} {low:.2f}Z" fill="{theme["needle"]}"/>'
                f'<circle cx="{half}" cy="{middle}" r="{half * .8}" fill="{theme["needle"]}"/><circle cx="{half}" cy="{middle}" r="{half * .38}" fill="{theme["face"]}"/>')
 
 
-def brake():
-    width, height = BRAKE[2:]
-    return svg(width, height, f'<rect x="1" y="1" width="{width - 2}" height="{height - 2}" rx="4" fill="#ff3b2f" stroke="#ffc2b0" stroke-width="1.5"/>' + lines("BRAKE", (width / 2, height / 2), 12, "#fff", 12, gap=24))
+def clamp(theme):
+    """Brass in steps, like everything here, with the ring of the needle."""
+    drawn = (path("M-13 -204H19V-196H15V-188H11V-180H-5V-188H-9V-196H-13Z", fill="url(#brass)", stroke="#0b0906", stroke_width=1.2)
+            + circle(3, -193, 5, fill=theme["needle"]) + circle(3, -193, 2.3, fill=theme["face"]))
+    return f'<g transform="translate(3 -192) scale(.66) translate(-3 192)">{drawn}</g>'
 
 
 def tile():
@@ -294,11 +313,13 @@ def drawings():
             yield f"{OWN}/{mode}/lamp_{name}.png", LAMP, LAMP, svg(LAMP, LAMP, shapes(theme) + lamp(name, theme, True))
     for name in FULL_TURNS:
         yield f"{OWN}/turn_{name}.png", *TURN, svg(*TURN, turn(name, THEMES["Day"], True))
-    for _, radius in (FULL_LIMIT, PANEL_LIMIT):
-        yield f"{OWN}/limit{radius}.png", 2 * radius, 2 * radius, limit_sign(radius)
+    for mode, theme in THEMES.items():
+        for _, _, *size in (FULL_LIMIT, PANEL_LIMIT):
+            yield f"{OWN}/{mode}/limit{size[0]}.png", *size, svg(*size, limit_sign(*size, theme))
+    for _, radius in (FULL_FANS["speed"], PANEL_FANS["speed"]):
+        yield from stop_pictures(OWN, {mode: (shapes(theme), stop(radius, clamp(theme), theme["needle"])) for mode, theme in THEMES.items()}, radius, shining_stop(radius))
     for size in WHEELS.fronts(FULL_COUNTERS, PANEL_COUNTERS):
         yield WHEELS.front(*size), *size, roundness(*size)
-    yield f"{OWN}/brake.png", *BRAKE[2:], brake()
     yield from sidebar_drawings(OWN, sidebar_style(), tile())
 
 
@@ -313,23 +334,22 @@ def around(places, size, folder):
     return {name: (f"{OWN}/{folder}{name}.png", (round(x - size[0] / 2), round(y - size[1] / 2), *size)) for name, (x, y) in places.items()}
 
 
-def face(mode, counters, fans, lamps, turns, limit, gear, gears_at, window, **more):
-    (x, y), radius = limit
+def face(mode, counters, fans, lamps, turns, limit, gear, gears_at, window, doors, **more):
     width, height = GEAR[gear]
     needles = {f"{name.title()}Needle": Needle(f"{OWN}/{mode}/needle_{name}{size}.png", 2 * needle_size(size)[0], needle_size(size)[1], 2, centre, RESTS[name])
                for name, (centre, size) in fans.items()}
     return Face(WHEELS.counters(mode, counters), around(lamps, (LAMP, LAMP), f"{mode}/lamp_") | around(turns, TURN, "turn_"),
-                (f"{OWN}/limit{radius}.png", (x - radius, y - radius, 2 * radius, 2 * radius)), (f"{OWN}/{mode}/gear_{gear}_{{}}.png", (*gears_at, 4 * width, height)),
-                window, needles, dials=DIALS, **more)
+                (f"{OWN}/{mode}/limit{limit[2]}.png", limit), (f"{OWN}/{mode}/gear_{gear}_{{}}.png", (*gears_at, 4 * width, height)),
+                window, doors, needles=needles | stops(OWN, mode, fans["speed"], RESTS["speed"]), dials=DIALS, **more)
 
 
 def full_face(mode):
     return face(mode, FULL_COUNTERS, FULL_FANS, FULL_LAMPS, FULL_TURNS, FULL_LIMIT, "full", FULL_GEARS,
-                window(mode, MEDALLION), brake=(f"{OWN}/brake.png", BRAKE))
+                window(mode, FULL_WINDOW), FULL_DOORS)
 
 
 def panel_face(mode):
-    return face(mode, PANEL_COUNTERS, PANEL_FANS, PANEL_LAMPS, PANEL_TURNS, PANEL_LIMIT, "panel", PANEL_GEARS, window(mode, PANEL_WINDOW, "panel/"))
+    return face(mode, PANEL_COUNTERS, PANEL_FANS, PANEL_LAMPS, PANEL_TURNS, PANEL_LIMIT, "panel", PANEL_GEARS, window(mode, PANEL_WINDOW, "panel/"), PANEL_DOORS)
 
 
 def main(maker, chrome):

@@ -8,10 +8,10 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LIBRARY = ROOT / "build" / "extras.dll"
 TRIP, TIME, TEMPERATURE, POWER, CHARGING, ROAD, HORIZON = range(50101, 50108)
-DOOR_CAR = 50110
-DIALS, HORIZON_BALL, USING_COLUMN, CHARGING_COLUMN, BATTERY_COLUMN, DISTANCE_TAPE, DISTANCE_PULSE, PHOSPHOR, BATTERY_PICTURES = range(50121, 50130)
+DOOR_CAR, BRAKE_LIGHT, SECOND_COLOUR, THIRD_COLOUR = range(50110, 50114)
+DIALS, HORIZON_BALL, USING_COLUMN, CHARGING_COLUMN, BATTERY_COLUMN, DISTANCE_TAPE, DISTANCE_PULSE, PHOSPHOR, BATTERY_PICTURES, LIMIT_MARK = range(50121, 50131)
 FIRST_SLIDER_WINDOW = 110131
-SPEED_NEEDLE, POWER_NEEDLE, BATTERY_NEEDLE, TEMPERATURE_NEEDLE, HOUR_HAND, MINUTE_HAND, RADAR_BEAM, LIMIT_STOP, LIT_STOP = range(90101, 90110)
+SPEED_NEEDLE, POWER_NEEDLE, BATTERY_NEEDLE, TEMPERATURE_NEEDLE, HOUR_HAND, MINUTE_HAND, RADAR_BEAM, LIMIT_STOP, LIT_STOP, DISTANCE_NEEDLE = range(90101, 90111)
 MAKERS_OWN = 50001
 LEFT_FRONT_DOOR, TRUNK = 50035, 50040
 OWN_LEFT_FRONT, OWN_RIGHT_FRONT, OWN_LEFT_BACK, OWN_RIGHT_BACK, OWN_TRUNK, OWN_HOOD, DISTANCE = range(50141, 50148)
@@ -21,6 +21,8 @@ DISTANCE_NUMBER, NUMBER_WINDOW = 50291, 110120
 NIGHT_PICTURES, DOORS_STAY, NIGHT_NEEDLES = 50108, 50109, 20
 MAKERS_LIMIT_SIGN, LIMIT_WINDOW = 50038, 110118
 LEFT_FRONT_IS_OPEN, TRUNK_IS_OPEN = 0x80, 0x08
+BRAKING = 0x04
+OTHER_LAMPS = 0xFF - BRAKING
 PARK, REVERSE, NEUTRAL, DRIVE = 1, 2, 3, 4
 P = ctypes.c_void_p
 
@@ -105,12 +107,13 @@ class Helper:
         self.moves += 1
         self.places[part] = Place(*(getattr(place[0], name) for name, _ in Place._fields_))
 
-    def car(self, gear=DRIVE, power=0, trip=0, temperature=0, new=1, after=0.1, speed=0, battery=0, left=0, miles=0, doors=0, odometer=0, limit=0, distance=0):
+    def car(self, gear=DRIVE, power=0, trip=0, temperature=0, new=1, after=0.1, speed=0, battery=0, left=0, miles=0, doors=0, odometer=0, limit=0, distance=0, lamps=0):
         self.seconds += after
         car = bytearray(160)
         car[0] = new
         car[0x41] = battery
         car[0x30] = doors
+        car[0x18] = lamps
         for offset, number in ((0x08, speed), (0x14, power), (0x1C, gear), (0x24, left), (0x28, trip), (0x2C, odometer), (0x3C, miles), (0x34, limit), (0x48, distance)):
             struct.pack_into("<i", car, offset, number)
         struct.pack_into("<b", car, 0x5C, temperature)
@@ -263,6 +266,13 @@ class Extras(Helper, unittest.TestCase):
         self.settle(distance=3)
         self.assertEqual(3, self.lit().count(255))
 
+    def test_the_brake_light_burns_as_long_as_the_car_brakes(self):
+        """The other lamps lie in the same byte, and the maker's program shows those by itself."""
+        self.assertTrue(self.open(BRAKE_LIGHT))
+        for lamps, burns in ((OTHER_LAMPS, False), (BRAKING, True), (BRAKING | OTHER_LAMPS, True), (0, False)):
+            self.car(lamps=lamps)
+            self.assertEqual(burns, self.visible[BRAKE_LIGHT], lamps)
+
     def test_doors_with_a_place_of_their_own_leave_the_distance_alone(self):
         self.open(DOORS_STAY, DOOR_CAR, OWN_LEFT_FRONT, OWN_TRUNK, DISTANCE, *DISTANCE_MARKS)
         for doors, open_ones in ((0, set()), (LEFT_FRONT_IS_OPEN, {OWN_LEFT_FRONT}), (LEFT_FRONT_IS_OPEN | TRUNK_IS_OPEN, {OWN_LEFT_FRONT, OWN_TRUNK}), (TRUNK_IS_OPEN, {OWN_TRUNK}), (0, set())):
@@ -303,6 +313,22 @@ class Extras(Helper, unittest.TestCase):
         self.car(speed=200, limit=100)
         self.assertFalse(self.visible[LIT_STOP], "no warning about a limit that nobody sees")
 
+    def test_a_mark_slides_to_where_the_stop_would_be_on_a_straight_scale(self):
+        """The strip is twice as wide as the scale and holds the mark in its middle."""
+        window = self.window_of(LIMIT_MARK)
+        self.open(*self.slide_sideways(LIMIT_MARK, 240, 480), MAKERS_LIMIT_SIGN, LIMIT_WINDOW)
+        self.settle(limit=50)
+        self.assertFalse(self.visible[window], "the maker's program shows no limit")
+        self.visible[MAKERS_LIMIT_SIGN] = True
+        for limit in (50, 130):
+            self.settle(limit=limit)
+            self.assertEqual((True, limit + 4), (self.visible[window], 240 + self.places[LIMIT_MARK].left))
+        self.car(limit=50, after=0.02)
+        self.assertTrue(54 < 240 + self.places[LIMIT_MARK].left < 134, "it glides")
+        self.visible[MAKERS_LIMIT_SIGN] = False
+        self.car()
+        self.assertFalse(self.visible[window])
+
     def test_at_night_the_stop_gives_way_to_its_twin(self):
         twin = LIMIT_STOP + NIGHT_NEEDLES
         self.open_with_night_pictures(SPEED_NEEDLE, LIMIT_STOP, twin, MAKERS_LIMIT_SIGN, LIMIT_WINDOW)
@@ -325,6 +351,38 @@ class Extras(Helper, unittest.TestCase):
         for distance, tape, pulse in ((1, 0, -60), (4, -30, -30), (7, -60, 0)):
             self.settle(distance=distance)
             self.assertEqual((tape, pulse), (self.places[DISTANCE_TAPE].left, self.places[DISTANCE_PULSE].left), distance)
+
+    def test_a_hand_points_to_the_distance_once_the_car_has_sent_one(self):
+        self.open(DISTANCE, DISTANCE_NEEDLE)
+        self.car(distance=0)
+        self.assertFalse(self.visible[DISTANCE_NEEDLE])
+        for distance, angle in ((1, 0), (4, 120), (7, 240)):
+            self.settle(distance=distance)
+            self.assertEqual((True, angle), (self.visible[DISTANCE_NEEDLE], self.angle[DISTANCE_NEEDLE]))
+        self.car(distance=1, after=0.02)
+        self.assertTrue(0 < self.angle[DISTANCE_NEEDLE] < 240, "it glides")
+
+    def test_at_night_the_hand_for_the_distance_gives_way_to_its_twin(self):
+        twin = DISTANCE_NEEDLE + NIGHT_NEEDLES
+        self.open_with_night_pictures(DISTANCE, DISTANCE_NEEDLE, twin)
+        self.settle(distance=4)
+        self.light(True)
+        self.car(distance=4)
+        self.assertEqual((False, True, 120), (self.visible[DISTANCE_NEEDLE], self.visible[twin], self.angle[twin]))
+
+    def test_the_neon_goes_through_its_three_colours(self):
+        """The second and the third colour lie over the first. Changing big pictures costs time, so they change in few steps."""
+        self.assertTrue(self.open(SECOND_COLOUR, THIRD_COLOUR))
+        strength = lambda part: self.alpha[part] if self.visible[part] else 0
+        self.seconds, seen = 240.0, []
+        for _ in range(1200):
+            self.car(after=0.02)
+            seen.append((strength(SECOND_COLOUR), strength(THIRD_COLOUR)))
+        for at, colours in ((1, (0, 0)), (9, (255, 0)), (17, (0, 255))):
+            self.assertEqual(colours, seen[at * 50], at)
+        steps = [max(abs(after - before) for before, after in zip(first, second)) for first, second in zip(seen, seen[1:]) if first != second and (0, 255) != second]
+        self.assertLessEqual(max(steps), 17, "no jump that can be seen")
+        self.assertLess(len(steps), 60)
 
     def test_a_tape_that_is_higher_than_its_window_slides_upwards(self):
         self.open(*self.slide(DISTANCE_TAPE, 100, 160))

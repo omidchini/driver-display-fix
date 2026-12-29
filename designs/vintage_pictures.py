@@ -152,37 +152,6 @@ def needle(reach, hub):
                f'<circle cx="{middle[0]}" cy="{middle[1]}" r="{hub - 1}" fill="#0a0a0b"/><circle cx="{middle[0]}" cy="{middle[1]}" r="{hub - 4}" fill="url(#cap)"/>')
 
 
-def stop_size(radius):
-    """How far the stop reaches from the hub, and half its width."""
-    return round(radius * 1.08), round(radius * .1)
-
-
-def stop_arm(colours):
-    """Tapers like the needle, whose edge arrives in the middle. For a dial with a radius of 192, like all of the stop."""
-    return f'<path d="M-1.2 -190H7.2L4.6 -162Q3 -159.5 1.4 -162L.2 -166Z" {colours}/>'
-
-
-def stop_picture(radius, shapes, drawn):
-    reach, half = stop_size(radius)
-    return svg(2 * half, reach + 2, f'{shapes}<g transform="translate({half} {reach}) scale({radius / 192:.4f})">{drawn}</g>')
-
-
-def needle_stop(radius, theme):
-    """A clamp on the rim holds an arm in the colour of the needle. Its cap is the one of the hub."""
-    dark = ' style="filter:brightness(.45)"' if theme["glow"] else ""
-    return stop_picture(radius, f"{shared_shapes(theme)}<defs>{CAP}</defs>",
-                        f"""<g transform="translate(2 3)" opacity=".45">{stop_arm('fill="#000"')}</g>""" + stop_arm(f'fill="{NEEDLE}"')
-                        + '<path d="M-9 -203H15V-181Q3 -176 -9 -181Z" fill="url(#chrome)" stroke="#2a2622"/><circle cx="3" cy="-191" r="6.6" fill="#0a0a0b"/>'
-                        f'<circle cx="3" cy="-191" r="5.5" fill="url(#cap)"{dark}/>')
-
-
-def shining_stop(radius):
-    """Lies over the arm. The clamp above it stays free."""
-    return stop_picture(radius, '<defs><filter id="shine" x="-300%" y="-100%" width="700%" height="300%"><feGaussianBlur stdDeviation="3.2"/></filter>'
-                        '<clipPath id="below"><rect x="-30" y="-180" width="60" height="180"/></clipPath></defs>',
-                        f"""<g clip-path="url(#below)"><g filter="url(#shine)">{stop_arm('fill="#ff2a18" stroke="#ff2a18" stroke-width="7"')}</g>{stop_arm('fill="#ff8a6c"')}</g>""")
-
-
 def lit_strip(signs, width, height):
     """The numbers of a wheel with a red lamp inside."""
     high = height * len(signs)
@@ -196,7 +165,7 @@ def lit_strip(signs, width, height):
 
 def strip(signs, width, height, colour, face=""):
     """The numbers of one wheel below each other, each as high as the window they roll behind."""
-    if face == "lit":
+    if face == "red":
         return lit_strip(signs, width, height)
     ink = "#111" if face else colour
     return svg(width, height * len(signs), f'<rect width="{width}" height="{height * len(signs)}" fill="#000"/><rect x=".7" width="{width - 1.4}" '
@@ -209,10 +178,6 @@ def roundness(width, height):
     dark = "".join(f'<stop offset="{at}" stop-color="#000" stop-opacity="{share}"/>' for at, share in ((0, .8), (.28, .16), (.5, 0), (.72, .16), (1, .8)))
     return svg(width, height, f'<defs><linearGradient id="round" x1="0" y1="0" x2="0" y2="1">{dark}</linearGradient></defs>'
                f'<rect width="{width}" height="{height}" fill="url(#round)"/>')
-
-
-def glyph(sign, width, height, colour):
-    return svg(width, height, written(sign, (width / 2, height / 2), height, colour, thickness=12))
 
 
 def frame(left, top, width, height):
@@ -238,6 +203,7 @@ SYMBOLS = {
     "high": (LAMP + '<path d="M5 7H17M4 13H16M4 19H16M5 25H17"/>', BLUE),
     "fog": (f'<g transform="translate(48 0) scale(-1 1)">{LAMP}</g><path d="M31 7H43M32 13H44M32 19H44M31 25H43M37 3C34 7 40 11 37 16C34 21 40 25 37 29"/>', AMBER),
     "hold": ('<circle cx="24" cy="16" r="10.500"/><path d="M20.500 11.500V20.500M27.500 11.500V20.500M20.500 16H27.500M9.500 6C5.500 12 5.500 20 9.500 26M38.500 6C42.500 12 42.500 20 38.500 26"/>', GREEN),
+    "brake": ('<circle cx="24" cy="16" r="10.500"/><circle cx="24" cy="16" r="3" fill="currentColor"/><path d="M9.500 6C5.500 12 5.500 20 9.500 26M38.500 6C42.500 12 42.500 20 38.500 26"/>', RED),
     "belt": ('<circle cx="24" cy="7" r="5"/><path d="M12 30V23C12 17 16 15 24 15C32 15 36 17 36 23V30M34 13L15 30"/>', RED),
     "wheel": ('<circle cx="24" cy="16" r="13"/><path d="M12 14C18 11 30 11 36 14M24 18V28M20 13L22 18H26L28 13"/>', BLUE),
     "left": ('<path d="M4 16L20 4V11H44V21H20V28Z" fill="currentColor"/>', GREEN),
