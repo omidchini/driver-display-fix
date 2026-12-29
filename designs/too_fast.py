@@ -6,6 +6,10 @@ RED_NUMBERS = "red"
 DRAWN_FOR, ARM = 192, "M-1.2 -190H7.2L4.6 -162Q3 -159.5 1.4 -162L.2 -166Z"
 
 
+# In km/h, above the highest limit the helper takes for one.
+HIGHEST_STOP = 154
+
+
 def stop_size(radius):
     """How far the stop reaches from the hub, and half its width."""
     return round(radius * 1.08), round(radius * .1)

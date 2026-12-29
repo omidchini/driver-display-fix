@@ -45,6 +45,8 @@ static const double SECONDS_FOR_ALL_COLOURS = 24;
 static const int STEPS_TO_A_COLOUR = 16;
 /* The display shows about 1 km/h more than the car. Once lit, the warning stays a little longer, so that it does not flicker. */
 static const int TOO_FAST_FROM = 4, TOO_FAST_UNTIL = 3;
+/* No road has a higher one. For a road without a limit the car has a value above this. */
+static const int HIGHEST_LIMIT = 150;
 static const double GLIDE_SECONDS = 0.15, CLOSE_IN_DEGREES = 0.1, CLOSE_IN_POINTS = 0.5;
 static const struct dial SPEED_DIAL = {0, 0, 240, 0, 240}, POWER_DIAL = {-84, 0, 84, -70, 170}, BATTERY_DIAL = {0, 0, 100, 0, -110},
                          TEMPERATURE_DIAL = {-20, -20, 40, 0, -110}, DISTANCE_DIAL = {1, 1, 7, 0, 240};
@@ -192,20 +194,26 @@ static double angle_on(const struct dial *dial, double value) {
     return dial->up * share_of(value, dial->rest, dial->highest) + dial->down * share_of(-value, -dial->rest, -dial->lowest);
 }
 
+/* The interface draws a needle anew even if it is turned to where it stands. Its twin for the night has not been turned before. */
+static void turn(const struct maker *maker, struct needle *needle, double angle) {
+    if (needle->turned == needle->part && needle->angle == angle) return;
+    needle->turned = needle->part;
+    needle->angle = angle;
+    maker->turn_needle(needle->part, (float)angle);
+}
+
 static void show_needle(const struct maker *maker, struct needle *needle, double value, double gap, bool running) {
     if (!needle->part) return;
     double angle = angle_on(&needle->dial, value);
-    needle->angle = running ? nearer(needle->angle, angle, CLOSE_IN_DEGREES, gap, GLIDE_SECONDS) : angle;
-    maker->turn_needle(needle->part, (float)needle->angle);
+    turn(maker, needle, running ? nearer(needle->angle, angle, CLOSE_IN_DEGREES, gap, GLIDE_SECONDS) : angle);
 }
 
 /* A hand goes on past the full round, never back. */
 static void show_hand(const struct maker *maker, struct needle *hand, double angle, double gap, bool running) {
     if (!hand->part) return;
     if (angle < hand->angle) angle += FULL_ROUND;
-    hand->angle = running ? nearer(hand->angle, angle, CLOSE_IN_DEGREES, gap, GLIDE_SECONDS) : angle;
-    if (hand->angle >= FULL_ROUND) hand->angle -= FULL_ROUND;
-    maker->turn_needle(hand->part, (float)hand->angle);
+    double next = running ? nearer(hand->angle, angle, CLOSE_IN_DEGREES, gap, GLIDE_SECONDS) : angle;
+    turn(maker, hand, next >= FULL_ROUND ? next - FULL_ROUND : next);
 }
 
 static void show_needles(struct extras *extras, const struct maker *maker, const uint8_t *car, double gap) {
@@ -389,9 +397,10 @@ static void show_distance(struct extras *extras, const struct maker *maker, cons
 /* The maker's program shows and hides the sign, the wheels stand inside it. */
 static void show_speed_limit(struct extras *extras, const struct maker *maker, int limit, int speed, double gap) {
     if (!extras->makers_limit_sign || !extras->limit_window) return;
-    if (limit) extras->limit = limit;
+    bool has_limit = limit <= HIGHEST_LIMIT;
+    if (limit && has_limit) extras->limit = limit;
     roll(&extras->speed_limit, &SPEED_LIMIT, maker, extras->limit, gap);
-    bool visible = maker->is_visible(extras->makers_limit_sign);
+    bool visible = has_limit && maker->is_visible(extras->makers_limit_sign);
     set_shown(maker, extras->limit_window, visible);
     extras->too_fast = visible && limit && speed - limit >= (extras->too_fast ? TOO_FAST_UNTIL : TOO_FAST_FROM);
     show_needle(maker, &extras->limit_stop, extras->limit + TOO_FAST_FROM, gap, extras->running);

@@ -57,7 +57,7 @@ Facts only: what is, and why; no history of how it got there.
 | `designs/tubes.py` | The look with glowing number tubes, after laboratory instruments of the 1970s, with the font Saira |
 | `designs/atlas.py` | The look after old star charts, with the font EB Garamond |
 | `designs/jukebox.py` | The look after jukeboxes of the 1950s, with the fonts Rokkitt and Josefin Sans |
-| `designs/chronograph.py` | The look with three steel watches on a wooden table, with the fonts Josefin Sans and Saira |
+| `designs/chronograph.py` | The look with three steel watches on leather, with the fonts Josefin Sans and Saira |
 | `designs/bridge.py` | The look after the wheelhouse of an old ship, with the fonts EB Garamond and Josefin Sans |
 | `designs/digital.py` | The look after digital dashboards of the 1980s, with the font Saira |
 | `designs/assembly.py`, `drawing.py` | What all of them share: putting the screens together, and drawing |
@@ -113,7 +113,7 @@ confirmed with a recording from this car.
 - **Battery:** a straight line through the range, from 1.7 % at 0 miles to 100 % at the full range. The owner writes one reading of the car into `battery.txt` beside the starter library, such as
   `72 % 388 km`, and `full_range_from` works out the full range from it. Without the file, or if it cannot be right (below 20 %, or a full range outside 100 to 600 miles), `FULL_RANGE_MILES` holds. Fitted to 145 readings of one
   car (110 to 269 miles, 33 to 80 %): right for 100 of them, never more than 1 point off for the others. The full range differs from
-  car to car and falls as the battery ages.
+  car to car, drifts by about 1 % within days, and falls as the battery ages. It does not depend on how the car is driven: the car sends its rated range, which assumes a fixed consumption.
 - **Power:** from mass, rolling, air and the change of speed. The speed comes in whole km/h, so both the speed and its change are
   smoothed; otherwise the needle jumps at every step. The constants fit one car. The dial's numbers are the controller's
   steps, not kilowatts.
@@ -137,8 +137,6 @@ shows the maker's screens and writes `not_changed.txt` beside itself, once, with
 The panel refreshes 60 times a second (`m_DsiFps` in the display's `/misc/config.ini`). The interface's timers count in steps of 10 ms.
 The controller sends the speed about 10 times a second and the rest about once.
 
-- **Memory is short:** Linux has 52 MB, and 22 MB of it were free with one look running. Pictures lie apart, in 45 MB of their own. When memory runs out, the display reads its programs from its storage again and again: it stutters, first
-  beside the phone, and in the end it hangs. So the starter copies nothing it does not need, and starts other programs without a copy of the interface (`start_program`), which a full memory refuses.
 - **Threads:** the values arrive on a thread of their own. The starter only copies them there (`keep_newest`), and moves everything from a timer
   of the open screen, every 20 ms (`TICK_MILLISECONDS`). That timer runs on the thread that draws. Never call the maker while holding our lock.
 - **Movement follows the clock, not the ticks**, so a late tick costs smoothness and never a wrong value.
@@ -150,9 +148,37 @@ The controller sends the speed about 10 times a second and the rest about once.
 - **The speed limit** has two parts: the maker's program shows and hides its own sign, and the helper shows the wheels inside it while the sign is visible.
 - **Too fast:** from 4 km/h over the limit, every look in `designs/` warns (`TOO_FAST_FROM` in `helper/extras.c`), and it stops at 2 km/h over, so that it does not flicker. The display shows about 1 km/h more than
   the car. Only a limit that is on the screen counts. How reliable the limit is that the car sends has not been checked.
+  A limit above 150 (`HIGHEST_LIMIT`) means a road without one: Tesla's data is said to hold 155 there. No recording of it yet.
 - **Numbers fill their window:** battery and speed limit show a leading 0, power and outside temperature a plus or a minus.
 - **The power** in digits is the dial's steps, as on the needle, not kilowatts.
-- **Measured in the demo**, with everything moving at once: 20 to 24 pictures a second. The thread that draws took about 60 % of one core, so drawing itself is the likely limit.
+- **Measured in the demo**, with everything moving at once: 20 to 24 pictures a second on the wide screen.
+
+## Limits: memory and drawing
+
+The display is a small machine. A look that ignores this stutters, first beside the phone, and in the end the display hangs until its power is cut. **Before adding anything that moves, read this.**
+
+| What | How much there is | What uses it |
+|---|---|---|
+| Linux's memory | 52 MB. With `deco` on both screens, 12 MB stay available | Programs, needles, links, and everything our helper keeps |
+| Memory for pictures | 45 MB of its own | Every picture of an open screen, unpacked, 4 bytes for each point: 10 to 17 MB for a wide screen, 2.5 to 5 MB for the narrow one |
+| The thread that draws | One core | All movement. In the demo, `deco` takes about half of it on the narrow screen |
+
+- **The wide screen stays in memory behind the narrow one**, so beside the phone both count.
+- **When Linux's memory runs out**, the display reads its programs from its storage again and again. Below about 8 MB available it gets tight.
+- **A needle costs its whole area**, 4 bytes for each point of the part, however thin it is, and all of it is drawn anew whenever the needle is turned, even to where it stands. A round area with a radius of 400 points takes 2.5 MB.
+  So a part is only as large as the needle's way (`way_of` in `designs/round_window.py`; the stop needs the dial only up to the highest limit), and the helper turns a needle only if its angle changes, and only on the screen that shows (`is_open`).
+- **Strips and bars are cheaper:** they are pictures that move, and nothing is turned. The looks without needles need the least memory.
+- **Links take memory too**, so the starter makes one for a whole folder where it can, about 120 for a look, and clears those of the look before.
+- **Starting programs:** a copy of the interface needs memory that may be missing. `start_program` lends the interface's memory to the new program instead.
+
+**For a new look, this means:**
+
+1. Few parts that move, and small ones. One large needle for the speed, small dials for the rest. No second large needle for show.
+2. Give every needle its dial in `Dials`, so that its area can be cut to its way.
+3. Nothing that moves all the time, or only something small: it is drawn even while the car stands.
+4. Large pictures over the background, like the neon of `jukebox`, change only in a few steps.
+5. A test keeps the needles of a screen below 4 MB, and below 2 MB beside the phone.
+6. Try it with `demo` on the display, on the wide screen and beside the phone, and read `MemAvailable` in `/proc/meminfo` after a few changes of the look.
 
 ## Starting from the stick
 
@@ -177,7 +203,7 @@ and `ownScreens`, on the stick, which only our program reads. Before any screen 
 3. A link for each of our files, over the maker's of the same name, folders as in step 1.
 
 If one screen of the maker is not the expected one, none is changed, and the folder shows the maker's look. `tests/test_changes.py` puts every built look together this way on the PC and compares it with the original.
-Whether the interface accepts a folder that is empty until our library has started has not been tried on the display. It asks for each file only when it needs it, so it should.
+The interface accepts a folder that is empty until our library has started, because it asks for each file only when it needs it. Tried on the display.
 
 ## The package for a release
 
@@ -276,14 +302,14 @@ our own that the helper fills (`add` with `Power` and `Charging`).
 - The brake light is a round lamp with a brake disc wherever it stands among round lamps, in the same colour as the symbol of the seat belt. The word BRAKE stands in `cockpit`, whose lamps are square, and on the
   wide screens of `vintage` and `jukebox`, where it stands alone.
 - In `chronograph`, only a value with a hand has a dial. The others stand in windows like the date on a watch.
-- The neon of `jukebox` changes its colour (`Neon1`, `Neon2`). These are large pictures; whether they cost the other movements smoothness has not been measured on the display.
+- The neon of `jukebox` changes its colour (`Neon1`, `Neon2`). These are large pictures. In the car it ran smoothly on both screens.
 - Everything in a window is drawn around (0, 0) with a radius of 100, and scaled to the window of each screen.
 - The narrow screen changes to the night with the car: `dress_for_the_night` in `assembly.py` lists every picture that differs. The tubes shine the same by day and by night (`any_light`).
-- Radar and oscilloscope never stand still, so the display draws all the time. Whether that costs the other movements smoothness has not been measured on it. The same goes for the many small bars of `digital`.
+- Radar and oscilloscope never stand still, so the display draws all the time. In the demo in the car they ran smoothly, as did the many small bars of `digital`.
 - The fonts EB Garamond, Josefin Sans, Rokkitt and Saira come from Google Fonts under the SIL Open Font License 1.1; each licence lies beside its font and goes into the package.
 - All but `vintage` are drawn in true colours and then mixed a little warmer (`WARMER` in `assembly.py`). That strength has not been compared with the real panel.
 - In `vintage`, the brake light fits only just below the cover of the swipe pages, halfway between the doors and the distance. The maker's own speed limit shows nothing there, but the helper follows it: the limit stands on wheels in a small dial at the edge of the large one. No free font at hand has digits this tall and
-  narrow, so `vintage_lettering.py` draws them line by line. The wood grain is a photo without its light and shadow. `bridge`, `tubes` and `chronograph` use it too, each in its own shade (`walnut`).
+  narrow, so `vintage_lettering.py` draws them line by line. The wood grain is a photo without its light and shadow. `bridge` and `tubes` use it too, each in its own shade (`walnut`).
 - None of them shows the tire pressures, on purpose.
 - Chrome does not draw every picture exactly alike each time: two builds of the same source differ in about 49 pictures by a few shades.
 
@@ -302,8 +328,8 @@ our own that the helper fills (`add` with `Power` and `Charging`).
 `helper/wheels.c` how many. The clock also needs a hidden part `Time`.
 
 **Doors and following distance:** on the full-width screens the maker's program shows both, with pictures of the same names from our look. The panel has neither, so a look can add
-`DoorCar` with `DoorLeftFront` to `DoorHood`; the helper fills them. The maker shows the distance only while it is being set, but the controller sends it all the time, also parked (command 0x14, byte 5; always 3 in the
-recordings of one car, so a change was never seen). Any screen can show it for good, with any of these parts:
+`DoorCar` with `DoorLeftFront` to `DoorHood`; the helper fills them. The maker shows the distance only while it is being set, but the controller sends it all the time, also parked (command 0x14, byte 5; 3 and 4 were seen
+on one car). Any screen can show it for good, with any of these parts:
 
 - `DistanceMark1` to `DistanceMark7`: the helper lights as many as the distance has steps, one after another.
 - `DistanceTape` slides on with the distance, `DistancePulse` slides back with it (strips, see below). `DistanceNumber` is a counter with one wheel.

@@ -1,5 +1,7 @@
 """The two round windows of a look: one shows the following distance, the other the car with its open doors."""
 import copy
+import itertools
+import math
 from dataclasses import dataclass, field
 
 from PIL import Image
@@ -138,10 +140,21 @@ def trim(windows):
             window.trimmed[number] = left + edges[0], top + edges[1], *small.size
 
 
-def add_needle(group, name, pattern, picture, hub, width, above, below, rests_at=0, low=False):
-    """Its picture stands upright and reaches so far above and below the hub, which lies in the middle of its width. A low one lies under the others."""
+def way_of(width, above, below, first, last):
+    """How far a needle reaches to the left, up, to the right and down from its hub while it turns from one angle to the other."""
+    corners = list(itertools.product((-(width // 2), width - width // 2), (-above, below)))
+    turns = [math.radians(first + (last - first) * step / 360) for step in range(361)]
+    across = [x * math.cos(turn) - y * math.sin(turn) for turn in turns for x, y in corners]
+    down = [x * math.sin(turn) + y * math.cos(turn) for turn in turns for x, y in corners]
+    return tuple(math.ceil(reach) + 1 for reach in (-min(across), -min(down), max(across), max(down)))
+
+
+def add_needle(group, name, pattern, picture, hub, width, above, below, rests_at=0, low=False, turns=None):
+    """Its picture stands upright and reaches so far above and below the hub, which lies in the middle of its width. A low one lies under the others.
+    The display keeps a picture of the whole part in memory, so a part whose turn is known, in degrees, gets only the room for that."""
     part, (x, y) = copy.deepcopy(pattern), hub
+    left, up, right, down = way_of(width, above, below, rests_at, rests_at + turns) if turns else (above,) * 4
     part.update(caption=name, id=NEEDLES[name], pointerPic=picture, pointerSize={"width": width, "height": above + below}, fixedPoint={"x": width // 2, "y": above},
-                rotationPoint={"x": above, "y": above}, startAngle=rests_at, backgroundPic="", visible=name not in WAIT_FOR_THE_HELPER)
-    place(part, x - above, y - above, 2 * above, 2 * above)
+                rotationPoint={"x": left, "y": up}, startAngle=rests_at, backgroundPic="", visible=name not in WAIT_FOR_THE_HELPER)
+    place(part, x - left, y - up, left + right, up + down)
     group[own_key("pointer", name, low)] = part

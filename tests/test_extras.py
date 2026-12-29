@@ -6,6 +6,10 @@ import sys
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "designs"))
+
+from too_fast import HIGHEST_STOP
+
 LIBRARY = ROOT / "build" / "extras.dll"
 TRIP, TIME, TEMPERATURE, POWER, CHARGING, ROAD, HORIZON = range(50101, 50108)
 DOOR_CAR, BRAKE_LIGHT, SECOND_COLOUR, THIRD_COLOUR = range(50110, 50114)
@@ -78,7 +82,7 @@ class Helper:
 
     def open(self, *parts):
         self.visible = dict.fromkeys(parts, False)
-        self.alpha, self.shown, self.angle, self.picture = {}, {}, {}, {}
+        self.alpha, self.shown, self.angle, self.picture, self.turned = {}, {}, {}, {}, []
         value = lambda values, offset, form: struct.unpack(form, ctypes.string_at(values + offset, struct.calcsize(form)))[0]
         self.maker = Maker(*(kind(call) for (_, kind), call in zip(Maker._fields_, (
             lambda screen, part: part if part in self.visible else None,
@@ -90,7 +94,7 @@ class Helper:
             lambda values, which, part: self.shown.__setitem__(part, (which[0].text.decode(), which[0].size, value(values, 0x34, "<i"))),
             lambda values, part: self.shown.__setitem__(part, value(values, 0x28, "<b")),
             lambda values, part: self.shown.__setitem__(part, "time"),
-            lambda part, angle: self.angle.__setitem__(part, round(angle, 1)),
+            self.turn,
             lambda part, text: self.shown.__setitem__(part, text.decode()),
             lambda part: ctypes.addressof(self.written),
             lambda part: self.visible[part],
@@ -106,6 +110,10 @@ class Helper:
     def move(self, part, place):
         self.moves += 1
         self.places[part] = Place(*(getattr(place[0], name) for name, _ in Place._fields_))
+
+    def turn(self, part, angle):
+        self.angle[part] = round(angle, 1)
+        self.turned.append(part)
 
     def car(self, gear=DRIVE, power=0, trip=0, temperature=0, new=1, after=0.1, speed=0, battery=0, left=0, miles=0, doors=0, odometer=0, limit=0, distance=0, lamps=0):
         self.seconds += after
@@ -293,6 +301,30 @@ class Extras(Helper, unittest.TestCase):
         self.visible[MAKERS_LIMIT_SIGN] = False
         self.car()
         self.assertFalse(self.visible[LIMIT_STOP])
+
+    def test_a_needle_that_stands_still_is_not_drawn_again(self):
+        """The interface draws the whole area of a needle anew whenever it is turned, even to where it stands already."""
+        self.open(SPEED_NEEDLE, BATTERY_NEEDLE, LIMIT_STOP, HOUR_HAND, MAKERS_LIMIT_SIGN, LIMIT_WINDOW)
+        self.visible[MAKERS_LIMIT_SIGN] = True
+        self.settle(speed=50, battery=60, limit=100)
+        self.turned.clear()
+        for speed in (60, 70, 80):
+            self.car(speed=speed, battery=60, limit=100, after=0.02)
+        self.assertEqual([SPEED_NEEDLE] * 3, self.turned)
+
+    def test_a_road_without_a_limit_shows_none_and_warns_of_nothing(self):
+        """The car has a value of its own for that, which is higher than any limit."""
+        self.open(SPEED_NEEDLE, LIMIT_STOP, LIT_STOP, MAKERS_LIMIT_SIGN, LIMIT_WINDOW)
+        self.visible[MAKERS_LIMIT_SIGN] = True
+        self.settle(limit=130, speed=200)
+        self.assertEqual([True, True, True], [self.visible[part] for part in (LIMIT_WINDOW, LIMIT_STOP, LIT_STOP)])
+        for none in (155, 255):
+            self.settle(limit=none, speed=200)
+            self.assertEqual([False, False, False], [self.visible[part] for part in (LIMIT_WINDOW, LIMIT_STOP, LIT_STOP)], none)
+            self.assertEqual(134, self.angle[LIMIT_STOP], "it has no room further up")
+
+    def test_the_stop_has_room_for_the_highest_limit(self):
+        self.assertIn(f"HIGHEST_LIMIT = {HIGHEST_STOP - 4};", (ROOT / "helper" / "extras.c").read_text(encoding="utf-8"))
 
     def test_the_stop_turns_on_the_dial_of_the_look(self):
         self.written = MakerString(b"speed 0 240 120", 15)

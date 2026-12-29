@@ -1,5 +1,6 @@
 """What must hold for every look with drawn instruments, and the looks that need nothing beyond it."""
 import itertools
+import math
 import pathlib
 import sys
 import unittest
@@ -15,6 +16,7 @@ from tests.test_look import parts
 from assembly import LAMP_PARTS, MAKERS_DISTANCE
 from looks import NEEDLES
 from round_window import OWN_DOOR_PARTS
+from too_fast import HIGHEST_STOP
 
 OUR_NEEDLES = NEEDLES.keys()
 FULL_SCREENS = "daymode", "nightmode"
@@ -50,8 +52,41 @@ def apart(first, second):
     return any(first[side] + first[side + 2] <= second[side] or second[side] + second[side + 2] <= first[side] for side in (0, 1))
 
 
+def where_it_reaches(needle, first, last):
+    """The edges of everything the picture covers on its way, measured from the upper left corner of the part."""
+    held, hub, size = (needle[key] for key in ("fixedPoint", "rotationPoint", "pointerSize"))
+    corners = list(itertools.product((-held["x"], size["width"] - held["x"]), (-held["y"], size["height"] - held["y"])))
+    reached = [(hub["x"] + x * math.cos(angle) - y * math.sin(angle), hub["y"] + x * math.sin(angle) + y * math.cos(angle))
+               for angle in (math.radians(first + (last - first) * step / 90) for step in range(91)) for x, y in corners]
+    return *map(min, zip(*reached)), *map(max, zip(*reached))
+
+
 class Instruments(test_look.Look):
     stop_lies_low = False
+
+    def test_the_area_of_a_needle_is_as_large_as_its_way_and_no_larger(self):
+        """The display keeps a picture of the whole area in its small memory and draws it anew at every step.
+        The hand for the distance stays inside its round window anyway."""
+        for name in test_look.SCREENS:
+            found = parts(test_look.screen(self.ours, name))
+            words = found["Dials"]["text"].split() if "Dials" in found else []
+            self.assertEqual("SpeedNeedle" in found, "speed" in words and "SpeedNeedle" in self.added[name], name)
+            for dial, lowest, highest, degrees in zip(words[::4], *(map(float, words[at::4]) for at in (1, 2, 3))):
+                ways = {f"{dial.title()}Needle": degrees} | (dict.fromkeys(("LimitStop", "LitStop"), degrees * HIGHEST_STOP / highest) if dial == "speed" else {})
+                for caption, way in ways.items():
+                    if caption not in found or caption == "DistanceNeedle":
+                        continue
+                    needle = found[caption]
+                    width, height = needle["position"]["width"], needle["position"]["height"]
+                    left, top, right, bottom = where_it_reaches(needle, needle["startAngle"], needle["startAngle"] + way)
+                    self.assertTrue(left >= 0 and top >= 0 and right <= width and bottom <= height, (name, caption))
+                    self.assertLess(max(left, top, width - right, height - bottom), 5, (name, caption))
+
+    def test_the_needles_leave_the_display_enough_memory(self):
+        """It has little, and keeps 4 bytes for every point of a needle's area. The twin for the night takes the place of the one for the day."""
+        for name in test_look.SCREENS:
+            needles = [part["position"] for caption, part in parts(test_look.screen(self.ours, name)).items() if caption in OUR_NEEDLES and not caption.endswith("Night")]
+            self.assertLess(sum(4 * place["width"] * place["height"] for place in needles), (4 if name in FULL_SCREENS else 2) << 20, name)
 
     def test_every_needle_lies_above_the_numbers(self):
         for name in test_look.SCREENS:

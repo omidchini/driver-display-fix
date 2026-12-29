@@ -15,6 +15,8 @@ from vintage_pictures import (AMBER, CAP, GREEN, NEEDLE, RED, SYMBOLS, THEMES, a
 
 LOOK, OWN = Look("vintage"), "vintage"
 FIRST_ANGLE, NO_POWER, EMPTY = -120, -50, -125
+# The power is left out: it turns further for driving than for charging, as the helper does without being told.
+DIALS = "speed 0 240 240 battery 0 100 -110 temperature -20 40 -110"
 FULL = {"speed": ((478, 270), 192), "power": ((1122, 270), 192), "temperature": ((132, 296), 96), "battery": ((1468, 296), 96)}
 PANEL = {"speed": ((288, 214), 172), "power": ((488, 430), 68), "battery": ((88, 430), 68)}
 FULL_WOOD, PANEL_WOOD = (8, 8, 1584, 584, 46), (2, 2, 572, 596, 34)
@@ -224,13 +226,13 @@ def round_window(mode, glass, folder=""):
 
 def panel_face(mode):
     return Face(WHEELS.counters(mode, PANEL_COUNTERS), lamps(PANEL_LAMPS, "small", PANEL_LAMP) | lamps(PANEL_TURNS, "turn", TURN),
-                limit(PANEL_LIMIT), gear_box("small", PANEL_GEARS), round_window(mode, PANEL_WINDOW, "panel/"), PANEL_DOORS, needles=needles(PANEL) | stops(OWN, mode, PANEL["speed"], FIRST_ANGLE))
+                limit(PANEL_LIMIT), gear_box("small", PANEL_GEARS), round_window(mode, PANEL_WINDOW, "panel/"), PANEL_DOORS, needles=needles(PANEL) | stops(OWN, mode, PANEL["speed"], FIRST_ANGLE), dials=DIALS)
 
 
 def full_face(mode):
     return Face(WHEELS.counters(mode, FULL_COUNTERS), lamps(FULL_LAMPS, "large", LAMP) | lamps(FULL_TURNS, "turn", TURN),
                 limit(FULL_LIMIT), gear_box("large", FULL_GEARS),
-                round_window(mode, FULL_WINDOW), FULL_DOORS, needles=needles(FULL) | stops(OWN, mode, FULL["speed"], FIRST_ANGLE), brake=(f"{OWN}/brake.png", BRAKE_BOX))
+                round_window(mode, FULL_WINDOW), FULL_DOORS, needles=needles(FULL) | stops(OWN, mode, FULL["speed"], FIRST_ANGLE), dials=DIALS, brake=(f"{OWN}/brake.png", BRAKE_BOX))
 
 
 def main(maker, chrome):

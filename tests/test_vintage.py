@@ -18,7 +18,7 @@ import vintage
 class Vintage(test_instruments.Instruments, unittest.TestCase):
     layer_at = (632, 84)
     ours = ROOT / "build/vintage/ui"
-    added = test_instruments.added({"BatteryNeedle", "SpeedNeedle", "PowerNeedle"} | test_instruments.STOPS, {"DistanceTape"}, full=test_instruments.CLOCK | {"TemperatureNeedle"}, beside_the_phone={"LimitStopNight"})
+    added = test_instruments.added({"BatteryNeedle", "SpeedNeedle", "PowerNeedle", "Dials"} | test_instruments.STOPS, {"DistanceTape"}, full=test_instruments.CLOCK | {"TemperatureNeedle"}, beside_the_phone={"LimitStopNight"})
 
     def test_the_needle_never_covers_the_speed(self):
         """It rests at 120 degrees to the left and ends 120 degrees to the right, so below the hub there is room."""

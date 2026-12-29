@@ -72,10 +72,12 @@ class Preview:
     def needle(self, own, part, angle):
         size, held, turned = part["pointerSize"], part["fixedPoint"], part["rotationPoint"]
         picture = self.picture(part["pointerPic"], (size["width"], size["height"]))
-        upright = Image.new("RGBA", own.size)
-        upright.alpha_composite(picture, (turned["x"] - held["x"], turned["y"] - held["y"]))
+        room = max(size.values()) + max(own.size)
+        upright = Image.new("RGBA", (own.width + 2 * room, own.height + 2 * room))
+        upright.alpha_composite(picture, (room + turned["x"] - held["x"], room + turned["y"] - held["y"]))
         whole = part["startAngle"] + (angle if part["clockwise"] else -angle)
-        own.alpha_composite(upright.rotate(-whole, Image.Resampling.BICUBIC, center=(turned["x"], turned["y"])))
+        there = upright.rotate(-whole, Image.Resampling.BICUBIC, center=(room + turned["x"], room + turned["y"]))
+        own.alpha_composite(there.crop((room, room, room + own.width, room + own.height)))
 
     def text(self, own, part, text, colour):
         pictures = {sign["char"]: sign for sign in part.get("charsetTab", [])}

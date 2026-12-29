@@ -32,7 +32,7 @@ struct extras {
     } doors[6];
     bool doors_stay;
     struct needle {
-        void *part;
+        void *part, *turned;
         double angle;
         /* The degrees it turns from where it rests down to its lowest value and up to its highest. */
         struct dial {

@@ -357,7 +357,7 @@ static bool tick(const char *function, void *listener_in_screen, int id) {
     if (id == TICK) {
         void *screen = (char *)listener_in_screen - LISTENER_IN_SCREEN;
         for (struct open_screen *open = screens; open < screens + 4; open++)
-            if (open->own && open->screen == screen) show_newest(open);
+            if (open->own && open->screen == screen && is_open(screen)) show_newest(open);
         return true;
     }
     bool (*own)(void *, int) = (bool (*)(void *, int))makers_own(function);

@@ -13,7 +13,7 @@ from layout import parts, place, unpack
 from looks import COUNTERS, MAKER, NEEDLES, add, add_counter, add_slider, cover_pages, keep_in_place, own_key, show, signs, silence
 from round_window import RoundWindow, add_needle, trim
 from sidebar import build_sidebar
-from too_fast import RED_NUMBERS, stop_size
+from too_fast import HIGHEST_STOP, RED_NUMBERS, stop_size
 from vintage_pictures import svg
 
 MODES = "Day", "Night"
@@ -140,6 +140,16 @@ def stops(own, mode, dial, rests_at, low=False):
     return {name: Needle(f"{own}/{picture}{radius}.png", 2 * half, reach, 2, centre, rests_at, low) for name, picture in (("LimitStop", f"{mode}/stop"), ("LitStop", "lit_stop"))}
 
 
+def turns_of(dials):
+    """How many degrees each needle turns at most. The stop does not need the whole dial."""
+    words, turns = dials.split(), {}
+    for dial, highest, degrees in zip(words[::4], words[2::4], map(float, words[3::4])):
+        turns[f"{dial.title()}Needle"] = degrees
+        if dial == "speed":
+            turns |= dict.fromkeys(("LimitStop", "LitStop"), degrees * HIGHEST_STOP / float(highest))
+    return turns
+
+
 def clear_makers_pictures(look, own):
     """Pictures the maker's program shows by itself and no look of ours has room for."""
     nothing = Image.new("RGBA", (4, 4))
@@ -170,8 +180,9 @@ def fill_the_same(found, group, face, pattern, needle_pattern, own):
         add_counter(group, name, pattern, counter.box, counter.wheels, counter.front, counter.still, counter.fades)
     if face.dials:
         add(group, "Dials", pattern, (0, 0, 1, 1))["text"] = face.dials
+    turns = turns_of(face.dials)
     for name, needle in face.needles.items():
-        add_needle(group, name, needle_pattern, needle.picture, needle.hub, needle.width, needle.above, needle.below, needle.rests_at, needle.low)
+        add_needle(group, name, needle_pattern, needle.picture, needle.hub, needle.width, needle.above, needle.below, needle.rests_at, needle.low, turns.get(name))
     face.window.add_distance(group, pattern, needle_pattern)
 
 
