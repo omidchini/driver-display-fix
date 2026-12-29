@@ -1,0 +1,139 @@
+"""The round window of a look: it shows the following distance, and the car with its doors while one is open."""
+import copy
+from dataclasses import dataclass, field
+
+from PIL import Image
+
+from layout import place
+from looks import COUNTERS, NEEDLES, WAIT_FOR_THE_HELPER, add, add_counter, add_slider, own_key
+from vintage_pictures import svg
+
+DOORS = "left_front", "right_front", "left_back", "right_back", "hood", "trunk"
+OWN_DOOR_PARTS = {"DoorCar": "car", **{f"Door{door.title().replace('_', '')}": door for door in DOORS}}
+
+
+@dataclass
+class Strip:
+    """Slides behind a window. box is the window, size the whole strip, which starts at the window's upper left corner."""
+    box: tuple
+    size: tuple
+    drawn: str
+    front: str = ""
+
+
+@dataclass
+class Number:
+    """The distance as one wheel of numbers around middle, each sign drawn around (0, 0)."""
+    middle: tuple
+    size: tuple
+    sign: callable
+    fades: bool
+
+
+@dataclass
+class Scene:
+    """Everything is drawn around (0, 0) in a window with a radius of 100. The marks light up one after another, the beam turns.
+    shapes holds the colours the drawings refer to. doors gives each open door over the car."""
+    shapes: str
+    behind: str
+    car: str
+    doors: dict
+    marks: list = field(default_factory=list)
+    strips: dict = field(default_factory=dict)
+    beam: str = ""
+    number: Number = None
+
+
+def in_window(glass, content):
+    (x, y), radius = glass
+    return f'<g transform="translate({x} {y}) scale({radius / 100:.4f})">{content}</g>'
+
+
+class RoundWindow:
+    def __init__(self, look, folder, glass, scene):
+        """glass is the middle and the radius of the window on the screen."""
+        self.look, self.folder, self.glass, self.scene, self.trimmed = look, folder, glass, scene, {}
+
+    def box(self, left=-100, top=-100, width=200, height=200):
+        """Where something drawn around the middle of the window stands on the screen."""
+        (x, y), radius = self.glass
+        first, last = (round(x + left * radius / 100), round(y + top * radius / 100)), (round(x + (left + width) * radius / 100), round(y + (top + height) * radius / 100))
+        return *first, last[0] - first[0], last[1] - first[1]
+
+    def picture(self, name):
+        return f"{self.folder}/window_{name}.png"
+
+    def drawn(self, name, content, box, length=None):
+        """A picture of what lies in the box, or of a strip that begins there."""
+        left, top, width, height = box
+        (x, y), _ = self.glass
+        width, height = length or (width, height)
+        return self.picture(name), width, height, svg(width, height, self.scene.shapes + in_window(((x - left, y - top), self.glass[1]), content))
+
+    def length(self, strip):
+        """A strip is longer than its window in one direction only."""
+        width, height = self.box(*strip.box)[2:]
+        return tuple(size if long == wide else round(long * self.glass[1] / 100) for size, long, wide in zip((width, height), strip.size, strip.box[2:]))
+
+    def number_box(self):
+        (x, y), (width, height) = self.scene.number.middle, self.scene.number.size
+        return self.box(x - width / 2, y - height / 2, width, height)
+
+    def drawings(self):
+        scene, whole = self.scene, self.box()
+        yield self.drawn("behind", scene.behind, whole)
+        yield self.drawn("car", scene.car, whole)
+        for name, content in (*scene.doors.items(), *((f"mark{number}", mark) for number, mark in enumerate(scene.marks, 1))):
+            yield self.drawn(name, content, whole)
+        for name, strip in scene.strips.items():
+            yield self.drawn(name, strip.drawn, self.box(*strip.box), self.length(strip))
+            if strip.front:
+                yield self.drawn(f"{name}_front", strip.front, self.box(*strip.box))
+        if scene.beam:
+            yield self.drawn("beam", scene.beam, whole)
+        if scene.number:
+            signs, (width, height) = COUNTERS["DistanceNumber"][1][0], self.number_box()[2:]
+            scale = self.glass[1] / 100
+            yield self.picture("numbers"), width, height * len(signs), svg(width, height * len(signs), scene.shapes + "".join(
+                f'<g transform="translate({width / 2} {height * (at + .5)}) scale({scale:.4f})">{scene.number.sign(sign)}</g>' for at, sign in enumerate(signs)))
+
+    def add_doors(self, group, pattern):
+        for name, picture in OWN_DOOR_PARTS.items():
+            add(group, name, pattern, self.box(), self.picture(picture))["visible"] = False
+
+    def add_distance(self, group, pattern, needle_pattern):
+        scene = self.scene
+        add(group, "Distance", pattern, self.box(), self.picture("behind"))["visible"] = False
+        for number, box in self.trimmed.items():
+            add(group, f"DistanceMark{number}", pattern, box, self.picture(f"mark{number}"))["visible"] = False
+        for name, strip in scene.strips.items():
+            add_slider(group, name, pattern, self.box(*strip.box), self.picture(name), self.length(strip), self.picture(f"{name}_front") if strip.front else "")
+        if scene.number:
+            box = self.number_box()
+            add_counter(group, "DistanceNumber", pattern, box, [(self.picture("numbers"), 0, box[2])], "", fades=scene.number.fades)
+        if scene.beam:
+            left, top, width, height = self.box()
+            add_needle(group, "RadarBeam", needle_pattern, self.picture("beam"), (left + width // 2, top + height // 2), width, height // 2, height - height // 2)
+
+
+def trim(windows):
+    """The marks are small, and the display draws small pictures faster. By day and by night a mark keeps the same size."""
+    for number in range(1, len(windows[0].scene.marks) + 1):
+        files = [window.look.folder / window.picture(f"mark{number}") for window in windows]
+        drawn = [Image.open(file).convert("RGBA") for file in files]
+        firsts, lasts = zip(*((edges[:2], edges[2:]) for edges in (picture.getbbox() for picture in drawn)))
+        edges = *map(min, zip(*firsts)), *map(max, zip(*lasts))
+        for window, file, picture in zip(windows, files, drawn):
+            left, top, _, _ = window.box()
+            small = picture.crop(edges)
+            small.save(file)
+            window.trimmed[number] = left + edges[0], top + edges[1], *small.size
+
+
+def add_needle(group, name, pattern, picture, hub, width, above, below, rests_at=0):
+    """Its picture stands upright and reaches so far above and below the hub, which lies in the middle of its width."""
+    part, (x, y) = copy.deepcopy(pattern), hub
+    part.update(caption=name, id=NEEDLES[name], pointerPic=picture, pointerSize={"width": width, "height": above + below}, fixedPoint={"x": width // 2, "y": above},
+                rotationPoint={"x": above, "y": above}, startAngle=rests_at, backgroundPic="", visible=name not in WAIT_FOR_THE_HELPER)
+    place(part, x - above, y - above, 2 * above, 2 * above)
+    group[own_key("pointer", name)] = part

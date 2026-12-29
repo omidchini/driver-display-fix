@@ -1,0 +1,259 @@
+"""Puts a look with drawn instruments together. A look says where everything stands and which pictures it shows, the rest is the same for all."""
+import copy
+import itertools
+import pathlib
+import sys
+from dataclasses import dataclass, field
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+
+from PIL import Image
+
+from layout import parts, place, unpack
+from looks import COUNTERS, FILLED_BY_THE_HELPER, MAKER, NEEDLES, add, add_counter, add_slider, cover_pages, keep_in_place, own_key, show, signs, silence
+from round_window import RoundWindow, add_needle, trim
+from sidebar import build_sidebar
+
+MODES = "Day", "Night"
+FULL, PANEL = (1600, 600), (576, 600)
+BRAKE_PART, LAYER_HEIGHT, LAYER_WIDTH = (125, 167), 330, 493
+WARMER = 1, .95, .88
+MAKERS_DISTANCE, DISTANCES = MAKER + "/{}Mode/distance/distance{}.png", range(1, 8)
+DOOR_PARTS = {"TextView_car": "car", "TextView_LF": "left_front", "TextView_LB": "left_back", "TextView_RF": "right_front", "TextView_RB": "right_back",
+              "TextView_H": "hood", "TextView_T": "trunk"}
+LAMP_PARTS = {"TextView_nearLight": "low", "TextView_farLight": "high", "TextView_sideLight": "side", "TextView_rearFogLight": "fog",
+              "TextView_turnLeft": "left", "TextView_turnRight": "right", "TextView_autoDr": "wheel", "TextView_stopSign": "hold", "TextView_seatBelts": "belt"}
+NEVER_SHOWN = ("NightMode/adas/road.png", "DayMode/adas/adas_road.png", "NightMode/adas/light.png", "NightMode/adas/targcar.png",
+               "NightMode/remainmileage_icon.png", "DayMode/remain_iconicon.png", *(f"NightMode/tirepre/{state}{tire}.png" for state in "gr" for tire in "1234"))
+
+
+@dataclass
+class Needle:
+    """Its picture stands upright and reaches so far above and below the hub, which lies in the middle of its width."""
+    picture: str
+    width: int
+    above: int
+    below: int
+    hub: tuple
+    rests_at: float
+
+
+@dataclass
+class Slider:
+    """A strip that slides behind a window. front lies over it."""
+    picture: str
+    box: tuple
+    length: int
+    front: str = ""
+
+
+@dataclass
+class Counter:
+    box: tuple
+    wheels: list
+    front: str
+    still: list
+    fades: bool
+
+
+@dataclass
+class Face:
+    """One screen. Lamps, the speed limit, the gears and the brake light are each a picture and its box."""
+    counters: dict
+    lamps: dict
+    limit: tuple
+    gears: tuple
+    window: RoundWindow
+    needles: dict = field(default_factory=dict)
+    sliders: dict = field(default_factory=dict)
+    dials: str = ""
+    brake: tuple = ()
+
+
+class Wheels:
+    """The counters of a look: sizes gives each kind of wheel its width and height, faces the wheels that look different,
+    and between a sign between two wheels as (which wheel it stands before, sign, share of a wheel's width)."""
+
+    def __init__(self, own, sizes, faces=None, between=None, fades=False):
+        """Wheels that roll have a front that makes them look round, numbers that fade have none."""
+        self.own, self.sizes, self.faces, self.between, self.fades = own, sizes, faces or {}, between or {}, fades
+
+    def gap(self, name, wheel):
+        return round(self.sizes[wheel][0] * self.between[name][2]) if name in self.between else 0
+
+    def place(self, name, middle, wheel):
+        (x, y), (width, height) = middle, self.sizes[wheel]
+        whole = len(COUNTERS[name][1]) * width + self.gap(name, wheel)
+        return wheel, (round(x - whole / 2), round(y - height / 2), whole, height)
+
+    def places(self, **wanted):
+        return {name: self.place(name, middle, wheel) for name, (middle, wheel) in wanted.items()}
+
+    def strips(self, name, wheel):
+        return [(wheel, numbers, self.faces.get(name, {}).get(at, "")) for at, numbers in enumerate(COUNTERS[name][1])]
+
+    def used(self, *groups):
+        """Every strip and every sign between wheels that is needed, as (wheel, numbers, face) and (wheel, sign, width)."""
+        counters = [(name, wheel) for group in groups for name, (wheel, _) in group.items()]
+        return (sorted({strip for name, wheel in counters for strip in self.strips(name, wheel)}),
+                sorted({(wheel, self.between[name][1], self.gap(name, wheel)) for name, wheel in counters if name in self.between}))
+
+    def picture(self, mode, wheel, numbers, face=""):
+        return f"{self.own}/{mode}/{'_'.join(filter(None, (face, wheel, numbers.replace(' ', '_'))))}.png"
+
+    def front(self, width, height):
+        return f"{self.own}/front{width}x{height}.png"
+
+    def fronts(self, *groups):
+        return sorted({box[2:] for group in groups for _, box in group.values()})
+
+    def counters(self, mode, places):
+        found = {}
+        for name, (wheel, box) in places.items():
+            width, gap = self.sizes[wheel][0], self.gap(name, wheel)
+            before, sign = self.between[name][:2] if gap else (len(COUNTERS[name][1]), "")
+            strips = [(self.picture(mode, *used), at * width + (gap if at >= before else 0), width) for at, used in enumerate(self.strips(name, wheel))]
+            found[name] = Counter(box, strips, "" if self.fades else self.front(*box[2:]), [(self.picture(mode, wheel, sign), before * width, gap)] if gap else [], self.fades)
+        return found
+
+
+def clear_makers_pictures(look, own):
+    """Pictures the maker's program shows by itself and no look of ours has room for."""
+    nothing = Image.new("RGBA", (4, 4))
+    for name in NEVER_SHOWN:
+        look.save(nothing, f"{MAKER}/{name}")
+    for car in (look.folder / MAKER / "NightMode/adas/car").glob("*.png"):
+        look.save(nothing, car.relative_to(look.folder))
+    look.save(nothing, nothing_of(own))
+    for mode, steps in itertools.product(MODES, DISTANCES):
+        look.save(nothing, MAKERS_DISTANCE.format(mode, steps))
+    look.cut_covers(own, MODES)
+
+
+def nothing_of(own):
+    return f"{own}/nothing.png"
+
+
+def fill_the_same(found, group, face, pattern, needle_pattern, own):
+    for caption, name in LAMP_PARTS.items():
+        show(found[caption], *face.lamps[name])
+    silence(found["TextView_LimitSpeed"], nothing_of(own))
+    show(found["TextView_LimitSpeed"], *face.limit)
+    for name, slider in face.sliders.items():
+        add_slider(group, name, pattern, slider.box, slider.picture, slider.length, slider.front)
+    for name, counter in face.counters.items():
+        add_counter(group, name, pattern, counter.box, counter.wheels, counter.front, counter.still, counter.fades)
+    if face.dials:
+        add(group, "Dials", pattern, (0, 0, 1, 1))["text"] = face.dials
+    for name, needle in face.needles.items():
+        add_needle(group, name, needle_pattern, needle.picture, needle.hub, needle.width, needle.above, needle.below, needle.rests_at)
+    face.window.add_distance(group, pattern, needle_pattern)
+
+
+def show_gears(part, gears):
+    pictures, box = gears
+    signs(part, {letter: (pictures.format(letter), *box[2:]) for letter in "PRND"})
+    place(part, *box)
+
+
+def dress_for_the_night(screen, group, pattern, look):
+    """One screen serves day and night beside the phone. The helper swaps every picture from a folder "Day" for its twin. A needle gets a second one."""
+    twin = lambda picture: picture.replace("/Day/", "/Night/")
+    differs = lambda picture: "/Day/" in picture and (look.folder / picture).read_bytes() != (look.folder / twin(picture)).read_bytes()
+    shared = {}
+    for part in parts(screen).values():
+        if differs(part.get("backgroundPic") or ""):
+            shared.setdefault(part["backgroundPic"], []).append(str(part["id"]))
+    add(group, "NightPictures", pattern, (0, 0, 1, 1), visible=False)["text"] = " ".join(" ".join((picture, *ids)) for picture, ids in shared.items())
+    for needle in [part for part in group.values() if isinstance(part, dict) and part.get("caption") in NEEDLES and differs(part["pointerPic"])]:
+        name = f"{needle['caption']}Night"
+        group[own_key("pointer", name)] = copy.deepcopy(needle) | {"caption": name, "id": NEEDLES[name], "pointerPic": twin(needle["pointerPic"]), "visible": False}
+
+
+def build_panel(screen, face, needle_pattern, look, own):
+    found = parts(screen)
+    found["Windowads"]["visible"] = False
+    found["TextView_Ready"]["backgroundPic"] = ""
+    for name in ("TextViewSpeedUnit", "TextViewSpeedUintDay", "TextView_remainMileage", "TextView_BatPer",
+                 *(f"TextViewSpeed{count}_{mode}" for count in "123" for mode in MODES)):
+        silence(found[name], nothing_of(own))
+    pictures, box = face.gears
+    show_gears(found["TextView_gearDay"], face.gears)
+    show_gears(found["TextView_gear"], (pictures.replace("/Day/", "/Night/"), box))
+    found["SeekBarBat"].update(backgroundPic=nothing_of(own), progressPic=nothing_of(own))
+    fill_the_same(found, found["Window_driving"], face, copy.deepcopy(found["TextView_BatPer"]), needle_pattern, own)
+    face.window.add_doors(found["Window_driving"], found["TextView_BatPer"])
+    dress_for_the_night(screen, found["Window_driving"], found["TextView_BatPer"], look)
+
+
+def build_full(screen, face, own, mode):
+    found, nothing = parts(screen), nothing_of(own)
+    screen["backgroundPic"] = f"{own}/{mode}/background.png"
+    needle_pattern, readings = copy.deepcopy(found["Pointer_Speed"]), copy.deepcopy(found["TextViewTrip"])
+    for name in ("Pointer_Speed", "CircleBar_Speed", "fix_SpeedBg", "PointerPower", "fix_PowerBg", "fix_PowerBg1", "TextView15", "TextView17", "TextView2", "TextView23",
+                 "TextView21"):
+        found[name]["visible"] = False
+    for name in ("TextView_Road", "TextView_Light", "TextView_Car", "TextView_TarCar", "TextView_Ready"):
+        found[name]["backgroundPic"] = ""
+    for name in ("CircleBarPower", "CircleBarPower1", "SeekBarBat", "SeekBarBat2", "SeekBarBat3"):
+        found[name].update(backgroundPic="", progressPic=nothing)
+    for name in ("TextViewSpeedUnit", "TextViewTrip", "TextViewRemainMileage", "TextViewTotalMileage", "TextViewTime", "TextViewBatLevel", "TextViewTemp",
+                 *(f"TextViewSpeed{count}" for count in "123")):
+        silence(found[name], nothing)
+
+    cover_pages(found, own, mode)
+    show_gears(found["TextViewGear"], face.gears)
+    fill_the_same(found, screen, face, readings, needle_pattern, own)
+    # The helper reads the time for the wheels and hands from this part.
+    add(screen, "Time", readings, (0, 0, 1, 1))
+    for name, part in found["WindowTirpre"].items():
+        if isinstance(part, dict) and "caption" in part:
+            silence(part, nothing)
+            place(part, 0, 0, 1, 1)
+    place(found["TextViewSaveInterval"], 0, 0, 1, 1)
+    fix_doors_and_brake(screen, found, face)
+
+
+def fix_doors_and_brake(screen, found, face):
+    """The maker's program puts the brake light at its own place in its window, so the window moves instead."""
+    picture, (left, top, width, height) = face.brake
+    show(found["TextView_Breaklight"], picture, (*BRAKE_PART, width, height))
+    layer = left - BRAKE_PART[0], top - BRAKE_PART[1]
+    left, top, *size = face.window.box()
+    doors, at = found["WindowDoorStatus"], (left - layer[0], top - layer[1])
+    left_behind = copy.deepcopy(found["TextView_car"]) | {"backgroundPic": ""}
+    for name in [name for name, part in doors.items() if isinstance(part, dict) and "caption" in part]:
+        part = found["Windowads"][name] = doors.pop(name)
+        show(part, face.window.picture(DOOR_PARTS[part["caption"]]), (*at, *size))
+    car = found["TextView_car"]
+    doors[own_key("textview", "DoorCar")] = left_behind
+    car.update(caption="DoorCar", id=FILLED_BY_THE_HELPER["DoorCar"], visible=False)
+    keep_in_place(screen, found["Windowads"])
+    place(parts(screen)["FixedLayer"], *layer, min(max(LAYER_WIDTH, at[0] + size[0]), FULL[0] - layer[0]), max(LAYER_HEIGHT, at[1] + size[1]))
+
+
+def make_warmer(look, own):
+    """The panel shows green and blue too strong. Pictures mixed this way look in the car as they were drawn."""
+    for picture in (*(look.folder / own).rglob("*.png"), *(look.folder / MAKER / f"{mode}Mode/P3.png" for mode in MODES)):
+        with Image.open(picture) as drawn:
+            bands = drawn.convert("RGBA").split()
+        mixed = [band.point([round(value * share) for value in range(256)]) for band, share in zip(bands, WARMER)]
+        Image.merge("RGBA", (*mixed, bands[3])).save(picture)
+
+
+def build(look, own, maker, chrome, drawings, full, panel, warmer=False):
+    """full gives the face of the wide screens by mode, and panel the one of the screen beside the phone."""
+    windows = [list(dict.fromkeys(face(mode).window for mode in MODES)) for face in (panel, full)]
+
+    def draw():
+        look.draw_all(chrome, itertools.chain(drawings(), *(window.drawings() for pair in windows for window in pair)))
+        for pair in windows:
+            trim(pair)
+        if warmer:
+            make_warmer(look, own)
+        clear_makers_pictures(look, own)
+
+    needle_pattern = parts(unpack(pathlib.Path(maker, "daymode.ftu").read_bytes()))["Pointer_Speed"]
+    look.build(maker, draw, {"phonelink": lambda screen: build_panel(screen, panel("Day"), needle_pattern, look, own),
+                             **{f"{mode.lower()}mode": lambda screen, mode=mode: build_full(screen, full(mode), own, mode) for mode in MODES},
+                             "navibar": lambda screen: build_sidebar(screen, own)})

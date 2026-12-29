@@ -21,8 +21,8 @@ narrow one beside Android Auto or CarPlay. [More looks](#what-is-possible) are f
 
 ## What is possible
 
-Four looks, each inspired by the style of a time and drawn from scratch, with no name, logo or picture of a car maker. They show what this display can do; **the looks
-themselves are not included**. Included is a plain one to start from.
+Four looks, each inspired by the style of a time and drawn from scratch, with no name, logo or picture of a car maker. All of them are included, together with a plain one
+to start your own from.
 
 **Wood and round dials, late 1960s**
 
@@ -36,7 +36,7 @@ themselves are not included**. Included is a plain one to start from.
 
 ![Glowing number tubes in brushed metal, by day and by night](docs/number_tubes.webp)
 
-**The plain example, included**
+**The plain example**
 
 ![The plain example look by day and by night, with example values](docs/plain_look.png)
 
@@ -67,11 +67,16 @@ trial only runs in memory, and a restart undoes it.
 | Onlysay, 10 inch | The display this was made on |
 | Displays without a brand name, 10 inch, Linux, 1600 x 600 | Same size, system and number of points, according to [one listing](https://www.amazon.com/2019-2024-2017-2023-Wireless-Bluetooth-Synchronous/dp/B0DGT52DDG) |
 | VERKOKAPPA T3, 9 inch | Its [update guide](https://manuals.plus/m/3c92dc4fba0326f5a1e8342054738d7160c64b9aa44c38ae16622118ade8c137) names the same parts of the system: zkgui, zkos and zkloader |
-| Hansshow F9 and FY9-C, 9 inch, with Linux | Owners [describe](https://teslamotorsclub.com/tmc/threads/hansshow-displays-model-y-all-types-sizes.317377/page-25) update files called UI01 to UI03, and a wrong battery after a car update |
+| Hansshow, 9 inch, with Linux, the version of about 2022 to 2024 | The closest one: an owner [shows](https://teslamotorsclub.com/tmc/threads/hansshow-9%E2%80%9D-screen-update-file.277166/page-5) the same controller version 0.3.25 and the same phone link 1.47.05 |
+| TESERY, 9 inch | Its [update guide](https://www.tesery.com/blogs/tesla-accessories-information/aftermarket-instrument-panel-fix-tesla-model-3-model-y-missing-issue) uses the same system of version numbers |
 
-Displays that run Android are something else, and nothing here works on them. Did you try another one? Please open an issue and say which versions it shows.
+Similar to look at, but with no sign yet that the inside is the same: [VJOYCAR Y3 Linux](https://www.vjoychina.com/product/y3-linux-smart-dashboard-for-tesla/), 8.8 inch, and TESPLUS, 10.25 inch.
 
-**Never load another controller version onto the display.** This project does not need it, and no way back is known.
+Displays that run Android are something else, and nothing here works on them. The same goes for the newer Hansshow F9 and T9: their controller has another name (`HJ01` or `XHY02`). Did you try another one? Please open an issue and say which versions it shows.
+
+**Never load another controller version onto the display.** This project does not need it, and no way back is known. Owners who loaded a file for a slightly different display were
+left with a [dead screen](https://teslamotorsclub.com/tmc/threads/hansshow-displays-model-y-all-types-sizes.317377/page-50). As of 29 December 2026, we found no update by any seller that corrects the values since the
+car updates of late 2026.
 
 ## What you need
 
@@ -132,7 +137,7 @@ adb pull /res/ui captures/display/ui
 adb pull /res/etc/EasyUI.cfg captures/display/EasyUI.cfg
 ```
 
-Keep this folder. The look is built from it.
+Keep this folder. The looks are built from it.
 
 ### 4. Put in your car's range
 
@@ -150,13 +155,18 @@ static const double FULL_RANGE_MILES = 336.2, PERCENT_LEFT_AT_NO_RANGE = 1.7;
 ### 5. Build
 
 ```powershell
-.venv\Scripts\python tools\plain.py captures\display\ui "C:\Program Files\Google\Chrome\Application\chrome.exe"
-.venv\Scripts\python tools\sidebar.py captures\display\ui "C:\Program Files\Google\Chrome\Application\chrome.exe"
+$chrome = "C:\Program Files\Google\Chrome\Application\chrome.exe"
+.venv\Scripts\python designs\vintage.py captures\display\ui $chrome
+.venv\Scripts\python designs\deco.py captures\display\ui $chrome
+.venv\Scripts\python designs\cockpit.py captures\display\ui $chrome
+.venv\Scripts\python designs\tubes.py captures\display\ui $chrome
+.venv\Scripts\python tools\plain.py captures\display\ui $chrome
+.venv\Scripts\python tools\sidebar.py captures\display\ui $chrome
 .venv\Scripts\python tools\build_helper.py captures\display\EasyUI.cfg
 ```
 
-The first line draws the example look, the second the maker's look with the sidebar for choosing. Leave both out if you want to keep the
-maker's look and only correct the values.
+The four lines with `designs` draw the looks from the films. `plain.py` draws the plain example, and `sidebar.py` the maker's look with the sidebar for choosing. Leave out every look you do
+not want, or all of them if you want to keep the maker's look and only correct the values. The display offers six looks at most.
 
 ### 6. Try it without the stick
 
@@ -182,13 +192,14 @@ Compare battery, range and mileage with the car's own screen. If a value is wron
    If it says `GPT`, use another stick or convert it to MBR first. Converting erases it.
 2. In Explorer, right-click the stick, choose **Format** and pick **FAT32**. This erases everything on it, so make sure it is the
    right one.
-3. Copy the files, with your own drive letter in the first line. For the corrected values **and** both looks:
+3. Copy the files, with your own drive letter in the first line. For the corrected values **and** every look
+   you built (`vintage` in the third line is the one to start with):
 
    ```powershell
    $stick = "E:"
    Copy-Item build\stick\* "$stick\" -Recurse
-   Copy-Item build\stick\looks\plain.cfg "$stick\EasyUI.cfg"
-   foreach ($look in "plain", "original") {
+   Copy-Item build\stick\looks\vintage.cfg "$stick\EasyUI.cfg"
+   foreach ($look in (Get-ChildItem build\stick\looks).BaseName) {
        mkdir "$stick\$look"
        Copy-Item "build\$look\ui" "$stick\$look\ui" -Recurse
    }
@@ -245,8 +256,8 @@ longer phone address time.
 - The power value. It moves with the car, but nobody has compared it with the real one.
 - The battery value to the point. On one car it was never more than 1 point off, between 33 and 80 %; below that
   nobody has checked it.
-- The looks in the films on a real display. They pass the tests on the PC, and an earlier version of the one with the wood runs in a car. Whether all of them move as smoothly
-  there is not known yet.
+- The four looks on a real display. They pass the tests on the PC, and an earlier version of the one with the wood runs in a car. Whether all of them move as smoothly
+  there, and whether their colours are right, is not known yet.
 - The plain example look on a real display. It passes the tests on the PC, and the same building blocks run on the display in
   another look.
 - Any display or car other than the one this was made for.
@@ -259,7 +270,6 @@ logos or screens of a car maker.
 
 ## Licence
 
-The code, the plain example and the texts are under the [MIT licence](LICENSE). The films in `docs` only show what is possible; the looks in them are not covered. The font Inter in `fonts` is under the
-[SIL Open Font License 1.1](fonts/OFL.txt). The maker's programs, screens and pictures are not included and not covered.
+The code, the looks, the films and the texts are under the [MIT licence](LICENSE). The fonts in `fonts` are under the SIL Open Font License 1.1: [Inter](fonts/OFL.txt) and [Saira](fonts/saira-OFL.txt). The maker's programs, screens and pictures are not included and not covered.
 
 If something here should not be public, please open an issue.

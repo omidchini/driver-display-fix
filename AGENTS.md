@@ -48,7 +48,13 @@ Facts only: what is, and why; no history of how it got there.
 | `tools/preview.py` | Draws a screen on the PC from its real files with example values |
 | `tools/fill.py` | The same, but lets the real helper fill the screen from the car's values given, such as `speed=87 doors=128`, or `light=night` for the screen beside the phone |
 | `tools/film.py` | Films a look during a made-up trip: doors, distances, driving, braking, day and night. Such a film shows pictures of the maker wherever the look keeps them |
-| `docs/` | Pictures and films for the README. The films show looks that are not in this repository, and nothing of the maker |
+| `designs/vintage.py`, `vintage_pictures.py`, `vintage_lettering.py`, `walnut.jpg` | The look with wood and round dials, after American cars of the late 1960s. Its gears, lamps and colours serve the others too |
+| `designs/deco.py` | The look after Art Deco radios and cinemas of the 1930s |
+| `designs/cockpit.py` | The look after aircraft instruments of the 1950s, with the font Saira |
+| `designs/tubes.py` | The look with glowing number tubes, after laboratory instruments of the 1970s, with the font Saira |
+| `designs/assembly.py`, `drawing.py` | What these four share: putting the screens together, and drawing |
+| `designs/round_window.py`, `scenes.py` | The round window for the following distance and the open doors, and what each look shows in it |
+| `docs/` | Pictures and films for the README, with nothing of the maker in them |
 | `tools/read_values.py` | Shows the values the controller sends, live or from a recording |
 | `tools/find_display.py` | Waits for the display on the network and shows which ways in are open |
 
@@ -190,12 +196,32 @@ miles and the trip in metres, whatever unit is shown.
 once: a background, values written with pictures (`signs`), values written with the font (`text`), hidden parts, and two parts of
 our own that the helper fills (`add` with `Power` and `Charging`).
 
+**The four looks in `designs/`:**
+
+- Every screen has a round window. It shows the following distance, and a car while a door is open. No drawn car stands for one that was built, and that must stay so.
+
+| Look | Following distance | Doors |
+|---|---|---|
+| `vintage` | Drum of a dashboard compass | Car etched into the dial, with a jewel lamp for each door |
+| `deco` | Road that shines from the sun towards the driver | Winged badge whose feathers turn red |
+| `cockpit` | Radar, dimmer at night | Flag windows on a car with a glass roof. Their letters are left out on the narrow screen, where they would be too small |
+| `tubes` | Oscilloscope in amber: the gap between two pulses | Car of thin lines on the same screen |
+
+- Everything in the window is drawn around (0, 0) with a radius of 100, and scaled to the window of each screen.
+- The narrow screen changes to the night with the car: `dress_for_the_night` in `assembly.py` lists every picture that differs. The tubes shine the same by day and by night (`any_light`).
+- Radar and oscilloscope never stand still, so the display draws all the time. Whether that costs the other movements smoothness has not been measured on it.
+- `deco`, `cockpit` and `tubes` are drawn in true colours and then mixed a little warmer (`WARMER` in `assembly.py`). That strength has not been compared with the real panel.
+- In `vintage`, the round window sits above the gears, and the brake light fits only just between it and the cover of the swipe pages. No free font at hand has digits this tall and
+  narrow, so `vintage_lettering.py` draws them line by line. The wood grain is a photo without its light and shadow.
+- None of the four shows the tire pressures, on purpose.
+- Chrome does not draw every picture exactly alike each time: two builds of the same source differ in about 49 pictures by a few shades.
+
 **Making a new look:**
 
 1. Copy `tools/plain.py` to `tools/<name>.py` and use `Look("<name>")` and a folder `<name>/` for its pictures.
 2. Draw every picture as a piece of web page in `drawings()`; Chrome turns them into files.
 3. Place the parts in `build()`. `parts(screen)` gives every part of the maker by name.
-4. Copy the class `Plain` in `tests/test_look.py` for it; `added` names the parts of our own on each screen.
+4. Copy the class `Plain` in `tests/test_look.py` for it; `added` names the parts of our own on each screen. Looks put together with `assembly.py` get their tests from `tests/test_instruments.py`.
 5. Add the sidebar as `plain.py` does: `sidebar_drawings` with your own colours and a tile, so that THEME offers the look, and `build_sidebar`.
 6. Check it with `tools/preview.py`: it needs a file with example values, as `{"TextViewSpeed2": {"visible": true, "text": "48"}}`. With parts the helper fills, `tools/fill.py` is easier.
 7. Run `tools/build_helper.py`, which writes the settings for every built look, then
@@ -246,3 +272,5 @@ They compile the correction, the demo, the needles and wheels, and the themes fo
 - Whether another display or car variant works.
 - Whether Android Auto stays connected on every long drive; on the first one it did.
 - The other versions of the controller, and whether it would accept a changed program.
+- Whether any seller of related displays has an update for the car software of late 2026. None was found by 2026-12-29. The highest controller version found anywhere is 0.3.25 from August 2024, for a
+  9-inch display; the one here calls itself `V0.3.25_1600_600`.
