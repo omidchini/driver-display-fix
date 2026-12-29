@@ -4,7 +4,7 @@
 #include <string.h>
 
 enum { TRIP = 50101, TIME, TEMPERATURE, POWER, CHARGING, ROAD, HORIZON, DOOR_CAR = 50110, DISTANCE = 50147, FIRST_DISTANCE_MARK = 50151, LIMIT_WINDOW = 110118, NUMBER_WINDOW = 110120 };
-enum { DIALS = 50121, HORIZON_BALL, USING_COLUMN, CHARGING_COLUMN, BATTERY_COLUMN, DISTANCE_TAPE, DISTANCE_PULSE, PHOSPHOR, SLIDER_WINDOW_OF_ITS_PART = 110131 - HORIZON_BALL };
+enum { DIALS = 50121, HORIZON_BALL, USING_COLUMN, CHARGING_COLUMN, BATTERY_COLUMN, DISTANCE_TAPE, DISTANCE_PULSE, PHOSPHOR, BATTERY_PICTURES, SLIDER_WINDOW_OF_ITS_PART = 110131 - HORIZON_BALL };
 
 enum {
     CAR_HOLDS_VALUES = 0,
@@ -41,6 +41,12 @@ static const double SECONDS_FOR_A_ROUND = 3, SECONDS_FOR_A_TRACE = 1.8, FAINTEST
 static const double GLIDE_SECONDS = 0.15, CLOSE_IN_DEGREES = 0.1, CLOSE_IN_POINTS = 0.5;
 static const struct dial SPEED_DIAL = {0, 0, 240, 0, 240}, POWER_DIAL = {-84, 0, 84, -70, 170}, BATTERY_DIAL = {0, 0, 100, 0, -110},
                          TEMPERATURE_DIAL = {-20, -20, 40, 0, -110};
+
+/* A row of bars that shine one after another. Bars below zero shine for negative values, beginning in the middle. */
+static const struct row {
+    int first_id, count, below_zero;
+    double step;
+} SPEED_BARS = {50501, 48, 0, 5}, POWER_BARS = {50561, 16, 8, 10.5}, BATTERY_BARS = {50581, 15, 0, 100 / 15.0};
 
 size_t extras_size(void) { return sizeof(struct extras); }
 
@@ -95,6 +101,12 @@ static bool find_slider(struct slider *slider, const struct maker *maker, void *
     return true;
 }
 
+static bool find_bars(struct bars *bars, const struct row *row, const struct maker *maker, void *screen) {
+    bool any = false;
+    for (int i = 0; i < row->count; i++) any |= (bars->marks[i].part = maker->find_part(screen, row->first_id + i)) != NULL;
+    return any;
+}
+
 bool find_extras(struct extras *extras, const struct maker *maker, void *screen) {
     memset(extras, 0, sizeof *extras);
     const struct {
@@ -126,6 +138,10 @@ bool find_extras(struct extras *extras, const struct maker *maker, void *screen)
     any |= find_slider(&extras->distance_tape, maker, screen, DISTANCE_TAPE);
     any |= find_slider(&extras->distance_pulse, maker, screen, DISTANCE_PULSE);
     any |= find_slider(&extras->phosphor, maker, screen, PHOSPHOR);
+    any |= find_slider(&extras->battery_pictures, maker, screen, BATTERY_PICTURES);
+    any |= find_bars(&extras->speed_bars, &SPEED_BARS, maker, screen);
+    any |= find_bars(&extras->power_bars, &POWER_BARS, maker, screen);
+    any |= find_bars(&extras->battery_bars, &BATTERY_BARS, maker, screen);
     for (int i = 0; i < MOST_DISTANCE_STEPS; i++)
         any |= (extras->distance_marks[i].part = maker->find_part(screen, FIRST_DISTANCE_MARK + i)) != NULL;
     if (!any) return false;
@@ -197,12 +213,21 @@ static void slide(const struct maker *maker, struct slider *slider, double share
     put(maker, slider);
 }
 
+/* The strip holds pictures as high as its window, from empty to full. */
+static void show_one_picture(const struct maker *maker, struct slider *slider, double share) {
+    if (!slider->part) return;
+    int height = maker->get_place(slider->window)->height, steps = slider->hidden / height;
+    slider->shown = (int)(share * steps + 0.5) * height;
+    put(maker, slider);
+}
+
 static void show_sliders(struct extras *extras, const struct maker *maker, const uint8_t *car, double gap) {
     int power = read_int(car + CAR_POWER);
     slide(maker, &extras->horizon_ball, share_of(-power, -POWER_LIMIT, CHARGING_LIMIT), gap, extras->running);
     slide(maker, &extras->using_column, share_of(power, 0, POWER_LIMIT), gap, extras->running);
     slide(maker, &extras->charging_column, share_of(power, -CHARGING_LIMIT, 0), gap, extras->running);
     slide(maker, &extras->battery_column, share_of(car[CAR_BATTERY], 0, 100), gap, extras->running);
+    show_one_picture(maker, &extras->battery_pictures, share_of(car[CAR_BATTERY], 0, 100));
 }
 
 static void show_bar(const struct maker *maker, void *part, struct place place, int *shown, int width, bool grows_left) {
@@ -220,6 +245,21 @@ static void show_faded(const struct maker *maker, void *part, double share) {
     if (!part) return;
     maker->set_alpha(part, alpha_of(share));
     maker->set_visible(part, share > 0);
+}
+
+static void light_mark(const struct extras *extras, const struct maker *maker, struct mark *mark, double light) {
+    if (extras->running && light == mark->light) return;
+    show_faded(maker, mark->part, light);
+    mark->light = light;
+}
+
+static void show_bars(struct extras *extras, const struct maker *maker, struct bars *bars, const struct row *row, double value, double gap) {
+    bars->shown = extras->running ? nearer(bars->shown, value, CLOSE_IN_DEGREES, gap, GLIDE_SECONDS) : value;
+    for (int i = 0; i < row->count; i++) {
+        int at = i - row->below_zero;
+        double light = at < 0 ? share_of(-bars->shown, (-at - 1) * row->step, -at * row->step) : share_of(bars->shown, at * row->step, (at + 1) * row->step);
+        light_mark(extras, maker, &bars->marks[i], light);
+    }
 }
 
 /* Answers whether anything has to be drawn anew. */
@@ -274,13 +314,7 @@ static void show_marks(struct extras *extras, const struct maker *maker, int ste
     double way = steps - extras->distance_steps;
     extras->distance_steps += way > most ? most : way < -most ? -most : way;
     if (!extras->window_is_free) extras->distance_steps = 0;
-    for (int i = 0; i < MOST_DISTANCE_STEPS; i++) {
-        struct mark *mark = &extras->distance_marks[i];
-        double light = share_of(extras->distance_steps, i, i + 1);
-        if (extras->running && light == mark->light) continue;
-        show_faded(maker, mark->part, light);
-        mark->light = light;
-    }
+    for (int i = 0; i < MOST_DISTANCE_STEPS; i++) light_mark(extras, maker, &extras->distance_marks[i], share_of(extras->distance_steps, i, i + 1));
 }
 
 static double share_of_round(double seconds, double round) {
@@ -383,6 +417,9 @@ void show_extras(struct extras *extras, const struct maker *maker, const uint8_t
     }
     show_needles(extras, maker, car, gap);
     show_sliders(extras, maker, car, gap);
+    show_bars(extras, maker, &extras->speed_bars, &SPEED_BARS, read_int(car + CAR_SPEED), gap);
+    show_bars(extras, maker, &extras->power_bars, &POWER_BARS, power, gap);
+    show_bars(extras, maker, &extras->battery_bars, &BATTERY_BARS, car[CAR_BATTERY], gap);
     show_counters(extras, maker, car, gap);
     extras->last_seconds = seconds;
     extras->running = true;

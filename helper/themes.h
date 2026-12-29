@@ -2,22 +2,28 @@
 #include "extras.h"
 
 #define SETTINGS "EasyUI.cfg"
+/* Where the interface looks for its screens, and where our own part of them lies. The interface does not know the second. */
+#define ALL_SCREENS "resPath"
+#define OWN_SCREENS "ownScreens"
 
-enum { MOST_THEMES = 6, MAKERS_BUTTONS = 3, LONGEST_PATH = 512 };
+enum { MOST_THEMES = 24, TILES = 6, MAKERS_BUTTONS = 3, LONGEST_PATH = 512 };
 
 struct theme {
     char settings[LONGEST_PATH], picture[LONGEST_PATH];
     bool in_use;
 };
 
-/* The sidebar's button THEME puts a tile for each look in the place of the sidebar's own buttons. */
+/* The sidebar's button THEME puts a tile for each look in the place of the sidebar's own buttons.
+ * If there are more looks than tiles, the last tile turns to the next page. */
 struct theme_picker {
-    void *button, *makers[MAKERS_BUTTONS], *tiles[MOST_THEMES];
+    void *button, *makers[MAKERS_BUTTONS], *tiles[TILES];
     struct theme themes[MOST_THEMES];
-    int count;
+    char more[LONGEST_PATH];
+    int count, page;
     bool offered, open;
 };
 
+bool read_setting(const char *settings, const char *name, char *value, size_t size);
 /* Finds the looks in the folder looks, by name, whose screens bring a picture for their tile. */
 int find_themes(const char *folder, struct theme *themes);
 void find_theme_picker(struct theme_picker *picker, const struct maker *maker, void *sidebar, const char *folder);

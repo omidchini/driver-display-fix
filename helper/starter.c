@@ -1,10 +1,13 @@
 /* The display's interface loads this library in place of its own, and gets its own as a dependency.
  * Before the interface opens the chip's line, this puts the relay in between. If that fails, nothing changes.
+ * It puts the screens of the look together in memory, from the maker's files on the display and our own beside this library.
+ * On a display with another version of the interface it does nothing but leave a note.
  * It also stands in front of a few of the interface's functions, to fill the parts our own look adds to its screens,
  * loads the font of that look, lets the sidebar switch to another look, and sets the colours of the panel.
  */
 #define _GNU_SOURCE
 #include "night.h"
+#include "screens.h"
 #include "themes.h"
 #include <dlfcn.h>
 #include <fcntl.h>
@@ -19,6 +22,9 @@
 #include <unistd.h>
 
 #define INTERFACE "libzkgui.so"
+#define INTERFACE_FILE "/res/lib/" INTERFACE
+#define MAKERS_SCREENS "/res/ui"
+#define PACKER "libz.so.1"
 #define LINE "/dev/ttyS1"
 #define CHIP_LINE "/dev/ttyS1.chip"
 #define CORRECTED_LINE "/dev/ttyS1.corrected"
@@ -27,6 +33,8 @@
 #define RESTART MEMORY "/restart"
 #define COLOURS MEMORY "/colours"
 #define COLOUR_NUMBERS "colours.txt"
+#define BATTERY_READING "battery.txt"
+#define NOTE "not_changed.txt"
 #define NEW_SETTINGS SETTINGS ".new"
 #define REMEMBERED "/data/odometer"
 #define PHONE_ADDRESSES "/data/udhcpd.conf"
@@ -34,6 +42,10 @@
 #define FONT "/tmp/look.ttf"
 #define MAKERS_FONT "/etc/font/fzcircle.ttf"
 #define SHORT_LEASE "option  lease 30 \n"
+
+/* Everything here was made for interface 1.0.7 UI02. In another one the car's values lie elsewhere. */
+enum { KNOWN_INTERFACE_SIZE = 602628 };
+static const uint32_t KNOWN_INTERFACE_SUM = 0xC5B40FA1;
 
 enum { SECONDS_TO_WATCH_PHONE_ADDRESSES = 120 };
 enum { TICK = 90, TICK_MILLISECONDS = 20 };
@@ -79,13 +91,6 @@ static void leave_the_interface(void) {
     for (int file = 3; file < 256; file++) close(file);
 }
 
-static void start_relay(void) {
-    if (fork()) return;
-    leave_the_interface();
-    execl(RELAY, RELAY, LINE, CORRECTED_LINE, REMEMBERED, (char *)NULL);
-    _exit(127);
-}
-
 static void watch_phone_addresses(void) {
     if (fork()) return;
     leave_the_interface();
@@ -108,6 +113,22 @@ static int next_to_this_library(const char *name, char *path, size_t size) {
     return folder_of_this_library(folder, sizeof folder) && snprintf(path, size, "%s/%s", folder, name) < (int)size;
 }
 
+static void read_battery_reading(char *reading, size_t size) {
+    char path[256];
+    FILE *file = next_to_this_library(BATTERY_READING, path, sizeof path) ? fopen(path, "r") : NULL;
+    reading[file ? fread(reading, 1, size - 1, file) : 0] = 0;
+    if (file) fclose(file);
+}
+
+static void start_relay(void) {
+    char reading[256];
+    read_battery_reading(reading, sizeof reading);
+    if (fork()) return;
+    leave_the_interface();
+    execl(RELAY, RELAY, LINE, CORRECTED_LINE, REMEMBERED, reading, (char *)NULL);
+    _exit(127);
+}
+
 /* The program runs from memory, because the stick may be pulled out. */
 static int bring_into_memory(const char *name, const char *program) {
     char path[256];
@@ -122,6 +143,42 @@ static bool find_all(void *library, const struct wanted *wanted, size_t count) {
         all = all && found;
     }
     return all;
+}
+
+static int make_folders(const char *path) {
+    char part[256];
+    if (snprintf(part, sizeof part, "%s", path) >= (int)sizeof part) return -1;
+    for (char *end = part + 1; (end = strchr(end, '/')); *end++ = '/') {
+        *end = 0;
+        mkdir(part, 0755);
+    }
+    return mkdir(part, 0755);
+}
+
+/* Without our own screens this leaves the maker's in the folder the interface reads. */
+static bool gather_the_look(bool with_ours) {
+    char settings[256], ours[256], all[256];
+    struct platform platform = {.link = symlink, .make_folder = make_folders};
+    void *packer = dlopen(PACKER, RTLD_LAZY);
+    const struct wanted wanted[] = {{&platform.unpack, "uncompress"}, {&platform.pack, "compress"}};
+    if (!next_to_this_library(SETTINGS, settings, sizeof settings)) return true;
+    if (!read_setting(settings, OWN_SCREENS, ours, sizeof ours) || !read_setting(settings, ALL_SCREENS, all, sizeof all)) return true;
+    bool ready = with_ours && packer && find_all(packer, wanted, sizeof wanted / sizeof *wanted);
+    return gather_screens(&platform, MAKERS_SCREENS, ready ? ours : NULL, all);
+}
+
+static bool know_this_interface(uint32_t *size, uint32_t *sum) {
+    return checksum_of(INTERFACE_FILE, size, sum) && *size == KNOWN_INTERFACE_SIZE && *sum == KNOWN_INTERFACE_SUM;
+}
+
+/* Written once, so that the stick is not written to at every start. */
+static void leave_a_note(const char *what, uint32_t size, uint32_t sum) {
+    char path[256];
+    if (!next_to_this_library(NOTE, path, sizeof path) || !access(path, F_OK)) return;
+    FILE *note = fopen(path, "w");
+    if (!note) return;
+    fprintf(note, "%s\r\nInterface: %u bytes, checksum %08X\r\n", what, size, sum);
+    fclose(note);
 }
 
 /* No screen is open yet, so no part holds the old font. The maker's font stays behind ours in case ours does not load. */
@@ -158,7 +215,17 @@ static void set_the_colours(void) {
     _exit(127);
 }
 
+static bool interface_is_known;
+
 __attribute__((constructor)) static void start(void) {
+    uint32_t size = 0, sum = 0;
+    interface_is_known = know_this_interface(&size, &sum);
+    bool gathered = gather_the_look(interface_is_known);
+    if (!interface_is_known) {
+        leave_a_note("This display runs another version of the interface, so nothing was changed.", size, sum);
+        return;
+    }
+    if (!gathered) leave_a_note("The look could not be put together, so the display shows the maker's. The values are corrected.", size, sum);
     watch_phone_addresses();
     set_the_colours();
     use_the_font_of_the_look();
@@ -220,7 +287,7 @@ static bool know_the_maker(void) {
         {&is_open, "_ZNK7BaseApp6isShowEv"},
         {&start_timer, "_ZN7BaseApp13registerTimerEii"},
     };
-    return known = interface() && find_all(interface(), wanted, sizeof wanted / sizeof *wanted);
+    return known = interface_is_known && interface() && find_all(interface(), wanted, sizeof wanted / sizeof *wanted);
 }
 
 /* The car's values arrive on a thread of their own, while everything on a screen moves on the thread that draws it. */

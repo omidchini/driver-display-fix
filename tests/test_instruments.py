@@ -25,10 +25,13 @@ MOVING = {"DistanceTape", "DistancePulse", "Phosphor", "DistanceNumber", "RadarB
 IN_THE_WINDOW = {"Distance", "DoorCar"} | MARKS | MOVING
 
 
-def added(everywhere, window, full=frozenset(), night_needles=frozenset()):
+CLOCK = {"Clock"}
+
+
+def added(everywhere, window, full=frozenset(CLOCK), beside_the_phone=frozenset()):
     """The parts of our own on each screen, besides those every look with instruments has."""
-    return {"phonelink": COUNTERS | {"Distance", "NightPictures"} | window | set(OWN_DOOR_PARTS) | everywhere | night_needles,
-            **dict.fromkeys(FULL_SCREENS, COUNTERS | {"Distance"} | window | {"Odometer", "Clock", "Time", "DoorCar"} | everywhere | full)}
+    return {"phonelink": COUNTERS | {"Distance", "NightPictures"} | window | set(OWN_DOOR_PARTS) | everywhere | beside_the_phone,
+            **dict.fromkeys(FULL_SCREENS, COUNTERS | {"Distance"} | window | {"Odometer", "DoorCar", "Time"} | everywhere | full)}
 
 
 def place_on_screen(everything, caption):
@@ -139,7 +142,7 @@ class Instruments(test_look.Look):
                 self.assertEqual(day if (self.ours / day).read_bytes() != (self.ours / night).read_bytes() else None, listed.pop(part["id"], None), part["caption"])
         self.assertEqual({}, listed)
 
-    def test_beside_the_phone_the_night_needles_wait_in_the_same_place(self):
+    def test_beside_the_phone_the_beside_the_phone_wait_in_the_same_place(self):
         found = parts(test_look.screen(self.ours, "phonelink"))
         for twin in self.added["phonelink"] & {f"{name}Night" for name in NEEDLES}:
             day, night = found[twin.removesuffix("Night")], found[twin]
@@ -155,28 +158,62 @@ class Instruments(test_look.Look):
                 self.assertFalse(found[f"{caption}Window" if caption in test_look.SLIDERS else caption]["visible"], (name, caption))
 
 
-class Deco(Instruments, unittest.TestCase):
-    layer_at = (1015, 22)
-    ours = ROOT / "build/deco/ui"
-    added = added({"SpeedNeedle", "PowerNeedle", "BatteryNeedle", "Dials"}, MARKS, night_needles={"SpeedNeedleNight", "PowerNeedleNight", "BatteryNeedleNight"})
-
-
-class Cockpit(Instruments, unittest.TestCase):
-    layer_at = (734, 238)
-    ours = ROOT / "build/cockpit/ui"
-    added = added({"SpeedNeedle", "BatteryNeedle", "HorizonBall", "Dials"}, MARKS | {"DistanceTape", "RadarBeam"}, full={"TemperatureNeedle", "HourHand", "MinuteHand"}, night_needles={"SpeedNeedleNight", "BatteryNeedleNight", "RadarBeamNight"})
-
-
-class Tubes(Instruments, unittest.TestCase):
-    layer_at = (323, 323)
-    ours = ROOT / "build/tubes/ui"
-    added = added({"UsingColumn", "ChargingColumn", "BatteryColumn"}, {"DistancePulse", "Phosphor", "DistanceNumber"})
-
+class Fading:
     def test_every_number_fades(self):
         for name, captions in self.added.items():
             found = parts(test_look.screen(self.ours, name))
             for counter in captions & test_look.COUNTERS.keys():
                 self.assertTrue(any(caption.endswith("Second") for caption in parts(found[counter])), (name, counter))
+
+
+class Deco(Instruments, unittest.TestCase):
+    layer_at = (1015, 22)
+    ours = ROOT / "build/deco/ui"
+    added = added({"SpeedNeedle", "PowerNeedle", "BatteryNeedle", "Dials"}, MARKS, beside_the_phone={"SpeedNeedleNight", "PowerNeedleNight", "BatteryNeedleNight"})
+
+
+class Cockpit(Instruments, unittest.TestCase):
+    layer_at = (734, 238)
+    ours = ROOT / "build/cockpit/ui"
+    added = added({"SpeedNeedle", "BatteryNeedle", "HorizonBall", "Dials"}, MARKS | {"DistanceTape", "RadarBeam"}, full=CLOCK | {"TemperatureNeedle", "HourHand", "MinuteHand"}, beside_the_phone={"SpeedNeedleNight", "BatteryNeedleNight", "RadarBeamNight"})
+
+
+class Tubes(Fading, Instruments, unittest.TestCase):
+    layer_at = (323, 323)
+    ours = ROOT / "build/tubes/ui"
+    added = added({"UsingColumn", "ChargingColumn", "BatteryColumn"}, {"DistancePulse", "Phosphor", "DistanceNumber"})
+    test_only_our_own_needle_shows_the_speed = None
+
+
+class Atlas(Fading, Instruments, unittest.TestCase):
+    layer_at = (1013, 345)
+    ours = ROOT / "build/atlas/ui"
+    added = added({"SpeedNeedle", "PowerNeedle", "BatteryNeedle", "BatteryPictures", "Dials"}, MARKS, beside_the_phone={"SpeedNeedleNight", "PowerNeedleNight", "BatteryNeedleNight"})
+
+
+class Jukebox(Instruments, unittest.TestCase):
+    layer_at = (65, 175)
+    ours = ROOT / "build/jukebox/ui"
+    added = added({"SpeedNeedle", "UsingColumn", "ChargingColumn", "BatteryColumn", "Dials"}, MARKS | {"DistanceNumber"}, beside_the_phone={"SpeedNeedleNight"})
+
+
+class Chronograph(Instruments, unittest.TestCase):
+    layer_at = (321, 5)
+    ours = ROOT / "build/chronograph/ui"
+    added = added({"SpeedNeedle", "PowerNeedle", "BatteryNeedle", "Dials"}, MARKS | {"DistanceNumber"}, full={"HourHand", "MinuteHand"},
+                  beside_the_phone={"TemperatureNeedle", "SpeedNeedleNight", "PowerNeedleNight", "BatteryNeedleNight", "TemperatureNeedleNight"})
+
+
+class Bridge(Instruments, unittest.TestCase):
+    layer_at = (996, 354)
+    ours = ROOT / "build/bridge/ui"
+    added = added({"SpeedNeedle", "PowerNeedle", "BatteryNeedle", "Dials"}, MARKS, full={"HourHand", "MinuteHand"}, beside_the_phone={"SpeedNeedleNight", "PowerNeedleNight", "BatteryNeedleNight"})
+
+
+class Digital(Fading, Instruments, unittest.TestCase):
+    layer_at = (1113, 310)
+    ours = ROOT / "build/digital/ui"
+    added = added(set(test_look.BARS), MARKS)
 
     test_only_our_own_needle_shows_the_speed = None
 
@@ -191,6 +228,26 @@ class CockpitSidebar(test_look.Sidebar, unittest.TestCase):
 
 class TubesSidebar(test_look.Sidebar, unittest.TestCase):
     ours = Tubes.ours
+
+
+class AtlasSidebar(test_look.Sidebar, unittest.TestCase):
+    ours = Atlas.ours
+
+
+class JukeboxSidebar(test_look.Sidebar, unittest.TestCase):
+    ours = Jukebox.ours
+
+
+class ChronographSidebar(test_look.Sidebar, unittest.TestCase):
+    ours = Chronograph.ours
+
+
+class BridgeSidebar(test_look.Sidebar, unittest.TestCase):
+    ours = Bridge.ours
+
+
+class DigitalSidebar(test_look.Sidebar, unittest.TestCase):
+    ours = Digital.ours
 
 
 if __name__ == "__main__":

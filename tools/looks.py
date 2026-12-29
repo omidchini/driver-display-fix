@@ -19,11 +19,13 @@ FILLED_BY_THE_HELPER = {"Trip": 50101, "Time": 50102, "Temperature": 50103, "Pow
                         "Horizon": 50107, "NightPictures": 50108, "DoorCar": 50110, "Dials": 50121, "DoorLeftFront": 50141, "DoorRightFront": 50142,
                         "DoorLeftBack": 50143, "DoorRightBack": 50144, "DoorTrunk": 50145, "DoorHood": 50146, "Distance": 50147,
                         **{f"DistanceMark{number + 1}": 50151 + number for number in range(7)}}
+BARS = {"SpeedBar": (50501, 48), "PowerBar": (50561, 16), "BatteryBar": (50581, 15)}
+FILLED_BY_THE_HELPER |= {f"{name}{number + 1}": first + number for name, (first, count) in BARS.items() for number in range(count)}
 NIGHT_NEEDLES = 20
 NEEDLES = {"SpeedNeedle": 90101, "PowerNeedle": 90102, "BatteryNeedle": 90103, "TemperatureNeedle": 90104, "HourHand": 90105, "MinuteHand": 90106, "RadarBeam": 90107}
 NEEDLES |= {f"{name}Night": number + NIGHT_NEEDLES for name, number in NEEDLES.items()}
 SLIDERS = {"HorizonBall": 50122, "UsingColumn": 50123, "ChargingColumn": 50124, "BatteryColumn": 50125,
-           "DistanceTape": 50126, "DistancePulse": 50127, "Phosphor": 50128}
+           "DistanceTape": 50126, "DistancePulse": 50127, "Phosphor": 50128, "BatteryPictures": 50129}
 SLIDER_WINDOWS, FRONTS = 110131, 50
 DIGITS = "01234567890"
 COUNTERS = {"Odometer": (50201, [DIGITS] * 7), "TripCounter": (50211, [DIGITS] * 5), "RangeCounter": (50221, [DIGITS] * 3),

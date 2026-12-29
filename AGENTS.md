@@ -14,7 +14,7 @@ Facts only: what is, and why; no history of how it got there.
   a mileage. Falsifying mileage is forbidden (Austria: KFG section 24 paragraph 11; Germany: StVG section 22b, which also
   covers programs made for it).
 - **Never commit anything of the maker**: programs, screens, pictures, or code translated from them. The same goes for finished
-  looks in `build/`, because they contain the maker's pictures. Of the maker's program, write down only what our own program
+  looks in `build/`, because they contain the maker's pictures; what `tools/package.py` packs holds none. Of the maker's program, write down only what our own program
   needs to work with it.
 - **No brands in a look**: no names, logos or pictures of car makers, and no copy of a car maker's screen.
   Brand names appear only where they say which car or display this is for.
@@ -32,14 +32,17 @@ Facts only: what is, and why; no history of how it got there.
 | `helper/message.c` | Reads and writes the controller's messages |
 | `helper/demo.c` | Moves needles and numbers while the car is parked, for a trial |
 | `helper/starter.c` | The library the interface loads: starts the relay, loads the font, stands in front of some interface functions |
-| `helper/themes.c` | Finds the looks on the stick and shows a tile for each in the sidebar. The switch itself is in the starter |
+| `helper/themes.c` | Finds the looks on the stick and shows a tile for each in the sidebar, page by page. The switch itself is in the starter |
+| `helper/screens.c` | Puts a look together on the display, from the maker's files there and our own part on the stick |
 | `helper/interface.c`, `restart.c` | Restarts the display's interface; the trial uses it too |
-| `helper/extras.c`, `wheels.c` | Fill the parts a look adds: gliding needles, clock hands, sliding strips, open doors, the following distance, and counters whose numbers roll or fade. They call the maker only through `struct maker` in `maker.h` |
+| `helper/extras.c`, `wheels.c` | Fill the parts a look adds: gliding needles, clock hands, sliding strips, open doors, the following distance, bars, and counters whose numbers roll or fade. They call the maker only through `struct maker` in `maker.h` |
 | `helper/night.c` | Gives our parts beside the phone their pictures for the night, and back |
 | `helper/trial.c` | Restarts the interface, and the whole display after 10 minutes unless told to keep it |
 | `helper/colours.c`, `colour_numbers.c` | Shows and sets the panel's brightness, contrast, hue and saturation, by hand or while the interface starts |
 | `helper/relay_test.c` | Checks the relay on the display itself without the screen noticing |
-| `tools/build_helper.py` | Builds the helper with Zig and writes the settings for memory, stick and each built look |
+| `tools/build_helper.py` | Builds the helper with Zig, and fills `build/stick/`: settings, programs, and our own part of each built look |
+| `tools/changes.py` | Takes out of a built look what is ours: pictures, and what differs in each screen |
+| `tools/package.py` | Packs the zip for a release, with the steps for people and the licences |
 | `tools/trial.py` | Copies and starts a trial over ADB; steps `check`, `start`, `look`, `demo`, `keep`, `stay`, `undo` |
 | `tools/layout.py` | Reads and writes the maker's screen files (`.ftu`) |
 | `tools/looks.py` | What every look needs: drawing with Chrome, placing, adding, hiding and silencing parts |
@@ -52,8 +55,14 @@ Facts only: what is, and why; no history of how it got there.
 | `designs/deco.py` | The look after Art Deco radios and cinemas of the 1930s |
 | `designs/cockpit.py` | The look after aircraft instruments of the 1950s, with the font Saira |
 | `designs/tubes.py` | The look with glowing number tubes, after laboratory instruments of the 1970s, with the font Saira |
-| `designs/assembly.py`, `drawing.py` | What these four share: putting the screens together, and drawing |
-| `designs/round_window.py`, `scenes.py` | The round window for the following distance and the open doors, and what each look shows in it |
+| `designs/atlas.py` | The look after old star charts, with the font EB Garamond |
+| `designs/jukebox.py` | The look after jukeboxes of the 1950s, with the fonts Rokkitt and Josefin Sans |
+| `designs/chronograph.py` | The look with three steel watches on leather, with the fonts Josefin Sans and Saira |
+| `designs/bridge.py` | The look after the wheelhouse of an old ship, with the fonts EB Garamond and Josefin Sans |
+| `designs/digital.py` | The look after digital dashboards of the 1980s, with the font Saira |
+| `designs/assembly.py`, `drawing.py` | What all of them share: putting the screens together, and drawing |
+| `designs/drawn_look.py` | What the last five share besides: places as a table, lamps, doors |
+| `designs/round_window.py`, `scenes.py` | The round window for the following distance and the open doors, and what the first four show in it |
 | `docs/` | Pictures and films for the README, with nothing of the maker in them |
 | `tools/read_values.py` | Shows the values the controller sends, live or from a recording |
 | `tools/find_display.py` | Waits for the display on the network and shows which ways in are open |
@@ -100,7 +109,8 @@ confirmed with a recording from this car.
 
 ## The correction
 
-- **Battery:** a straight line through the range, from 1.7 % at 0 miles to 100 % at `FULL_RANGE_MILES`. Fitted to 145 readings of one
+- **Battery:** a straight line through the range, from 1.7 % at 0 miles to 100 % at the full range. The owner writes one reading of the car into `battery.txt` beside the starter library, such as
+  `72 % 388 km`, and `full_range_from` works out the full range from it. Without the file, or if it cannot be right (below 20 %, or a full range outside 100 to 600 miles), `FULL_RANGE_MILES` holds. Fitted to 145 readings of one
   car (110 to 269 miles, 33 to 80 %): right for 100 of them, never more than 1 point off for the others. The full range differs from
   car to car and falls as the battery ages.
 - **Power:** from mass, rolling, air and the change of speed. The speed comes in whole km/h, so both the speed and its change are
@@ -117,6 +127,9 @@ confirmed with a recording from this car.
   comments out the short one.
 
 If the relay cannot start, the starter leaves the line alone, and the display shows the maker's values.
+
+**Other versions:** the starter compares the size and checksum of `/res/lib/libzkgui.so` with the one all this was made for, because the car's values lie elsewhere in another one. If they differ, it changes nothing,
+shows the maker's screens and writes `not_changed.txt` beside itself, once, with that size and checksum.
 
 ## Smooth movement
 
@@ -137,17 +150,56 @@ The controller sends the speed about 10 times a second and the rest about once.
 
 ## Starting from the stick
 
-The stick needs `relay`, `starter.so`, `EasyUI.cfg` and, for looks, `looks/<look>.cfg` and `<look>/ui/`; for
-colours, `colours` and `colours.txt`. FAT32 with MBR; GPT was not tried. On a restart by
-command the stick was ready after 2.24 s and the settings were read at 3.09 s, so there is about 0.8 s to spare. If the stick is
+| On the stick | What it is |
+|---|---|
+| `EasyUI.cfg` | The settings the interface reads. They name the starter and the look to start with |
+| `starter.so`, `relay`, `colours` | The programs |
+| `looks/<look>.cfg` | The same settings for each look; THEME copies one over `EasyUI.cfg` |
+| `screens/<look>/` | Our own part of each look |
+| `battery.txt` | One reading of the car, see The correction |
+| `colours.txt` | Optional, see On the real panel |
+
+FAT32 with MBR; GPT was not tried. On a restart by command the stick was ready after 2.24 s and the settings were read at 3.09 s, so there is about 0.8 s to spare. If the stick is
 late, the display starts the maker's way.
+
+**Nothing of the maker is on the stick.** Every display holds the maker's screens in `/res/ui`. The settings of a look name two folders: `resPath`, in memory, where the interface looks for its screens,
+and `ownScreens`, on the stick, which only our program reads. Before any screen opens, the starter fills the first:
+
+1. A link for each of the maker's files.
+2. The changed screens. `<screen>.changes` holds size and checksum of the maker's unpacked text and of ours, and then pieces: copy so many bytes from here in the maker's text, then add these of ours. The starter
+   unpacks and packs with the display's own zlib.
+3. A link for each of our files, over the maker's of the same name.
+
+If one screen of the maker is not the expected one, none is changed, and the folder shows the maker's look. `tests/test_changes.py` puts every built look together this way on the PC and compares it with the original.
+Whether the interface accepts a folder that is empty until our library has started has not been tried on the display. It asks for each file only when it needs it, so it should.
+
+## The package for a release
+
+    .venv\Scripts\python tools\package.py
+
+writes `build/driver-display-fix.zip`, about 34 MB: the stick as above, `READ ME FIRST.txt`, and the licences of the fonts and of musl, which is built into the programs. `INCLUDED` lists the looks, so a private one never slips in.
+`tests/test_package.py` checks that no file of the maker, nothing private and no folder of this PC is inside. Attach the zip to a release on GitHub; never commit it.
+
+## Building everything
+
+Needs Windows, Python 3.12, Google Chrome, and ADB (`winget install --id Google.PlatformTools -e`) for the copy of the display and for trials.
+
+    py -3.12 -m venv .venv
+    .venv\Scripts\python -m pip install -r requirements.txt
+    adb connect <display address>:5555
+    adb pull /res/ui captures/display/ui
+    .venv\Scripts\python designs\vintage.py captures\display\ui "C:\Program Files\Google\Chrome\Application\chrome.exe"
+    .venv\Scripts\python tools\build_helper.py captures\display\ui
+
+The line with `vintage` once for each look, and the same with `tools\sidebar.py` for `original` and `tools\plain.py` for the example. `build_helper.py` comes last, because it takes our own part out of every built look.
+`tools/find_display.py <address>` shows whether the display lets ADB in. It lets everyone in the same network in without a password. With Bluetooth on, the phone may take the display's Wi-Fi away.
 
 ## Trials
 
-`check` tests the relay in memory. `start` runs the correction from memory, `look` also copies a look to the folder `trial` on the stick. The screens
+`check` tests the relay in memory. `start` runs the correction from memory, `look` also copies our own part of a look to `trial/screens` on the stick. The screens
 and the starter library belong together, so a trial never touches the screens the stick starts from. Both restart the
 display after 10 minutes unless `keep` is given. `stay` changes the stick for good and keeps its old files in `before`; it needs a
-stick that already holds the three files. Every copy goes in under another name first and the last one stays beside
+stick that already holds `relay`, `starter.so` and `EasyUI.cfg`. Every copy goes in under another name first and the last one stays beside
 it as `.old`, because the connection drops often. In a trial, **THEME** changes only the settings in memory, so a restart undoes it too.
 
 `demo` is `look` with `build/demo` in place of the relay. It waits until the controller reports P, then moves speed, power, battery, range and trip. It ends for
@@ -179,12 +231,12 @@ writing (`..._Day` and `..._Night`, `TextView_gearDay` and `TextView_gear`). It 
 different at night has a hidden twin, `<name>Night`, with its id plus 20. The wide screens need none of this, because they are two files.
 
 **The sidebar** that is swiped in from the right is `navibar` (140 points wide): four buttons for dials, phone, camera (hidden) and
-settings. `tools/sidebar.py` redraws it and turns the camera button into **THEME**. One sidebar serves day and night. Six more buttons lie hidden behind
+settings. `tools/sidebar.py` redraws it, turns the camera button into **THEME** and keeps **SETTINGS** the lowest, where the maker has it and the hand expects it. One sidebar serves day and night. Six more buttons lie hidden behind
 them, the tiles. The maker's program ignores their ids and reports a press all the same, so the starter sees it.
 
-**Choosing the look:** THEME hides the buttons and shows a tile for every look, by name, six at most. A look brings its tile itself, `theme.png` and `theme_in_use.png`
+**Choosing the look:** THEME hides the buttons and shows a tile for every look, by name. With more than six looks, the last tile is **MORE** (`more.png`), which turns the page; five looks fit on each, 24 in all. A look brings its tile itself, `theme.png` and `theme_in_use.png`
 (`sidebar_drawings(..., tile=(picture, name))`); without one, or without its screens, it is not offered. The settings of every look lie in `looks/` beside the starter
-library, on the stick or in memory. A press on a tile copies the settings of that look over `EasyUI.cfg` and restarts the whole display, because the interface reads
+library, on the stick or in memory, and the tiles in the folder `ownScreens` names. A press on a tile copies the settings of that look over `EasyUI.cfg` and restarts the whole display, because the interface reads
 the folder of its screens only when it starts, and Android Auto did not connect again after a restart of the interface alone. In a trial from memory
 only the interface restarts, because memory would not survive more. THEME stays hidden when there is nothing to choose, and in R, N and D, because the screen goes
 dark for some seconds. The new settings are written beside the old ones first, so losing power should leave the old ones.
@@ -196,7 +248,7 @@ miles and the trip in metres, whatever unit is shown.
 once: a background, values written with pictures (`signs`), values written with the font (`text`), hidden parts, and two parts of
 our own that the helper fills (`add` with `Power` and `Charging`).
 
-**The four looks in `designs/`:**
+**The looks in `designs/`:**
 
 - Every screen has a round window. It shows the following distance, and a car while a door is open. No drawn car stands for one that was built, and that must stay so.
 
@@ -206,14 +258,20 @@ our own that the helper fills (`add` with `Power` and `Charging`).
 | `deco` | Road that shines from the sun towards the driver | Winged badge whose feathers turn red |
 | `cockpit` | Radar, dimmer at night | Flag windows on a car with a glass roof. Their letters are left out on the narrow screen, where they would be too small |
 | `tubes` | Oscilloscope in amber: the gap between two pulses | Car of thin lines on the same screen |
+| `atlas` | Tail of a comet | Car as a constellation |
+| `jukebox` | Grooves of a record | Open car seen from above |
+| `chronograph` | Ring of a stopwatch | Car in outline |
+| `bridge` | Light on the water before a ship | Signal pennants |
+| `digital` | Road up to the car ahead | Car of glowing lines |
 
 - Everything in the window is drawn around (0, 0) with a radius of 100, and scaled to the window of each screen.
 - The narrow screen changes to the night with the car: `dress_for_the_night` in `assembly.py` lists every picture that differs. The tubes shine the same by day and by night (`any_light`).
-- Radar and oscilloscope never stand still, so the display draws all the time. Whether that costs the other movements smoothness has not been measured on it.
-- `deco`, `cockpit` and `tubes` are drawn in true colours and then mixed a little warmer (`WARMER` in `assembly.py`). That strength has not been compared with the real panel.
+- Radar and oscilloscope never stand still, so the display draws all the time. Whether that costs the other movements smoothness has not been measured on it. The same goes for the many small bars of `digital`.
+- The fonts EB Garamond, Josefin Sans, Rokkitt and Saira come from Google Fonts under the SIL Open Font License 1.1; each licence lies beside its font and goes into the package.
+- All but `vintage` are drawn in true colours and then mixed a little warmer (`WARMER` in `assembly.py`). That strength has not been compared with the real panel.
 - In `vintage`, the round window sits above the gears, and the brake light fits only just between it and the cover of the swipe pages. No free font at hand has digits this tall and
   narrow, so `vintage_lettering.py` draws them line by line. The wood grain is a photo without its light and shadow.
-- None of the four shows the tire pressures, on purpose.
+- None of them shows the tire pressures, on purpose.
 - Chrome does not draw every picture exactly alike each time: two builds of the same source differ in about 49 pictures by a few shades.
 
 **Making a new look:**
@@ -224,7 +282,7 @@ our own that the helper fills (`add` with `Power` and `Charging`).
 4. Copy the class `Plain` in `tests/test_look.py` for it; `added` names the parts of our own on each screen. Looks put together with `assembly.py` get their tests from `tests/test_instruments.py`.
 5. Add the sidebar as `plain.py` does: `sidebar_drawings` with your own colours and a tile, so that THEME offers the look, and `build_sidebar`.
 6. Check it with `tools/preview.py`: it needs a file with example values, as `{"TextViewSpeed2": {"visible": true, "text": "48"}}`. With parts the helper fills, `tools/fill.py` is easier.
-7. Run `tools/build_helper.py`, which writes the settings for every built look, then
+7. Run `tools/build_helper.py`, which takes our own part out of every built look and writes its settings, then
    `python tools/trial.py <adb program> <display address> look <name> original`.
 
 **Counters:** `add_counter` in `tools/looks.py` makes the window with its strips. `COUNTERS` says which numbers each strip holds, and `numbers_on` in
@@ -244,6 +302,9 @@ All of them share the place of the open doors: they vanish as soon as one opens,
 
 **Strips that slide:** `add_slider` puts a strip behind a window, and the helper slides it: `HorizonBall` with the power, `UsingColumn`, `ChargingColumn` and `BatteryColumn` like the liquid in a
 thermometer (a strip half dark, half lit). A strip wider than its window slides sideways. `front` lies over it, for example with a round hole.
+
+**Bars:** `SpeedBar1` to `SpeedBar48`, `PowerBar1` to `PowerBar16` and `BatteryBar1` to `BatteryBar15` light one after another with the value. `BatteryPictures` is a strip of pictures of which one shows at a time, such as the
+phases of the moon in `atlas`.
 
 **Needles:** a part with `pointerPic`, `pointerSize`, `fixedPoint` (the hub in the picture), `rotationPoint` (the hub in the part) and
 `startAngle` (where it rests). Copy the maker's `Pointer_Speed` and use an id from `NEEDLES`. Parts are drawn in the order of the number
@@ -265,11 +326,12 @@ sets them during the first 15 seconds. `tools/build_helper.py` takes the owner's
 
 They compile the correction, the demo, the needles and wheels, and the themes for the PC. Tests that need the maker's files look for them in
 `captures/2026-12-26_first/` and skip without them: the screens in `res/ui`, the interface library in `res/lib`, `libeasyui.so` in
-`rootfs`. A green run without these files says nothing about the looks.
+`rootfs`. A green run without these files says nothing about the looks. The tests of a look also need it built, and those of the package need `tools/build_helper.py`. `starter.c` itself runs only on the display.
 
 ## Not known
 
 - Whether another display or car variant works.
+- Whether the car's heading could be shown. It is not among the values the controller sends.
 - Whether Android Auto stays connected on every long drive; on the first one it did.
 - The other versions of the controller, and whether it would accept a changed program.
 - Whether any seller of related displays has an update for the car software of late 2026. None was found by 2026-12-29. The highest controller version found anywhere is 0.3.25 from August 2024, for a

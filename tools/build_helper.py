@@ -1,13 +1,15 @@
 """Builds the helper for the display into build/, and what belongs on the USB stick into build/stick/.
 The settings in the folder looks also show a look of our own, one file for every look built, such as tools/plain.py's.
 
-Usage: python tools/build_helper.py <the display's own EasyUI.cfg>
+Usage: python tools/build_helper.py <folder with the maker's screens>
 """
 import json
 import pathlib
 import shutil
 import subprocess
 import sys
+
+from changes import write_own_part
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 BUILD = ROOT / "build"
@@ -16,12 +18,15 @@ ON_ITS_OWN = ["-target", "arm-linux-musleabihf", "-static", "-s"]
 INSIDE_THE_INTERFACE = ["-target", "arm-linux-gnueabihf.2.28"]
 PROGRAMS = {"relay": ["relay.c", "correct.c", "message.c"], "demo": ["-DDEMO", "relay.c", "correct.c", "message.c", "demo.c"], "relay_test": ["relay_test.c"], "trial": ["trial.c", "interface.c"],
             "restart": ["restart.c", "interface.c"]}
-LIBRARY = "starter", "extras", "wheels", "night", "themes"
-LOOKS = "looks"
-OWN_COLOURS = ROOT / "local" / "colours.txt"
+LIBRARY = "starter", "extras", "wheels", "night", "themes", "screens"
+LOOKS, SCREENS = "looks", "screens"
+TILE = "theme.png"
+OWN_NUMBERS = "colours.txt", "battery.txt"
 INTERFACE = "libzkgui.so"
 STICK, MEMORY = "/mnt/usb1", "/tmp"
 TRIAL = f"{STICK}/trial"
+SETTINGS = {"baud": "115200", "rotateTouch": 270, "rotateScreen": 270, "languageCode": "zh_CN", "defBrightness": -2, "screensaverTimeOut": -1, "touchDev": "/dev/input/event0",
+            "languagePath": "/res/tr/", "uart": "ttyS1", "startupTouchCalib": False, "zkdebug": False, "resPath": "/res/ui/"}
 
 
 def compile_c(output, *arguments):
@@ -30,21 +35,23 @@ def compile_c(output, *arguments):
 
 
 def built_looks(build):
-    return sorted(screens.parent.name for screens in build.glob("*/ui"))
+    """Those with a tile, because without one the sidebar does not offer a look."""
+    return sorted(tile.parent.parent.name for tile in build.glob(f"*/ui/{TILE}"))
 
 
-def screens_of(look, folder):
-    """Memory is too small for them. A trial has its own, so that a restart finds the stick as it was."""
-    return f"{STICK}/{look}/ui/" if folder == STICK else f"{TRIAL}/{look}/ui/"
+def own_screens_of(look, folder):
+    """Memory is too small for the pictures. A trial has its own, so that a restart finds the stick as it was."""
+    return f"{STICK if folder == STICK else TRIAL}/{SCREENS}/{look}/"
 
 
-def settings_starting_from(folder, original, screens=None):
-    """The interface reads its settings from a stick or from memory before it reads its own."""
-    own = {"startupLibPath": f"{folder}/starter.so", **({"resPath": screens} if screens else {})}
-    return json.dumps({**json.loads(original), **own}, indent=1)
+def settings_starting_from(folder, look=None):
+    """The interface reads its settings from a stick or from memory before it reads its own.
+    The starter fills the folder of a look in memory before the interface opens a screen."""
+    screens = {"resPath": f"{MEMORY}/{SCREENS}/{look}/", "ownScreens": own_screens_of(look, folder)} if look else {}
+    return json.dumps({**SETTINGS, "startupLibPath": f"{folder}/starter.so", **screens}, indent=1)
 
 
-def main(original_settings):
+def main(maker):
     stick = BUILD / "stick"
     stick.mkdir(parents=True, exist_ok=True)
     for program, sources in PROGRAMS.items():
@@ -61,18 +68,20 @@ def main(original_settings):
 
     compile_c(BUILD / "colours", *INSIDE_THE_INTERFACE, "-s", *(ROOT / "helper" / source for source in ("colours.c", "colour_numbers.c")), "-ldl")
 
-    original = pathlib.Path(original_settings).read_text(encoding="utf-8")
+    shutil.rmtree(stick / SCREENS, ignore_errors=True)
+    for look in built_looks(BUILD):
+        write_own_part(pathlib.Path(maker), BUILD / look / "ui", stick / SCREENS / look)
     for target, folder in ((BUILD, MEMORY), (stick, STICK)):
-        (target / "EasyUI.cfg").write_text(settings_starting_from(folder, original), newline="\n")
+        (target / "EasyUI.cfg").write_text(settings_starting_from(folder), newline="\n")
         shutil.rmtree(target / LOOKS, ignore_errors=True)
         (target / LOOKS).mkdir()
         for look in built_looks(BUILD):
-            (target / LOOKS / f"{look}.cfg").write_text(settings_starting_from(folder, original, screens_of(look, folder)), newline="\n")
+            (target / LOOKS / f"{look}.cfg").write_text(settings_starting_from(folder, look), newline="\n")
     for name in ("starter.so", "relay", "colours"):
         shutil.copy(BUILD / name, stick / name)
-    if OWN_COLOURS.exists():
-        for target in (BUILD, stick):
-            shutil.copy(OWN_COLOURS, target / OWN_COLOURS.name)
+    for numbers in (ROOT / "local" / name for name in OWN_NUMBERS):
+        for target in (BUILD, stick) if numbers.exists() else ():
+            shutil.copy(numbers, target / numbers.name)
 
 
 if __name__ == "__main__":

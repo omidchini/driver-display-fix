@@ -58,14 +58,14 @@ class Demo(unittest.TestCase):
         self.assertIn([str(trial.BUILD / "demo"), "/tmp/relay.new"], pushed)
         for step in ("start", "look", "stay"):
             self.assertNotIn(str(trial.BUILD / "demo"), " ".join(calls_of(step, "plain")), step)
-        self.assertFalse([target for _, target in pushed if target.startswith("/mnt/usb1/") and not target.endswith("/ui.new")], pushed)
+        self.assertFalse([target for _, target in pushed if target.startswith("/mnt/usb1/") and not target.startswith("/mnt/usb1/trial/screens/")], pushed)
 
 
 class Looks(unittest.TestCase):
     def test_copies_every_look_named(self):
         pushed = [call.split()[-1] for call in calls_of("look", "plain", "original") if " push " in call]
-        self.assertIn("/mnt/usb1/trial/plain/ui.new", pushed)
-        self.assertIn("/mnt/usb1/trial/original/ui.new", pushed)
+        self.assertIn("/mnt/usb1/trial/screens/plain.new", pushed)
+        self.assertIn("/mnt/usb1/trial/screens/original.new", pushed)
 
     def test_a_trial_touches_nothing_the_stick_starts_from(self):
         """Screens and starter library belong together. New screens with the old library would show wrong after a restart."""
@@ -74,13 +74,13 @@ class Looks(unittest.TestCase):
                 self.assertNotRegex(call, r"/mnt/usb1/(?!trial/)", step)
 
     def test_a_trial_reads_the_screens_it_copied(self):
-        for folder, screens in (("/tmp", "/mnt/usb1/trial/plain/ui/"), ("/mnt/usb1", "/mnt/usb1/plain/ui/")):
-            self.assertEqual(screens, build_helper.screens_of("plain", folder))
+        for folder, screens in (("/tmp", "/mnt/usb1/trial/screens/plain/"), ("/mnt/usb1", "/mnt/usb1/screens/plain/")):
+            self.assertEqual(screens, build_helper.own_screens_of("plain", folder))
 
     def test_staying_brings_the_screens_along_before_the_settings(self):
         pushed = [call.split()[-1] for call in calls_of("stay", "plain", "original") if " push " in call]
         for look in ("plain", "original"):
-            self.assertLess(pushed.index(f"/mnt/usb1/{look}/ui.new"), pushed.index("/mnt/usb1/EasyUI.cfg.new"))
+            self.assertLess(pushed.index(f"/mnt/usb1/screens/{look}.new"), pushed.index("/mnt/usb1/EasyUI.cfg.new"))
 
     def test_starts_with_the_first(self):
         settings = [call for call in calls_of("look", "original", "plain") if " push " in call and call.endswith("/tmp/EasyUI.cfg.new")]

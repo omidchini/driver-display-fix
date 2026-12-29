@@ -15,9 +15,13 @@ def pack(screen):
     return START + SIZES.pack(PACKED_FROM - 8, len(text) + 8, len(packed) + 16) + packed + END
 
 
-def unpack(file):
+def text_of(file):
     skipped, _, packed = SIZES.unpack_from(file, len(START))
-    return json.loads(zlib.decompress(file[skipped + 8:skipped + 8 + packed - 16]))
+    return zlib.decompress(file[skipped + 8:skipped + 8 + packed - 16])
+
+
+def unpack(file):
+    return json.loads(text_of(file))
 
 
 def parts(screen):

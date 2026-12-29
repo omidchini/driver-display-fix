@@ -68,6 +68,7 @@ class Face:
     sliders: dict = field(default_factory=dict)
     dials: str = ""
     brake: tuple = ()
+    bars: dict = field(default_factory=dict)
 
 
 class Wheels:
@@ -139,6 +140,8 @@ def fill_the_same(found, group, face, pattern, needle_pattern, own):
         show(found[caption], *face.lamps[name])
     silence(found["TextView_LimitSpeed"], nothing_of(own))
     show(found["TextView_LimitSpeed"], *face.limit)
+    for name, (picture, box) in face.bars.items():
+        add(group, name, pattern, box, picture)
     for name, slider in face.sliders.items():
         add_slider(group, name, pattern, slider.box, slider.picture, slider.length, slider.front)
     for name, counter in face.counters.items():

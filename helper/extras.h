@@ -3,6 +3,8 @@
 
 enum { SPEED_NEEDLE = 90101, POWER_NEEDLE, BATTERY_NEEDLE, TEMPERATURE_NEEDLE, HOUR_HAND, MINUTE_HAND, RADAR_BEAM };
 
+enum { MOST_BARS = 48 };
+
 struct extras {
     void *trip, *time, *temperature;
     void *power, *charging, *road, *horizon;
@@ -14,6 +16,10 @@ struct extras {
         void *part;
         double light;
     } distance_marks[7];
+    struct bars {
+        struct mark marks[MOST_BARS];
+        double shown;
+    } speed_bars, power_bars, battery_bars;
     struct door {
         void *part;
         bool ours;
@@ -32,7 +38,7 @@ struct extras {
         bool sideways;
         int hidden;
         double shown;
-    } horizon_ball, using_column, charging_column, battery_column, distance_tape, distance_pulse, phosphor;
+    } horizon_ball, using_column, charging_column, battery_column, distance_tape, distance_pulse, phosphor, battery_pictures;
     struct place power_rail, charging_rail;
     int power_width, charging_width;
     double road_share, doors_share, distance_steps;

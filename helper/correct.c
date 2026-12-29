@@ -1,5 +1,6 @@
 #include "correct.h"
 #include "message.h"
+#include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -10,6 +11,7 @@ enum { STEADY_MESSAGES = 3, METRES_BETWEEN_MESSAGES = 500 };
 enum { METRES_PER_STORE = 1000, TIRE_STEP_PER_STORE = 5 };
 
 static const double FULL_RANGE_MILES = 336.2, PERCENT_LEFT_AT_NO_RANGE = 1.7;
+static const double SHORTEST_FULL_RANGE = 100, LONGEST_FULL_RANGE = 600, LEAST_PERCENT_TO_TRUST = 20, KM_PER_MILE = 1.609344;
 static const double MASS_KG = 1900, ROLLING_NEWTON = 190, AIR_KG_PER_M = 0.32;
 static const double NEEDLE_DEGREES_PER_KMH = 1.2;
 static const double SMOOTHING_SECONDS = 1.5, ACCELERATION_SMOOTHING_SECONDS = 1, LONGEST_GAP_SECONDS = 1;
@@ -21,8 +23,38 @@ static double within(double value, double low, double high) {
     return value < low ? low : value > high ? high : value;
 }
 
-static int battery_percent(int range_miles) {
-    double share = range_miles / FULL_RANGE_MILES;
+void expect_full_range(struct corrector *state, double miles) { state->full_range_miles = miles; }
+
+static double read_number(const char **text) {
+    double number = 0, digit = 1;
+    for (; isdigit((unsigned char)**text); (*text)++) number = number * 10 + (**text - '0');
+    if ((**text == '.' || **text == ',') && isdigit((unsigned char)(*text)[1]))
+        for ((*text)++; isdigit((unsigned char)**text); (*text)++) number += (**text - '0') * (digit /= 10);
+    return number;
+}
+
+double full_range_from(const char *reading) {
+    double percent = 0, miles = 0;
+    while (*reading) {
+        if (*reading == '-') return 0;
+        if (!isdigit((unsigned char)*reading)) {
+            reading++;
+            continue;
+        }
+        double number = read_number(&reading);
+        while (*reading == ' ') reading++;
+        int unit = tolower((unsigned char)*reading);
+        if (unit == '%') percent = number;
+        if (unit == 'k') miles = number / KM_PER_MILE;
+        if (unit == 'm') miles = number;
+    }
+    if (percent < LEAST_PERCENT_TO_TRUST || percent > 100) return 0;
+    double full = miles / (percent - PERCENT_LEFT_AT_NO_RANGE) * (100 - PERCENT_LEFT_AT_NO_RANGE);
+    return full >= SHORTEST_FULL_RANGE && full <= LONGEST_FULL_RANGE ? full : 0;
+}
+
+static int battery_percent(const struct corrector *state) {
+    double share = state->range_miles / (state->full_range_miles > 0 ? state->full_range_miles : FULL_RANGE_MILES);
     return (int)within(PERCENT_LEFT_AT_NO_RANGE + share * (100 - PERCENT_LEFT_AT_NO_RANGE) + 0.5, 0, 100);
 }
 
@@ -89,7 +121,7 @@ static void correct_message(struct corrector *state, uint8_t *message, size_t pa
         state->range_miles = (int)read_big(payload + 8, 2, key);
         write_big(payload, 4, true_odometer(state, read_big(payload, 4, key)), key);
     } else if (command == BATTERY && payload_size >= 4 && state->range_miles) {
-        payload[3] = battery_percent(state->range_miles) + key;
+        payload[3] = battery_percent(state) + key;
     } else if (command == TIRE_PRESSURE && payload_size >= 2 * TIRES) {
         fill_in_tires(state, payload, key);
     } else if (command == POWER_AND_SPEED && payload_size >= 9) {

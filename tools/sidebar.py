@@ -1,5 +1,5 @@
-"""The sidebar that is swiped in from the right, for every look: dials, phone, settings and THEME.
-THEME puts a tile for each look on the stick in the place of the buttons. Every look brings its own tile, and one without a tile is not offered.
+"""The sidebar that is swiped in from the right, for every look: dials, phone, THEME and settings.
+THEME puts a tile for each look on the stick in the place of the buttons, and one for more looks if they do not fit. Every look brings its own tile, and one without a tile is not offered.
 
 Run on its own, it builds the look "original" into build/original/ui: the maker's screens with this sidebar, so that THEME is
 there too.
@@ -16,8 +16,8 @@ BUTTON, FIRST_TOP, STEP = (98, 104), 56, 128
 LEFT = (SEEN - BUTTON[0]) // 2
 TILE, FIRST_TILE, TILE_STEP, TILE_IDS = (106, 84), 20, 94, range(20011, 20017)
 NORMAL, SELECTED = "pic0", "pic2"
-BUTTONS = {"Button_SelMeter": ("dials", "DIALS"), "Button_SelPhone": ("phone", "PHONE"), "Button_SelSetting": ("settings", "SETTINGS"),
-           "Button_SelCamera": ("theme", "THEME")}
+BUTTONS = {"Button_SelMeter": ("dials", "DIALS"), "Button_SelPhone": ("phone", "PHONE"), "Button_SelCamera": ("theme", "THEME"),
+           "Button_SelSetting": ("settings", "SETTINGS")}
 SYMBOLS = {
     "dials": '<path d="M9 35A18 18 0 1 1 39 35"/><path d="M24 27L33 16"/><circle cx="24" cy="27" r="2.5"/>',
     "phone": '<rect x="14" y="5" width="20" height="38" rx="4.5"/><path d="M21 37.5h6"/>',
@@ -48,11 +48,17 @@ def named_tile(picture, title, style, in_use):
             f'<div style="position:absolute;inset:0;border-radius:14px;{ring}"></div></div>')
 
 
+def tile_for_more(style):
+    dots = "".join(f'<circle cx="{x}" cy="34" r="6"/>' for x in (31, 53, 75))
+    return named_tile(f'<svg width="106" height="60" style="display:block" fill="{style["front"]}"><rect width="106" height="60" fill="#1b1f24"/>{dots}</svg>', "MORE", style, False)
+
+
 def sidebar_drawings(own, style=DARK, tile=None):
     """tile is the picture and the name the look is offered with."""
     if tile:
         for name, in_use in (("theme", False), ("theme_in_use", True)):
             yield f"{name}.png", *TILE, named_tile(*tile, style, in_use)
+        yield "more.png", *TILE, tile_for_more(style)
     yield f"{own}/sidebar.png", *SIZE, style["back"]
     for name, title in BUTTONS.values():
         for state, selected in ((NORMAL, False), (SELECTED, True)):

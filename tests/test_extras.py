@@ -9,13 +9,14 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 LIBRARY = ROOT / "build" / "extras.dll"
 TRIP, TIME, TEMPERATURE, POWER, CHARGING, ROAD, HORIZON = range(50101, 50108)
 DOOR_CAR = 50110
-DIALS, HORIZON_BALL, USING_COLUMN, CHARGING_COLUMN, BATTERY_COLUMN, DISTANCE_TAPE, DISTANCE_PULSE, PHOSPHOR = range(50121, 50129)
+DIALS, HORIZON_BALL, USING_COLUMN, CHARGING_COLUMN, BATTERY_COLUMN, DISTANCE_TAPE, DISTANCE_PULSE, PHOSPHOR, BATTERY_PICTURES = range(50121, 50130)
 FIRST_SLIDER_WINDOW = 110131
 SPEED_NEEDLE, POWER_NEEDLE, BATTERY_NEEDLE, TEMPERATURE_NEEDLE, HOUR_HAND, MINUTE_HAND, RADAR_BEAM = range(90101, 90108)
 MAKERS_OWN = 50001
 LEFT_FRONT_DOOR, TRUNK = 50035, 50040
 OWN_LEFT_FRONT, OWN_RIGHT_FRONT, OWN_LEFT_BACK, OWN_RIGHT_BACK, OWN_TRUNK, OWN_HOOD, DISTANCE = range(50141, 50148)
 DISTANCE_MARKS = range(50151, 50158)
+SPEED_BARS, POWER_BARS, BATTERY_BARS = range(50501, 50549), range(50561, 50577), range(50581, 50596)
 DISTANCE_NUMBER, NUMBER_WINDOW = 50291, 110120
 NIGHT_PICTURES, NIGHT_NEEDLES = 50108, 20
 LEFT_FRONT_IS_OPEN, TRUNK_IS_OPEN = 0x80, 0x08
@@ -457,6 +458,47 @@ class Extras(Helper, unittest.TestCase):
         for power, battery, tops in ((0, 0, (0, -100, 0)), (42, 50, (-50, -100, -150)), (-84, 100, (0, 0, -300))):
             self.settle(power=power, battery=battery)
             self.assertEqual(tops, tuple(self.places[part].top for part in (USING_COLUMN, CHARGING_COLUMN, BATTERY_COLUMN)))
+
+    def lights(self, bars):
+        return [self.alpha.get(bar, 0) for bar in bars]
+
+    def test_the_bars_of_the_speed_shine_one_after_another(self):
+        """Each stands for 5 km/h, and the last one shines as far as it is reached."""
+        self.open(*SPEED_BARS)
+        for speed, count, last in ((0, 0, 0), (50, 10, 0), (52, 10, 102), (240, 48, 0), (251, 48, 0)):
+            self.settle(speed=speed)
+            self.assertEqual(([255] * count + [last] + [0] * 48)[:48], self.lights(SPEED_BARS), speed)
+            self.assertEqual([light > 0 for light in self.lights(SPEED_BARS)], [self.visible[bar] for bar in SPEED_BARS])
+
+    def test_the_bars_of_the_power_grow_from_the_middle(self):
+        self.open(*POWER_BARS)
+        for power, charging, driving in ((0, 0, 0), (42, 0, 4), (84, 0, 8), (-42, 4, 0), (-200, 8, 0)):
+            self.settle(power=power)
+            self.assertEqual([0] * (8 - charging) + [255] * charging + [255] * driving + [0] * (8 - driving), self.lights(POWER_BARS), power)
+
+    def test_the_bars_of_the_battery_grow_with_it(self):
+        self.open(*BATTERY_BARS)
+        for battery, count in ((0, 0), (40, 6), (100, 15)):
+            self.settle(battery=battery)
+            self.assertEqual([255] * count + [0] * (15 - count), self.lights(BATTERY_BARS), battery)
+
+    def test_bars_follow_a_new_speed_smoothly(self):
+        self.open(*SPEED_BARS)
+        self.car(speed=0)
+        seen = []
+        for _ in range(200):
+            self.car(speed=100, after=0.02)
+            seen.append(sum(self.lights(SPEED_BARS)))
+        self.assertEqual(sorted(seen), seen)
+        self.assertGreater(len(set(seen)), 20)
+        self.assertEqual(20 * 255, seen[-1])
+
+    def test_one_picture_of_the_battery_shows_at_a_time(self):
+        """The strip holds 21 pictures from empty to full, so each stands for 5 percent. It never stops between two."""
+        self.open(*self.slide(BATTERY_PICTURES, 100, 2100))
+        for battery, picture in ((0, 0), (2, 0), (3, 1), (50, 10), (72, 14), (97, 19), (98, 20), (100, 20)):
+            self.car(battery=battery, after=0.02)
+            self.assertEqual(-100 * picture, self.places[BATTERY_PICTURES].top, battery)
 
     def test_a_strip_without_its_window_is_left_alone(self):
         self.places[HORIZON_BALL] = Place(0, 0, 40, 368)

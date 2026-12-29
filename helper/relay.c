@@ -74,8 +74,8 @@ static int give_up(const char *step) {
 }
 
 int main(int argc, char **argv) {
-    if (argc != 4) {
-        fprintf(stderr, "relay <serial line> <link to create> <file to remember in>\n");
+    if (argc != 4 && argc != 5) {
+        fprintf(stderr, "relay <serial line> <link to create> <file to remember in> [<what the car shows, such as 72 %% 388 km>]\n");
         return 2;
     }
     int chip = open(argv[1], O_RDWR | O_NOCTTY | O_NONBLOCK);
@@ -92,6 +92,7 @@ int main(int argc, char **argv) {
     static uint8_t in[CHUNK], out[CHUNK + MAX_MESSAGE];
     struct remembered stored = read_stored(argv[3]);
     remember(&state, &stored);
+    if (argc == 5) expect_full_range(&state, full_range_from(argv[4]));
     struct pollfd lines[] = {{chip, POLLIN, 0}, {interface, POLLIN, 0}};
     for (;;) {
         if (poll(lines, 2, -1) < 0 && errno != EINTR) return give_up("poll");

@@ -15,6 +15,7 @@ LIBRARY = ROOT / "build" / "themes.dll"
 THEME_BUTTON = 20003
 MAKERS_BUTTONS = [20001, 20002, 20004]
 TILES = list(range(20011, 20017))
+MOST_THEMES = 24
 
 
 def setUpModule():
@@ -38,7 +39,7 @@ class Folder(unittest.TestCase):
         self.library = ctypes.CDLL(str(LIBRARY))
 
     def settings(self, name):
-        return json.dumps({"rotateScreen": 270, "resPath": f"{(self.folder / name).as_posix()}/ui/"}, indent=1)
+        return json.dumps({"rotateScreen": 270, "resPath": f"/tmp/screens/{name}/", "ownScreens": f"{(self.folder / name).as_posix()}/ui/"}, indent=1)
 
     def offer(self, *names, tile=True):
         for name in names:
@@ -53,7 +54,7 @@ class Folder(unittest.TestCase):
 
 class Themes(Folder):
     def found(self):
-        themes = (Theme * 6)()
+        themes = (Theme * MOST_THEMES)()
         return [(pathlib.Path(theme.settings.decode()).stem, pathlib.Path(theme.picture.decode()).name, theme.in_use)
                 for theme in themes[:self.library.find_themes(str(self.folder).encode(), themes)]]
 
@@ -71,8 +72,9 @@ class Themes(Folder):
         self.assertEqual(["plain"], self.names())
 
     def test_there_are_never_more_than_fit(self):
-        self.offer(*"abcdefgh")
-        self.assertEqual(list("abcdef"), self.names())
+        names = [f"look{number:02}" for number in range(MOST_THEMES + 3)]
+        self.offer(*names)
+        self.assertEqual(names[:MOST_THEMES], self.names())
 
     def test_other_files_are_not_offered(self):
         self.offer("plain", "vintage")
@@ -96,9 +98,16 @@ class ThemePicker(Folder):
         kinds = dict(Maker._fields_)
         self.maker = Maker(find_part=kinds["find_part"](lambda screen, part: part if part in self.visible else None),
                            set_visible=kinds["set_visible"](self.visible.__setitem__),
-                           set_picture=kinds["set_picture"](lambda part, path: self.pictures.__setitem__(part, pathlib.Path(path.decode()).parent.parent.name)))
-        self.picker = ctypes.create_string_buffer(8192)
+                           set_picture=kinds["set_picture"](self.show_picture))
+        self.picker = ctypes.create_string_buffer(2048 * MOST_THEMES)
         self.library.find_theme_picker(self.picker, ctypes.byref(self.maker), ctypes.c_void_p(1), str(self.folder).encode())
+
+    def show_picture(self, part, path):
+        path = pathlib.Path(path.decode())
+        self.pictures[part] = "MORE" if path.name == "more.png" else path.parent.parent.name
+
+    def offered(self):
+        return [self.pictures[tile] for tile in TILES if self.visible[tile]]
 
     def car(self, gear=PARK, sidebar=True):
         car = bytearray(128)
@@ -116,8 +125,9 @@ class ThemePicker(Folder):
 
     def test_every_look_gets_a_tile_with_its_picture(self):
         self.open("cockpit", "plain", "vintage")
-        self.assertEqual({TILES[0]: "cockpit", TILES[1]: "plain", TILES[2]: "vintage"}, self.pictures)
         self.assertEqual({THEME_BUTTON, *MAKERS_BUTTONS}, self.seen())
+        self.press(THEME_BUTTON)
+        self.assertEqual({TILES[0]: "cockpit", TILES[1]: "plain", TILES[2]: "vintage"}, self.pictures)
 
     def test_theme_puts_the_tiles_in_place_of_the_buttons(self):
         self.open("cockpit", "plain", "vintage")
@@ -134,6 +144,43 @@ class ThemePicker(Folder):
         self.press(THEME_BUTTON)
         self.assertEqual((True, None), self.press(TILES[1]))
         self.assertEqual({THEME_BUTTON, *MAKERS_BUTTONS}, self.seen())
+
+    def test_six_looks_need_no_second_page(self):
+        self.open(*"abcdef")
+        self.press(THEME_BUTTON)
+        self.assertEqual(list("abcdef"), self.offered())
+
+    def test_with_more_looks_the_last_tile_turns_the_page(self):
+        self.open(*"abcdefg")
+        self.press(THEME_BUTTON)
+        self.assertEqual([*"abcde", "MORE"], self.offered())
+        self.assertEqual((True, None), self.press(TILES[5]))
+        self.assertEqual(["f", "g", "MORE"], self.offered())
+        self.assertEqual((True, None), self.press(TILES[5]))
+        self.assertEqual([*"abcde", "MORE"], self.offered())
+
+    def test_a_full_last_page_is_not_followed_by_an_empty_one(self):
+        self.open(*"abcdefghij")
+        self.press(THEME_BUTTON)
+        self.press(TILES[5])
+        self.assertEqual([*"fghij", "MORE"], self.offered())
+        self.press(TILES[5])
+        self.assertEqual([*"abcde", "MORE"], self.offered())
+
+    def test_a_tile_on_the_second_page_chooses_its_look(self):
+        self.open(*"abcdefgh")
+        self.press(THEME_BUTTON)
+        self.press(TILES[5])
+        self.assertEqual((True, "g"), self.press(TILES[1]))
+
+    def test_the_choice_opens_on_the_first_page_again(self):
+        self.open(*"abcdefgh")
+        self.press(THEME_BUTTON)
+        self.press(TILES[5])
+        self.car(sidebar=False)
+        self.assertEqual({THEME_BUTTON, *MAKERS_BUTTONS}, self.seen())
+        self.press(THEME_BUTTON)
+        self.assertEqual([*"abcde", "MORE"], self.offered())
 
     def test_the_makers_buttons_stay_the_makers(self):
         self.open("cockpit", "plain")

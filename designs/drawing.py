@@ -1,5 +1,6 @@
 """Lines, letters and shapes for the drawn looks. Angles count from the top, clockwise."""
 import math
+import random
 
 from vintage_pictures import SYMBOLS, point
 
@@ -69,3 +70,52 @@ def radial(name, *stops, at="cx='.5' cy='.5' r='.5'"):
 def icon(name, at, size, colour, weight=3.2):
     return (f'<g transform="translate({at[0]-size/2:.1f} {at[1]-size/3:.1f}) scale({size/48:.3f})" fill="none" stroke="{colour}" color="{colour}" '
             f'stroke-width="{weight}" stroke-linecap="round" stroke-linejoin="round">{SYMBOLS[name][0]}</g>')
+
+
+def shining(content, how="weak"):
+    return f'<g filter="url(#{how})">{content}</g>'
+
+
+def tag(name, **values):
+    return f"<{name} " + " ".join(f'{key.replace("_", "-")}="{value}"' for key, value in values.items()) + "/>"
+
+
+def path(line, **values):
+    return tag("path", d=line, **values)
+
+
+def rect(left, top, width, height, **values):
+    return tag("rect", x=round(left, 2), y=round(top, 2), width=round(width, 2), height=round(height, 2), **values)
+
+
+def circle(x, y, radius, **values):
+    return tag("circle", cx=x, cy=y, r=radius, **values)
+
+
+def light(name, size):
+    """A glow around a shape, for shining(). It suits shapes, not single straight lines, because its room depends on their size."""
+    return (f'<filter id="{name}" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="{size}" result="far"/><feGaussianBlur in="SourceGraphic" stdDeviation="{size * .3:.2f}" result="near"/>'
+            '<feMerge><feMergeNode in="far"/><feMergeNode in="far"/><feMergeNode in="near"/><feMergeNode in="SourceGraphic"/></feMerge></filter>')
+
+
+SHADOW = '<filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#000" flood-opacity=".6"/></filter>'
+
+
+def written(text, at, size, colour, font, weight=600, spacing=0, turned=0, anchor="middle", extra=""):
+    x, y = at
+    return (f'<text x="{x:.1f}" y="{y:.1f}" transform="rotate({turned:.1f} {x:.1f} {y:.1f})" font-family="{font}" font-size="{size:.1f}" font-weight="{weight}" letter-spacing="{spacing:.1f}" fill="{colour}" '
+            f'text-anchor="{anchor}" dominant-baseline="central" style="font-variant-numeric:lining-nums" {extra}>{text}</text>')
+
+
+def placed(content, x, y, scale=1, turned=0, extra=""):
+    return f'<g transform="translate({x:.1f} {y:.1f}) rotate({turned:.2f}) scale({scale:.4f})" {extra}>{content}</g>'
+
+
+def scattered(width, height, count, colour, seed, room=lambda x, y: True):
+    """Little dots like stars, always the same ones."""
+    chance, found = random.Random(seed), ""
+    for _ in range(count):
+        x, y, size, seen = chance.uniform(0, width), chance.uniform(0, height), chance.choice((.6, .7, .9, 1.2, 1.6)), chance.uniform(.25, .9)
+        if room(x, y):
+            found += circle(round(x, 1), round(y, 1), size, fill=colour, opacity=round(seen, 2))
+    return found

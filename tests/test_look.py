@@ -16,12 +16,13 @@ COUNTERS = {"Odometer": (test_wheels.ODOMETER, 7), "TripCounter": (test_wheels.T
             "Speed": (test_wheels.SPEED, 3), "Battery": (test_wheels.BATTERY, 3), "Outside": (test_wheels.OUTSIDE, 3), "SpeedLimit": (test_wheels.LIMIT, 3),
             "PowerCounter": (test_wheels.POWER, 3), "DistanceNumber": (test_extras.DISTANCE_NUMBER, 1)}
 SLIDERS = {"HorizonBall": "HORIZON_BALL", "UsingColumn": "USING_COLUMN", "ChargingColumn": "CHARGING_COLUMN", "BatteryColumn": "BATTERY_COLUMN",
-           "DistanceTape": "DISTANCE_TAPE", "DistancePulse": "DISTANCE_PULSE", "Phosphor": "PHOSPHOR"}
+           "DistanceTape": "DISTANCE_TAPE", "DistancePulse": "DISTANCE_PULSE", "Phosphor": "PHOSPHOR", "BatteryPictures": "BATTERY_PICTURES"}
 NEEDLES = {"SpeedNeedle": "SPEED_NEEDLE", "PowerNeedle": "POWER_NEEDLE", "BatteryNeedle": "BATTERY_NEEDLE", "TemperatureNeedle": "TEMPERATURE_NEEDLE",
            "HourHand": "HOUR_HAND", "MinuteHand": "MINUTE_HAND", "RadarBeam": "RADAR_BEAM"}
 PANEL_CAR = {"DoorLeftFront": "OWN_LEFT_FRONT", "DoorRightFront": "OWN_RIGHT_FRONT", "DoorLeftBack": "OWN_LEFT_BACK", "DoorRightBack": "OWN_RIGHT_BACK",
              "DoorTrunk": "OWN_TRUNK", "DoorHood": "OWN_HOOD", "Distance": "DISTANCE", "NightPictures": "NIGHT_PICTURES"}
 DISTANCE_MARKS = {f"DistanceMark{number}": part for number, part in enumerate(test_extras.DISTANCE_MARKS, 1)}
+BARS = {f"{name}{number}": part for name, row in (("SpeedBar", test_extras.SPEED_BARS), ("PowerBar", test_extras.POWER_BARS), ("BatteryBar", test_extras.BATTERY_BARS)) for number, part in enumerate(row, 1)}
 PAGES = ("Windowads", "WindowDoorStatus", "WindowTirpre", "WindowSafeInterval")
 
 
@@ -61,7 +62,7 @@ class Look:
             windows = {caption for caption, part in parts(screen(self.ours, name)).items() if part["id"] // 10000 == 11}
             ours = {caption: number for caption, number in ours.items() if caption not in windows and "Still" not in caption}
             wheels = {f"{caption}{number + 1}": first + number for caption, (first, count) in COUNTERS.items() if caption in added for number in range(count)}
-            marks = {caption: number for caption, number in DISTANCE_MARKS.items() if caption in added}
+            marks = {caption: number for caption, number in (DISTANCE_MARKS | BARS).items() if caption in added}
             needles = {f"{caption}Night": getattr(test_extras, constant) + test_extras.NIGHT_NEEDLES for caption, constant in NEEDLES.items() if f"{caption}Night" in added}
             self.assertEqual(wheels | marks | needles | {caption: getattr(test_extras, constant) for caption, constant in (
                 ("Trip", "TRIP"), ("Time", "TIME"), ("Temperature", "TEMPERATURE"), ("Power", "POWER"), ("Charging", "CHARGING"),
@@ -144,6 +145,8 @@ class Look:
                 self.assertIn(slider, parts(window))
                 strip, room = found[slider]["position"], window["position"]
                 self.assertEqual({True, False}, {strip[side] > room[side] for side in ("width", "height")}, (name, slider))
+                if slider == "BatteryPictures":
+                    self.assertEqual(0, strip["height"] % room["height"], "every picture is as high as the window")
 
     def test_nothing_we_place_reaches_over_the_edge(self):
         for name in SCREENS:
@@ -185,6 +188,15 @@ class Sidebar:
         self.assertEqual({"Button_SelMeter": True, "Button_SelPhone": True, "Button_SelSetting": True, "Button_SelCamera": False},
                          {caption: part["visible"] for caption, part in found.items() if caption.startswith("Button")})
         self.assertEqual(20003, found["Button_SelCamera"]["id"])
+
+    def test_settings_is_the_lowest_button(self):
+        """That is where the maker has it, and where the hand expects it."""
+        buttons = {caption: part["position"]["top"] for caption, part in parts(screen(self.ours, "navibar")).items() if caption.startswith("Button")}
+        self.assertEqual("Button_SelSetting", max(buttons, key=buttons.get))
+
+    def test_the_tile_for_more_looks_is_there(self):
+        with Image.open(self.ours / "more.png") as more, Image.open(self.ours / "theme.png") as tile:
+            self.assertEqual(tile.size, more.size)
 
     def test_the_buttons_fit_and_do_not_overlap(self):
         everything = screen(self.ours, "navibar")

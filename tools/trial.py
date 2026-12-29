@@ -20,12 +20,11 @@ import pathlib
 import subprocess
 import sys
 
-from build_helper import STICK, TRIAL
+from build_helper import OWN_NUMBERS, SCREENS, STICK, TRIAL
 
 BUILD = pathlib.Path(__file__).resolve().parent.parent / "build"
 KEEP = "/tmp/keep"
 ON_THE_STICK = "relay starter.so EasyUI.cfg"
-WANTED_COLOURS = "colours.txt"
 STEPS = {
     "check": "/tmp/check/relay_test /tmp/check/relay /tmp/test_line",
     "start": f"/tmp/trial {KEEP}",
@@ -56,7 +55,7 @@ def main(adb, address, step, *names):
 
     run("connect", f"{address}:5555")
     def put_all(folder, target, names):
-        for name in (*names, "colours", *([WANTED_COLOURS] if (folder / WANTED_COLOURS).exists() else [])):
+        for name in (*names, "colours", *(numbers for numbers in OWN_NUMBERS if (folder / numbers).exists())):
             put(folder / name, f"{target}/{name}")
 
     if step == "check":
@@ -69,8 +68,8 @@ def main(adb, address, step, *names):
         return
     def put_screens(target):
         for look in looks:
-            run(*device, "shell", f"mkdir -p {target}/{look}")
-            put(BUILD / look / "ui", f"{target}/{look}/ui")
+            run(*device, "shell", f"mkdir -p {target}/{SCREENS}")
+            put(BUILD / "stick" / SCREENS / look, f"{target}/{SCREENS}/{look}")
 
     if step in ("look", "demo"):
         put_screens(TRIAL)

@@ -40,6 +40,26 @@ def power_message(power, kmh):
     return message(0x18, (power * 100).to_bytes(4, "big", signed=True) + (kmh * 120).to_bytes(4, "big") + bytes([kmh]))
 
 
+class FullRange(unittest.TestCase):
+    """The owner writes down what the car shows, percent and distance together. Whatever cannot be right counts as nothing."""
+
+    def full_range(self, text):
+        library = ctypes.CDLL(str(LIBRARY))
+        library.full_range_from.restype = ctypes.c_double
+        return library.full_range_from(text)
+
+    def test_reads_percent_and_distance_in_any_order_and_unit(self):
+        for text in (b"72 % 388 km", b"388km 72%", b"battery 72 %\r\nrange 388 KM\r\n", b"72,0 % 388,0 km", b"\xef\xbb\xbf72 % 388 km", b"72 % 241.1 miles", b"241.1 mi, 72 %"):
+            self.assertAlmostEqual(337, self.full_range(text), delta=0.3, msg=text)
+
+    def test_the_range_at_100_percent_is_the_full_range(self):
+        self.assertAlmostEqual(336.2, self.full_range(b"100 % 541 km"), delta=0.1)
+
+    def test_nonsense_counts_as_nothing(self):
+        for text in (b"", b"km %", b"72 %", b"388 km", b"72 388", b"5 % 30 km", b"72 % 3 km", b"72 % 4000 km", b"130 % 388 km", b"72 % 388", b"-72 % 388 km", b"nan % inf km"):
+            self.assertEqual(0, self.full_range(text), text)
+
+
 def setUpModule():
     LIBRARY.parent.mkdir(exist_ok=True)
     subprocess.run([sys.executable, "-m", "ziglang", "cc", "-O2", "-Wall", "-Wextra", "-Werror", "-shared",
@@ -74,6 +94,12 @@ class Correct(unittest.TestCase):
         """What the car's own app said at each range, in miles."""
         for miles, percent in ((115, 35), (148, 45), (153, 46), (195, 59), (241, 72), (267, 80)):
             self.correct(range_message(miles))
+            self.assertEqual([("battery_percent", percent)], list(values(self.correct(battery_message(100)))), miles)
+
+    def test_battery_follows_the_full_range_of_this_car(self):
+        self.library.expect_full_range(self.state, ctypes.c_double(250))
+        for miles, percent in ((250, 100), (125, 51), (0, 2)):
+            self.correct(range_message(miles or 1))
             self.assertEqual([("battery_percent", percent)], list(values(self.correct(battery_message(100)))), miles)
 
     def test_battery_stays_at_100_on_a_range_above_the_expected_full_range(self):

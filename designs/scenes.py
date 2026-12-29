@@ -2,7 +2,7 @@
 import itertools
 import math
 
-from drawing import point, radial, ticks, type_, wedge
+from drawing import circle, path, point, radial, rect, shining, ticks, type_, wedge
 from round_window import DOORS, Number, Scene, Strip
 from vintage_lettering import written
 from vintage_pictures import words
@@ -19,26 +19,6 @@ def glow(name, size):
 
 
 GLOWS = "<defs>" + glow("strong", 5) + glow("weak", 2.5) + "</defs>"
-
-
-def shining(content, how="weak"):
-    return f'<g filter="url(#{how})">{content}</g>'
-
-
-def tag(name, **values):
-    return f"<{name} " + " ".join(f'{key.replace("_", "-")}="{value}"' for key, value in values.items()) + "/>"
-
-
-def path(line, **values):
-    return tag("path", d=line, **values)
-
-
-def rect(left, top, width, height, **values):
-    return tag("rect", x=round(left, 2), y=round(top, 2), width=round(width, 2), height=round(height, 2), **values)
-
-
-def circle(x, y, radius, **values):
-    return tag("circle", cx=x, cy=y, r=radius, **values)
 
 
 def mirrored(content):
