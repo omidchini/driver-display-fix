@@ -104,10 +104,9 @@ the command on, every byte is shifted by the inverted key byte. `messages()` in 
 
 ### Why the values are wrong
 
-Car software 2026.38.6.1 moved values inside the CAN messages the controller reads. The battery (message 0x33A) now sits at bit
-20, 7 bits long. The rear power (0x266) sits at bits 41 to 51, signed, half a kilowatt per step. The controller still reads the old
-places. Sources: the projects hypery11/flipper-tesla-fsd, ehoeve786/dashpilot, ehoeve786/canlens and lotech/binnacle. Not
-confirmed with a recording from this car.
+Other add-ons lost the power with car software 2026.38.6.1 too (lotech/binnacle). The controller most likely still reads old places inside the CAN messages. Today the rear power (0x266) sits at bits 41 to 51,
+signed, half a kilowatt per step (ehoeve786/canlens), and the battery (0x33A) at bit 20, 7 bits long (hypery11/flipper-tesla-fsd). That the battery moved with the same update is a guess. None of it is confirmed with a
+recording from this car.
 
 ## The correction
 
