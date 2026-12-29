@@ -76,8 +76,11 @@ It only changes what this add-on display draws. It sends nothing to the car, and
 
 ## Does it fit your display?
 
-It was made on one display: interface 1.0.7 UI02, controller 0.3.25, 1600 x 600 points. The program checks the interface itself. If yours is another one, it changes nothing and leaves the
-file `not_changed.txt` on the stick.
+It was made on one display, 10 inches wide: interface **1.0.7 UI02**, controller 0.3.25, 1600 x 600 points.
+
+> **You have a 9-inch display? Don't expect it to work there yet.** Nobody has tried it. The program checks the interface, and on any other one it corrects nothing and leaves the file `not_changed.txt` on the
+> stick. The picture may be turned or stay black meanwhile, because the stick also brings the settings of the 10-inch display. Nothing on the display itself is changed: pull out the stick and restart it.
+> We would like to make it work, and need somebody with such a display for that: [here is how](#help-with-another-display).
 
 Such displays are sold under many names. The ones below look related, but **none of them has been tried**.
 
@@ -92,7 +95,11 @@ Such displays are sold under many names. The ones below look related, but **none
 Similar to look at, but with no sign yet that the inside is the same: [VJOYCAR Y3 Linux](https://www.vjoychina.com/product/y3-linux-smart-dashboard-for-tesla/), 8.8 inch, and TESPLUS, 10.25 inch.
 Displays that run Android are something else, and nothing here works on them. The same goes for the newer Hansshow F9 and T9: their controller has another name (`HJ01` or `XHY02`).
 
-Did you try another one? Please [open an issue](https://github.com/omidchini/driver-display-fix/issues) with the versions from its settings and the text of `not_changed.txt`.
+### Help with another display
+
+1. Look up the versions in its settings, and [send them in](https://github.com/omidchini/driver-display-fix/issues/new?template=other-display.yml). That takes 2 minutes and already helps.
+2. If you know your way around a PC: copy the display's files to your PC and let our tool compare them. It prints a few lines you can add to your report. The files themselves stay with you.
+3. If you write programs: make the values right first, then the looks, and send a pull request. [AGENTS.md](AGENTS.md#another-display) has each step.
 
 **Never load another controller version onto the display.** This project does not need it, and no way back is known. Owners who loaded a file for a slightly different display were
 left with a [dead screen](https://teslamotorsclub.com/tmc/threads/hansshow-displays-model-y-all-types-sizes.317377/page-50). As of 29 December 2026, we found no update by any seller that corrects the
@@ -106,10 +113,18 @@ values since the car updates of late 2026.
 - The power value. It moves with the car, but nobody has compared it with the real one.
 - The battery value below 33 % and above 80 %. Between them, on one car, it was never more than 1 point off.
 
-## Your own look, and all the details
+## Your own look
 
-[AGENTS.md](AGENTS.md) explains how everything works, how to build it yourself and how to draw your own look, for AI agents and for anyone who wants to know. Please publish only looks you drew
-yourself, without logos or screens of a car maker.
+New dials are welcome, and there is room for 24 looks on the stick.
+
+1. [Show your idea](https://github.com/omidchini/driver-display-fix/issues/new?template=new-look.yml), so that two people don't draw the same. A drawing on paper is enough.
+2. Build it from the plain example. You need Python, Chrome and the display from above, because the look is built on top of the screens in your own display. You can also let an AI agent build it: give it
+   [AGENTS.md](AGENTS.md#looks).
+3. Draw everything yourself, with no names, logos or screens of a car maker.
+4. Don't let too much move. The display has little memory: one large needle, small ones for the rest.
+5. Send a pull request with pictures by day and by night. [What belongs in it](AGENTS.md#sending-in-a-look-or-another-display).
+
+[AGENTS.md](AGENTS.md) also explains how everything works inside, for AI agents and for anyone who wants to know.
 
 ## Licence
 

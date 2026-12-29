@@ -1,0 +1,43 @@
+name: Another display
+description: You have a display other than the Onlysay 10 inch, and want to know whether this can work on it, or want to help.
+title: "Display: "
+labels: ["other display"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This project was made on one display, so every report helps. **Everything here is public.** Leave out serial numbers, your car's number, and the names of your Wi-Fi and phone, also on photos.
+        Please attach no programs, screens or update files of the maker.
+  - type: input
+    id: sold_as
+    attributes:
+      label: Sold as
+      placeholder: Hansshow, 9 inch, bought in 2023
+    validations:
+      required: true
+  - type: textarea
+    id: versions
+    attributes:
+      label: Versions from the display's settings
+      description: The page about the device, with interface, controller and phone link.
+      placeholder: |
+        Interface 1.0.7 UI03
+        Controller 0.3.25
+        Phone link 1.47.05
+    validations:
+      required: true
+  - type: input
+    id: car
+    attributes:
+      label: Your car and its software
+      placeholder: Model Y 2022, 2026.38.6
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What does the display show wrongly?
+      placeholder: The battery always shows 100 %.
+  - type: textarea
+    id: compared
+    attributes:
+      label: What the comparison says
+      description: If you can, the text of not_changed.txt from the stick, or what tools/compare_display.py prints. AGENTS.md explains both under "Another display".

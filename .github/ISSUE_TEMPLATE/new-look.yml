@@ -1,0 +1,27 @@
+name: A new look
+description: You want to draw your own dials, or show an idea before you build it.
+title: "Look: "
+labels: ["look"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A drawing on paper is enough to start. Please show only what you drew yourself, with no names, logos or screens of a car maker.
+        The display is a small machine: one large needle, small ones for the rest, and little that moves all the time.
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: The time or the things it is inspired by, and what it does with speed, limit, power, battery, range, doors and following distance.
+    validations:
+      required: true
+  - type: dropdown
+    id: who
+    attributes:
+      label: Who builds it?
+      options:
+        - I build it and send a pull request
+        - I need help with parts of it
+        - It is only an idea
+    validations:
+      required: true

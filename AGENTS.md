@@ -67,6 +67,7 @@ Facts only: what is, and why; no history of how it got there.
 | `docs/` | Pictures and films for the README, with nothing of the maker in them |
 | `tools/read_values.py` | Shows the values the controller sends, live or from a recording |
 | `tools/find_display.py` | Waits for the display on the network and shows which ways in are open |
+| `tools/compare_display.py` | Says how a copy of another display differs from the one here |
 
 Not in git: `build/` (everything built), `captures/` (copies and recordings of the display), `firmware/`, `local/` (private
 work, such as looks that are not meant to be shared).
@@ -205,6 +206,50 @@ and `ownScreens`, on the stick, which only our program reads. Before any screen 
 If one screen of the maker is not the expected one, none is changed, and the folder shows the maker's look. `tests/test_changes.py` puts every built look together this way on the PC and compares it with the original.
 The interface accepts a folder that is empty until our library has started, because it asks for each file only when it needs it. Tried on the display.
 
+## Another display
+
+As it is, this works on one interface only. On any other, the starter corrects nothing and leaves a note. No other display has been tried, the 9-inch ones included.
+
+**What is known about the 9-inch displays with Linux (Hansshow and others, about 2021 to 2024):**
+
+- The same system: `zkgui`, settings and updates from a stick, an N32G455 as controller. An owner's display shows controller 0.3.25 and phone link 1.47.05, as here.
+- The size in points is unclear. Product pages say 1920 x 720, but the maker's update guide of 2024 shows a controller file with `1600_600` in its name. There seem to be several boards.
+- An owner names interface UI03. A copy of it was never seen here, so whether the screens and the places of the car's values are the same is not known.
+- The newer F9 and T9, and all displays with Android, are something else.
+
+**What carries over, and what does not:**
+
+| Part | Depends on | On another display |
+|---|---|---|
+| Correction (`relay`) | The controller's messages, and the name of the serial line | Likely the same with controller 0.3.x. Compare the messages first |
+| Start from the stick | `EasyUI.cfg` and `startupLibPath` | The same system reads the same file. **Start from that display's own `/res/etc/EasyUI.cfg`**: with ours, picture and touch may be turned, or the serial line may be wrong |
+| Needles, counters, doors (`extras.c`, `wheels.c`) | The offsets in the `CAR_` list, and the names of the interface's functions | The offsets must be found again for each interface |
+| Looks | The maker's screens, 1600 x 600 points | If the screens differ, each look must be built from that display's screens. If the size differs, it must be placed anew |
+
+**The steps, for somebody who has the display:**
+
+1. Read only. Connect with ADB (`tools/find_display.py` shows whether it lets you in), and copy: `adb pull /res captures/other/res` and `adb pull /lib/libeasyui.so captures/other/libeasyui.so`. Keep this copy: it is the
+   only one. Never load a controller file of another display.
+2. `python tools/compare_display.py captures/other/res captures/other/libeasyui.so` says what differs: interface, size of the screens, settings, missing functions. Put that text into an issue, never the files.
+3. `python tools/read_values.py <adb program> <display address> 60` shows the controller's messages. Compare each value with the car's own screen: speed, range, mileage, battery, power. If they arrive as in the table under The serial line,
+   the correction fits.
+4. Values first. Add size and checksum of the interface to those `starter.c` knows, with that display's own settings, and leave everything else out for it: no `extras`, no looks. Try it with `tools/trial.py ... check` and then
+   `start`, from memory, while parked. A restart undoes it.
+5. Then the looks: find the offsets, extend `KNOWN_SCREENS`, build `original` first, and only then the others.
+6. Keep the display here working: every number that depends on the display goes into one table with a row for each interface, not into copies of the code.
+
+### Sending in a look or another display
+
+A pull request is ready when:
+
+- it does one thing: one look, or one display;
+- all tests pass, with the maker's files in `captures/`, because without them most tests of the looks are skipped. Say how many ran;
+- it was tried on a real display, or says plainly that it was not. For a look: on the wide screen and beside the phone, by day and by night, with the memory left (see Limits);
+- it shows pictures by day and by night, made with `tools/fill.py`;
+- it holds nothing of a maker, no brands, nothing private, and only fonts and pictures whose licence allows it. The licence of each font lies beside it;
+- everything in it may be passed on under the MIT licence;
+- README and AGENTS.md are true again: the look in both tables, or the display under Does it fit your display.
+
 ## The package for a release
 
     .venv\Scripts\python tools\package.py
@@ -323,6 +368,7 @@ our own that the helper fills (`add` with `Power` and `Charging`).
 6. Check it with `tools/preview.py`: it needs a file with example values, as `{"TextViewSpeed2": {"visible": true, "text": "48"}}`. With parts the helper fills, `tools/fill.py` is easier.
 7. Run `tools/build_helper.py`, which takes our own part out of every built look and writes its settings, then
    `python tools/trial.py <adb program> <display address> look <name> original`.
+8. For a look that others should get: add it to `INCLUDED` in `tools/package.py`, and see Sending in a look or another display.
 
 **Counters:** `add_counter` in `tools/looks.py` makes the window with its strips. `COUNTERS` says which numbers each strip holds, and `numbers_on` in
 `helper/wheels.c` how many. The clock also needs a hidden part `Time`.
@@ -379,7 +425,7 @@ They compile the correction, the demo, the needles and wheels, and the themes fo
 
 ## Not known
 
-- Whether another display or car variant works.
+- Whether another display or car variant works. What would be needed stands under Another display.
 - Whether the car's heading could be shown. It is not among the values the controller sends.
 - Whether Android Auto stays connected on every long drive; on the first one it did.
 - The other versions of the controller, and whether it would accept a changed program.

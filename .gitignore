@@ -1,9 +1,9 @@
 .venv/
 __pycache__/
 # The maker's programs and screens are not ours to share, and the looks are built from them
-firmware/
+firmware
 build/
 # What the display sends holds serial numbers
-captures/
+captures
 # Private work, such as looks that are not meant to be shared
-local/
+local
