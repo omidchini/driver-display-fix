@@ -16,6 +16,7 @@ from tests.test_look import parts, screen
 
 import assembly
 import bulb
+import stealth
 import tubes
 from assembly import LAMP_PARTS, MAKERS_DISTANCE
 from looks import NEEDLES
@@ -380,6 +381,11 @@ class Stealth(Instruments, unittest.TestCase):
             order = {caption: at for at, caption in enumerate(parts(screen(self.ours, name)))}
             for gear in gears:
                 self.assertGreater(order[gear], max(order[line] for line in test_look.LINES), name)
+
+    def test_the_roads_of_speed_and_power_mirror_each_other(self):
+        for width, roads, power in ((1600, stealth.FULL_ROADS, stealth.FULL_POWER), (576, stealth.PANEL_ROADS, stealth.PANEL_POWER)):
+            middle, *shape, _ = roads["SpeedBar"]
+            self.assertEqual((width - middle, *shape), power[:-1], width)
 
 
 class Carbon(Instruments, unittest.TestCase):

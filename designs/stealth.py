@@ -14,7 +14,7 @@ WHEELS = Wheels("stealth", {"speed": (92, 150), "panel_speed": (54, 90), "row": 
 WHEELS.sizes |= {"panel_large": (72, 118), "panel_little": (15, 26), "panel_sign": (19, 31)}
 LAMPS = {**{name: (156 + 66 * at, 536) for at, name in enumerate(("low", "side", "high", "fog"))}, **{name: (1246 + 66 * at, 536) for at, name in enumerate(("hold", "wheel", "belt", "brake"))}}
 TURNS = {"left": (70, 536), "right": (1530, 536)}
-FULL_ROADS = {"SpeedBar": (236, 428, 146, 160, 56, 48)}
+FULL_ROADS = {"SpeedBar": (236, 428, 146, 136, 50, 48)}
 PANEL_ROADS = {"SpeedBar": (84, 450, 146, 46, 16, 48)}
 
 

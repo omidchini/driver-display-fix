@@ -120,6 +120,9 @@ Other add-ons lost the power with car software 2026.38.6.1 too (lotech/binnacle)
 signed, half a kilowatt per step (ehoeve786/canlens), and the battery (0x33A) at bit 20, 7 bits long (hypery11/flipper-tesla-fsd). That the battery moved with the same update is a guess. None of it is confirmed with a
 recording from this car.
 
+**The battery can be put right without this project:** hold the right scroll wheel of the steering wheel for about 10 seconds while the car is parked. Controller 0.3.25 then takes the battery from the new place. Tried on this display on
+2026-12-30: with the maker's screens and without the relay, 100 % became 56 %, where the range gave 55 %. The program of the 9-inch controller 0.3.25 stores this setting, and the same again changes it back. The power stays wrong with either setting.
+
 ## The correction
 
 - **Battery:** a straight line through the range, from 1.7 % at 0 miles to 100 % at the full range. The owner writes one reading of the car into `battery.txt` beside the starter library, such as
