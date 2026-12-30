@@ -7,7 +7,7 @@ import math
 import sys
 
 from assembly import FULL, Wheels
-from drawing import SHADOW, arc, circle, icon, light, linear, path, placed, point, radial, rect, scattered, shining, ticks, written
+from drawing import SHADOW, arc, circle, icon, kilowatts_at, light, linear, path, placed, point, radial, rect, scattered, shining, sidebar_board, ticks, written
 from drawn_look import LAMP_COLOURS, Column, DrawnLook, Hand, Layout, doors, two_rows
 from round_window import Scene
 from vintage_pictures import RED
@@ -142,7 +142,7 @@ def sun_dial(dial, theme):
     drawn = rim(dial, theme["dial"]) + "".join(circle(x, y, radius * share, fill="none", stroke=ink) for share in (.80, .77))
     drawn += ticks(middle, radius * .97, radius * .92, [on_power(value) for value in range(-80, 81, 4 if radius > 100 else 10)], 1.1, ink) + ticks(middle, radius * .97, radius * .89, [on_power(value) for value in range(-80, 81, 20)], 2.4, ink)
     drawn += arc(middle, radius * .995, on_power(-80), on_power(-1), radius * .028, "#3c8a5c") + arc(middle, radius * .995, on_power(1), on_power(80), radius * .028, "#d98a1c")
-    drawn += "".join(type_(abs(value), point(middle, radius * .655, on_power(value)), radius * .13, ink) for value in range(-80, 81, 40)) if radius > 100 else ""
+    drawn += "".join(type_(kilowatts_at(value), point(middle, radius * .655, on_power(value)), radius * .13, ink) for value in range(-80, 81, 40)) if radius > 100 else ""
     size = sun_of(radius)
     flame = lambda number: path(f"M{-size * .20} {-size * .97}Q{-size * .07} {-size * 1.40} {size * .07 * (number % 2)} {-size * (1.45 if number % 2 else 1.67)}Q{size * .1} {-size * 1.33} {size * .20} {-size * .97}Z", fill="url(#gold)")
     drawn += "".join(placed(flame(number), x, y, 1, number * 20) for number in range(18)) + circle(x, y, size, fill="url(#sun)", stroke=RIM)
@@ -285,7 +285,7 @@ class Atlas(DrawnLook):
         return sky + arc((40, 34), 22, -135, 135, 3, theme["line"]) + sun(*point((40, 34), 22, -40), 5) + moon(82, 28, 13, .72, theme)
 
     def sidebar(self, theme):
-        return {"back": paper((178, 600), theme, (89, 300)), "front": theme["ink"], "quiet": theme["ink"], "tile": "#22305c22", "mark": theme["accent"]}
+        return {"back": sidebar_board(paper((178, 600), theme, (89, 300)), (1.5, 3, theme["ink"]), (6, 1, theme["accent"])), "front": theme["ink"], "quiet": theme["ink"], "tile": "#22305c22", "mark": theme["accent"]}
 
 
 if __name__ == "__main__":

@@ -1,12 +1,12 @@
 """The look after a watch without a back: a milled frame on blue leather, with wheels that turn along with the hands for the speed and the power."""
 import math
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from assembly import FULL, PANEL, Wheels
-from drawing import arc, icon, light, placed, rect, shining, ticks, type_
+from drawing import arc, icon, kilowatts_at, light, placed, rect, shining, ticks, type_
 from drawn_look import FONTS, Bars, DrawnLook, Hand, LAMP_COLOURS, Layout, two_rows
-from forge import SHADE, Real, brighter, shown, stops
+from forge import SHADE, Forge, Real, brighter, kind, shown, stops
 from rays import calculated
 from round_window import Scene
 from vintage_pictures import point
@@ -44,11 +44,16 @@ class Gear:
 
 # What the materials of brass and steel are called, and how many teeth the wheel on the hub of a hand would have.
 BRASS_WHEEL, STEEL_WHEEL, GEARING = 9, 10, 60
-GEARS = (Gear((0, -78), 58, 40, BRASS_WHEEL, 5, 4, -46, 1, "PowerWheel1"), Gear((84, 10), 50, 34, STEEL_WHEEL, 4, 10, -52, 1, "SpeedWheel1"),
-         Gear((-6, 84), 56, 38, BRASS_WHEEL, 5, 20, -46, -1, "PowerWheel2"), Gear((-84, -4), 48, 32, STEEL_WHEEL, 4, 0, -52, -1, "SpeedWheel2"),
+# How far from the middle the four rubies sit that hold the wheels.
+RUBY = 80
+GEARS = (Gear((0, -RUBY), 58, 40, BRASS_WHEEL, 5, 4, -46, 1, "PowerWheel1"), Gear((RUBY, 0), 50, 34, STEEL_WHEEL, 4, 10, -52, 1, "SpeedWheel1"),
+         Gear((0, RUBY), 56, 38, BRASS_WHEEL, 5, 20, -46, -1, "PowerWheel2"), Gear((-RUBY, 0), 48, 32, STEEL_WHEEL, 4, 0, -52, -1, "SpeedWheel2"),
          Gear((62, -72), 26, 18, BRASS_WHEEL, 3, 8, -60), Gear((-66, 74), 30, 20, STEEL_WHEEL, 3, 3, -58), Gear((70, 78), 24, 16, BRASS_WHEEL, 3, 0, -60), Gear((-62, -74), 28, 18, STEEL_WHEEL, 3, 14, -58))
 TURNING = [wheel for wheel in GEARS if wheel.part]
-WORKS, COVERED = .72 / 150, .70
+# The wheels behind the clock and those between the small dials tick with the seconds. The latter are placed for a dial with the radius of LEFT.
+CLOCK_WORKS = [replace(wheel, part=f"TickingWheel{number}") for number, wheel in enumerate(TURNING, 1)]
+SMALL_WORKS = [Gear(at, radius, teeth, metal, 5, 11, -44, 1, f"TickingWheel{number}") for number, (at, radius, teeth, metal) in enumerate((((0, -100), 38, 30, BRASS_WHEEL), ((-98, 56), 36, 28, STEEL_WHEEL), ((98, 56), 36, 28, BRASS_WHEEL)), 5)]
+WORKS, CLOCK, COVERED = .72 / 150, .60 / 150, .70
 f = lambda *v: ",".join(f"{x:.2f}" for x in v)
 
 
@@ -64,7 +69,7 @@ def works_of(name, wheels, floor):
  vec2 w=q; if(abs(w.x)>abs(w.y)) w=vec2(-w.y,w.x)*sign(-w.x*1.); w.y=-abs(w.y);
  float t=max(tri(w,vec2(-24.,-122.)*s,vec2(24.,-122.)*s,vec2(0.,-58.)*s)-9.*s,-(tri(w,vec2(-12.,-114.)*s,vec2(12.,-114.)*s,vec2(0.,-100.)*s)-3.*s));
  h=U(h,vec2(ext(t,p.z,-38.,-32.,1.2),11.));
- vec3 g=vec3(w-vec2(0.,-80.)*s,p.z+31.); h=U(h,vec2(ext(ring(g.xy,6.*s,11.*s),p.z,-38.,-29.,1.),9.)); h=U(h,vec2(length(g*vec3(1,1,1.3))-6.6*s,12.));
+ vec3 g=vec3(w-vec2(0.,-{RUBY}.)*s,p.z+31.); h=U(h,vec2(ext(ring(g.xy,6.*s,11.*s),p.z,-38.,-29.,1.),9.)); h=U(h,vec2(length(g*vec3(1,1,1.3))-6.6*s,12.));
  return h; }}"""
 
 
@@ -82,8 +87,7 @@ def scene_of(layout, opened=False, lifted=False):
     holes += [tuple((2 * middle - x, y) for x, y in reversed(h)) for h in holes]
     code = "const float LOW=-46.;\n"
     code += f"""
-{works_of("works", [] if lifted else [wheel for wheel in GEARS if not wheel.part], None if lifted else 70 if full else 46)}
-{works_of("right_works", GEARS, 70 if full else 46)}
+{"".join(works_of(name, [] if lifted else [wheel for wheel in GEARS if not wheel.part], None if lifted else 70 if full else 46) for name in ("works", "right_works"))}
 vec2 cross_(vec3 p,float reach,float wide){{ vec2 q=turn(45.)*p.xy; q=abs(q); if(q.y>q.x) q=q.yx; float half_=wide*(.36+.16*q.x/reach); float d=max(q.y-half_,q.x-reach); d=max(d,-box(q-vec2(reach*.55,0.),vec2(reach*.22,wide*.07),wide*.06)); 
  vec2 h=vec2(ext(d,p.z,-28.,-17.,2.2)*.9,13.); h=U(h,vec2(ext(disc(q-vec2(reach*.90,0.),wide*.24),p.z,-20.,-13.5,1.2),14.)); vec2 e=q-vec2(reach*.90,0.); h.x=max(h.x,-ext(max(abs(e.x)*.866+abs(e.y)*.5,abs(e.y))-wide*.11,p.z,-16.,0.,.2)); 
  h=U(h,vec2(ext(disc(p.xy,wide*.60),p.z,-28.,-12.,3.),14.)); return h; }}
@@ -109,8 +113,8 @@ vec2 map(vec3 p){{ vec2 q=p.xy; float hide=0.; if(p.z<LOW+4.) hide=cells(q*.17)*
     leaf = "".join(f"d=max(d,-smax(smax(length(c.xy)-r*.80,-(length(q-{V(a)})-{small[0][1] * 1.13:.1f}),{4 * k:.1f}),smax(-(length(q-{V(b)})-{small[0][1] * 1.13:.1f}),-(length(q-{V(e)})-{small[0][1] * 1.13:.1f}),{4 * k:.1f}),{8 * k:.1f}));" for a, b, e in ((small[0][0], small[1][0], small[2][0]),))
     code += f"""{{ vec3 c=vec3(q-{V(oc)},p.z); float l=length(c.xy)-{orad * 1.03:.1f}; if(l>4.) h=U(h,vec2(l,0.)); else {{ float r={orad:.1f};
  h=U(h,vec2(ext(ring(c.xy,r*.94,r*1.0),p.z,-40.,7.,2.6),15.)); float d=length(c.xy)-r*.945; {leaf}
- float core=1e3; h=U(h,vec2(ext(d,p.z,-22.,-8.,2.4),7.)); h=U(h,vec2(p.z+58.,8.));
- {"".join(f"h=U(h,vec2(ext(gear(q-vec2({f(oc[0] + a * k, oc[1] + b * k)}),{size * k:.1f},{teeth}.,5.,.2),p.z,-44.,-34.,.8),{metal}.)); h=U(h,vec2(ball(vec3(q-vec2({f(oc[0] + a * k, oc[1] + b * k)}),p.z+33.),{5.5 * k:.1f}),12.));" for a, b, size, teeth, metal in ((0, -100, 38, 30, 9), (-98, 56, 36, 28, 10), (98, 56, 36, 28, 9)))}
+ float core=1e3; h=U(h,vec2(ext(d,p.z,-22.,-8.,2.4),7.)); h=U(h,vec2(p.z+{3000 if lifted else 58}.,8.));
+ {"".join(f"h=U(h,vec2(ball(vec3(q-vec2({f(oc[0] + wheel.at[0] * k, oc[1] + wheel.at[1] * k)}),p.z+33.),{5.5 * k:.1f}),12.));" for wheel in SMALL_WORKS)}
  float a=atan(c.y,c.x); float s=mod(a+.35,1.0472)-.5236; vec2 e=vec2(cos(s),sin(s))*length(c.xy)-vec2(r*.875,0.); h=U(h,vec2(ext(max(disc(e,{4.6 * k:.1f}),-ring(e,-1.,{1.4 * k:.1f})),p.z,-20.,-6.,1.),14.)); }} }}
 """
     code += "".join(f"h=U(h,small(vec3(q-{V(c)},p.z),{r:.1f},-2.));" for c, r in small)
@@ -152,7 +156,7 @@ def written(text, at, size, colour, weight=600):
 def power_scale(m, r):
     """The inner ring of the large dial."""
     way = lambda v: POWER * v / MOST_POWER
-    return arc(m, r * .588, way(-80), way(0), r * .018, BLUE) + arc(m, r * .588, way(0), way(80), r * .018, AMBER) + ticks(m, r * .597, r * .572, [way(v) for v in range(-80, 81, 5)], r * .005, INK) + ticks(m, r * .597, r * .552, [way(v) for v in range(-80, 81, 20)], r * .009, INK) + "".join(written(abs(v), point(m, r * .505, way(v)), r * .072, INK, 550) for v in range(-80, 81, 20))
+    return arc(m, r * .588, way(-80), way(0), r * .018, BLUE) + arc(m, r * .588, way(0), way(80), r * .018, AMBER) + ticks(m, r * .597, r * .572, [way(v) for v in range(-80, 81, 5)], r * .005, INK) + ticks(m, r * .597, r * .552, [way(v) for v in range(-80, 81, 20)], r * .009, INK) + "".join(written(kilowatts_at(v), point(m, r * .505, way(v)), r * .072, INK, 550) for v in range(-80, 81, 20))
 
 
 def clock(c, r, full):
@@ -222,22 +226,27 @@ def turn_of(wheel):
     return f"{wheel.part.lower()} {span} {-wheel.way * degrees * GEARING / wheel.teeth:.1f}"
 
 
-def hands_around(main, right, split, battery):
+def wheels_around(main, right, left):
+    """Every wheel that turns, with its middle and how much larger or smaller than drawn it is."""
+    return [(wheel, (round(x + wheel.at[0] * scale), round(y + wheel.at[1] * scale)), scale) for wheels, ((x, y), _), scale in ((TURNING, main, main[1] * WORKS), (CLOCK_WORKS, right, right[1] * CLOCK), (SMALL_WORKS, left, left[1] / LEFT[1])) for wheel in wheels]
+
+
+def hands_around(main, right, left, split, battery):
     found = {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), (main[0], -SPEED)), "PowerNeedle": (main[0], -POWER), "BatteryNeedle": (battery[0], -BATTERY), "TemperatureNeedle": (split[0], -HALF), "HourHand": (right[0], 0), "MinuteHand": (right[0], 0)}
-    (x, y), r = main
-    return found | {wheel.part: ((round(x + wheel.at[0] * r * WORKS), round(y + wheel.at[1] * r * WORKS)), 0) for wheel in TURNING}
+    return found | {wheel.part: (middle, 0) for wheel, middle, _ in wheels_around(main, right, left)}
 
 
 class Skeleton(Real, DrawnLook):
+    sidebar_trim, front, quiet, behind_chosen, mark = "thread", THEMES["Day"]["ink"], "#dfe9ee", "#00000050", THEMES["Day"]["red"]
     name, title, fonts, themes, wheels = "skeleton", "SKELETON", {"Saira": "saira.ttf"}, THEMES, WHEELS
     room_for_light, tile_view = 5, (560, 110, 480)
     dials = (f"speed 0 {MOST_SPEED} {2 * SPEED} power {-MOST_POWER} {MOST_POWER} {2 * POWER} distance 1 7 {2 * HALF} battery 0 100 {2 * BATTERY} temperature -20 40 {2 * HALF} "
              + " ".join(turn_of(wheel) for wheel in TURNING))
     full = Layout("full", FULL, WHEELS.places(Speed=((800, 423), "speed"), Odometer=((124, 558), "window"), Outside=((258, 558), "window"), TripCounter=((1347, 558), "window"), RangeCounter=((1455, 558), "window"), Battery=((1545, 558), "window"), SpeedLimit=((800, 474), "limit")),
                   {**{name: (362 + 54 * at, 556) for at, name in enumerate(("low", "side", "high", "fog"))}, **{name: (1076 + 54 * at, 556) for at, name in enumerate(("hold", "wheel", "belt", "brake"))}}, 18, {"left": (78, 126), "right": (1522, 126)}, 24, (757, 455, 86, 38),
-                  (676, 549, 62, 38), SPLIT_AT, DOORS_AT[0], hands_around(MAIN, RIGHT, SPLIT_AT, BATTERY_AT))
+                  (676, 549, 62, 38), SPLIT_AT, DOORS_AT[0], hands_around(MAIN, RIGHT, LEFT, SPLIT_AT, BATTERY_AT))
     panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 285), "panel_speed"), Outside=((40, 564), "panel_window"), Battery=((116, 564), "panel_window"), TripCounter=((440, 564), "panel_window"), RangeCounter=((536, 564), "panel_window"), SpeedLimit=((288, 320), "panel_limit")),
-                   two_rows(287, 539, 43, 38), 14, {"left": (52, 66), "right": (524, 66)}, 21, (258, 307, 60, 27), (218, 464, 35, 36), PANEL_SPLIT, PANEL_DOORS[0], hands_around(PANEL_MAIN, PANEL_RIGHT, PANEL_SPLIT, PANEL_BATTERY))
+                   two_rows(287, 539, 43, 38), 14, {"left": (52, 66), "right": (524, 66)}, 21, (258, 307, 60, 27), (218, 464, 35, 36), PANEL_SPLIT, PANEL_DOORS[0], hands_around(PANEL_MAIN, PANEL_RIGHT, PANEL_LEFT, PANEL_SPLIT, PANEL_BATTERY))
 
     def shapes(self, theme):
         return "<defs>" + light("weak", 2) + "</defs>" + SHADE
@@ -258,20 +267,20 @@ class Skeleton(Real, DrawnLook):
 
     def bars(self, layout, theme):
         """What lies over the wheels that turn is no bar, but a second picture of the cross, the bridges and the rings."""
-        (x, y), r = MAIN if layout.name == "full" else PANEL_MAIN
-        half = round(r * COVERED)
-        left, top = x - half, y - half
         lifted = f'<image href="{self.picture("cover", theme, layout, lifted=True).as_uri()}" width="{layout.size[0]}" height="{layout.size[1]}"/>'
-        inside = f'<clipPath id="inside"><circle cx="{x}" cy="{y}" r="{half - 1}"/></clipPath>'
         cover = f'<mask id="cover" style="mask-type:alpha">{lifted}</mask><g clip-path="url(#inside)"><g filter="url(#over)"><g mask="url(#cover)">{self.background(theme, layout)}</g></g></g>'
         shade = '<filter id="over" color-interpolation-filters="sRGB" x="-5%" y="-5%" width="110%" height="110%"><feDropShadow dx="3" dy="5" stdDeviation="4" flood-color="#000" flood-opacity=".55"/></filter>'
-        return {"WheelBridge": Bars([((left, top, 2 * half, 2 * half), "bridges")], {"bridges": inside + shade + f'<g transform="translate({-left} {-top})">{cover}</g>'})}
+        places, drawn = [], {}
+        for ((x, y), r), share, name in zip((MAIN, RIGHT, LEFT) if layout.name == "full" else (PANEL_MAIN, PANEL_RIGHT, PANEL_LEFT), (COVERED, .62, .96), ("bridges", "clock_bridges", "small_dials")):
+            half = round(r * share)
+            places.append(((x - half, y - half, 2 * half, 2 * half), name))
+            drawn[name] = f'<clipPath id="inside"><circle cx="{x}" cy="{y}" r="{half - 1}"/></clipPath>{shade}<g transform="translate({half - x} {half - y})">{cover}</g>'
+        return {"WheelBridge": Bars(places, drawn)}
 
-    def turning_wheel(self, wheel, r, theme):
-        s = r * WORKS
+    def turning_wheel(self, wheel, s, theme):
         half = math.ceil(wheel.radius * s) + 2
         code = f"vec2 map(vec3 p){{ vec2 q=p.xy-{half}.; return vec2(ext(gear(q,{wheel.radius * s:.2f},{wheel.teeth}.,{wheel.spokes}.,{math.radians(wheel.turned):.3f}),p.z,-7.,0.,.8),{wheel.metal}.); }}"
-        picture = calculated(f"skeleton-{wheel.part.lower()}-{r}-{'Night' if theme['shines'] else 'Day'}", (2 * half, 2 * half), code, f"m.centre=vec2({half}.);" + materials_of(theme, ""), light=self.light(theme) | {"eye": "500."}, passes=80, exposure=.85, cut=True)
+        picture = calculated(f"skeleton-{wheel.part.lower()}-{round(wheel.radius * s)}-{'Night' if theme['shines'] else 'Day'}", (2 * half, 2 * half), code, f"m.centre=vec2({half}.);" + materials_of(theme, ""), light=self.light(theme) | {"eye": "500."}, passes=80, exposure=.85, cut=True)
         return Hand(shown(picture, -half, -half, 2 * half, 2 * half), half, half, half)
 
     def lamp(self, name, radius, theme, on):
@@ -302,7 +311,7 @@ class Skeleton(Real, DrawnLook):
         main, r, share = (MAIN[1], RIGHT[1], 1) if full else (PANEL_MAIN[1], PANEL_RIGHT[1], PANEL_BATTERY[1] / BATTERY_AT[1])
         brass = lambda name, *size: self.sword(f"{layout.name}-{name}", *size, theme, metal=BRASS)
         found = {"SpeedNeedle": self.sword(f"{layout.name}-speed", main * .885, main * .058, main * .055, theme), "PowerNeedle": brass("power", main * .57, main * .052, main * .046), "HourHand": brass("hour", r * .47, r * .105, r * .075), "MinuteHand": brass("minute", r * .70, r * .085, r * .07)}
-        return found | dict.fromkeys(("BatteryNeedle", "TemperatureNeedle"), self.small_hand(theme, share)) | stops(round(main * .985), self.light(theme)) | {wheel.part: self.turning_wheel(wheel, main, theme) for wheel in TURNING}
+        return found | dict.fromkeys(("BatteryNeedle", "TemperatureNeedle"), self.small_hand(theme, share)) | stops(round(main * .985), self.light(theme)) | {wheel.part: self.turning_wheel(wheel, scale, theme) for wheel, _, scale in wheels_around(*((MAIN, RIGHT, LEFT) if full else (PANEL_MAIN, PANEL_RIGHT, PANEL_LEFT)))}
 
     def scene(self, theme):
         """The distance has only its hand, and each door is a shutter that has opened."""
@@ -315,12 +324,11 @@ class Skeleton(Real, DrawnLook):
         hand = self.small_hand(theme, 1)
         return Scene(self.shapes(theme), "", "", {name: shutter(at) for name, at in DOOR_TURNS.items()}, hand=placed(hand.drawn, 0, 0, size, 180), hand_rests_at=-HALF, hand_reach=(hand.side * size + 6, hand.below * size + 4, hand.above * size + 4))
 
-    def sidebar(self, theme):
+    def bare_sidebar(self, theme, size):
         """Leather, as around the dials."""
-        width, height = 178, 600
-        code = "vec2 map(vec3 p){ float hide=cells(p.xy*.17)*1.5+noise(p.xy*.6)*.35; return vec2((p.z-hide)*.8,1.); }"
-        picture = calculated("skeleton-sidebar", (width, height), code, materials_of(theme, ""), light=self.light(theme), passes=PASSES, careful=".8", exposure=.95)
-        return {"back": shown(picture, 0, 0, width, height), "front": theme["ink"], "quiet": "#dfe9ee", "tile": "#00000050", "mark": theme["red"]}
+        board = Forge(size, self.light(theme), {"hide": kind("#6d94a9", 0, .62, more="m.colour*=.75+.35*cloud(p.xy*.02);"), "thread": kind("#0b2433", 0, .7)}, exposure=.95)
+        board.board("hide", "cells(q*.17)*1.5+noise(q*.6)*.35")
+        return board
 
 
 if __name__ == "__main__":

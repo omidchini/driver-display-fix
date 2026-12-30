@@ -48,7 +48,7 @@ display shows another look at every start. The brass, leather, glass, wood and r
 
 ![A watch whose wheels turn along with the hands, by day and by night](docs/skeleton.webp)
 
-The steel wheels turn with the speed, the brass ones with the power.
+In the middle, the steel wheels turn with the speed and the brass ones with the power. The small wheels tick with the seconds.
 
 **Of their time**
 
@@ -69,7 +69,7 @@ In every look, the speed limit stands right beside the speed. From 5 km/h over t
 | Value | What the display showed | With this project |
 |---|---|---|
 | Battery | Always 100 % | Worked out from the range, which is still right |
-| Power | Jumps between both ends of the scale | Estimated from the speed |
+| Power | Jumps between both ends of the scale | Kilowatts, estimated from the speed. The scale gives small powers more room, because normal driving needs less than 20 most of the time |
 | Mileage | An old value whenever the car is parked | The last right value the car sent; it never goes back |
 | Speed | 237 km/h while the car is switched off | 0 |
 | Tires | 0 until the car has driven | The last known pressure until a new one arrives |
@@ -111,7 +111,7 @@ values since the car updates of late 2026.
 ## What is not proven yet
 
 - **Any display or car other than the one this was made for.** There it starts from the stick, and Android Auto works beside the looks of version 1.0.
-- The looks with calculated light, the turning wheels and RANDOM. They have only been tried on a PC so far, not on the display.
+- The looks with calculated light on the road. So far they were seen on the display with made-up values, while parked. Beside Android Auto, only `jukebox` and `skeleton` have been tried.
 - Apple CarPlay, and long drives with this version.
 - The red warning and the speed limit on the road. So far they were seen with made-up values, while parked.
 - The power value. It moves with the car, but nobody has compared it with the real one.

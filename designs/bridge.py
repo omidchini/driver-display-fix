@@ -14,6 +14,12 @@ WHEELS = Wheels("bridge", {"speed": (45, 70), "panel_speed": (31, 48), "drum": (
 NIGHT = brighter(dict(light1="-.50,-.70,.66", size1=".45,.12", colour1="2.0,1.5,.95", light2=".94,-.05,.55", size2=".08,.5", colour2=".75,.95,1.4", room=".010,.011,.014", ceiling=".12,.085,.05", eye="900."), 1.7)
 DAY = dict(light1="-.50,-.70,.66", size1=".55,.20", colour1="5.6,5.4,5.0", light2=".94,-.05,.55", size2=".10,.6", colour2="2.8,3.1,3.6", room=".055,.058,.062", ceiling=".70,.71,.70", eye="900.")
 WALLS = {"full": ((424, 600), (24, 488, 1112, 1576)), "panel": ((500, 600), (12, 564))}
+# Brass that is polished by hand: bright where the cloth goes, brown and a little green where it does not reach.
+TARNISHED = "float w=cloud(p.xy*.03+3.), v=cloud(p.xy*.16+8.), fine=cloud(p.xy*.7); m.colour*=.62+.42*w+.10*fine; float old=smoothstep(.46,.78,.6*v+.5*w); m.colour=mix(m.colour,vec3(.20,.115,.045),.55*old); m.rough+=.20*old+.10*fine;"
+WORN_BRASS = kind("#c08f4c", 1, .24, grain=1, amount=.16, more=TARNISHED)
+CAST_BRASS = kind("#a87c42", 1, .36, more=TARNISHED + " m.rough+=.08*v;")
+# A flat plate mirrors the room: light from above on one side, dark on the other.
+ETCHED_BRASS = kind("#d9ad68", .55, .34, grain=4, amount=.10, painted=True, more=TARNISHED + " m.colour*=1.18+.34*sin(p.x*.021+p.y*.034+.6);")
 PAINTED = "float w=cloud(p.xy*.012); float v=cloud(p.xy*.09+4.); m.colour*=.72+.55*w; m.rough+=.18*v;"
 
 
@@ -97,6 +103,7 @@ def rivet(x, y, theme):
 
 
 class Bridge(Real, DrawnLook):
+    sidebar_trim = "brass"
     name, title, fonts, themes, wheels = "bridge", "SHIP'S BRIDGE", {SERIF: "garamond.ttf", GEOMETRIC: "josefin.ttf"}, THEMES, WHEELS
     dials = f"speed 0 {MOST_SPEED} {2 * SPEED} power -{MOST_POWER} {MOST_POWER} {2 * POWER} battery 0 100 {2 * BATTERY}"
     room_for_light = 7
@@ -142,10 +149,10 @@ class Bridge(Real, DrawnLook):
         width, height = layout.size
         speed, power, battery, plates = self.instruments[layout.name]
         (top, bottom), seams = WALLS[layout.name]
-        s = Forge(layout.size, self.light(theme), {"hull": kind("#3d5a70", 0, .30, .5, more=weathered(RUST[layout.name], [at for x in seams[:len(seams) // 2] for at in (x + 2, x + 32, width - x - 2, width - x - 32)], top)), "teak": kind("#80502c", 0, .34, .35, painted=True, worn=seasoned(NAILS[layout.name], top, bottom, width)), "nail": kind("#b5673a", .1, .62, more="m.colour*=.55+.9*noise(p.xy*.9);"), "caulk": kind("#0b0a09", 0, .6), "enamel": kind("#f1ead6", 0, .26, .55, painted=True), "card": kind("#10181f", 0, .4, painted=True), "ivory": kind("#fff8e6", 0, .4, .3, painted=True), "engraved": kind("#dcb266", .72, .40, .15, painted=True, more="float w=cloud(p.xy*.035+3.); m.colour*=.75+.4*w;")}, .62 if night else 0)
+        s = Forge(layout.size, self.light(theme), {"hull": kind("#3d5a70", 0, .30, .5, more=weathered(RUST[layout.name], [at for x in seams[:len(seams) // 2] for at in (x + 2, x + 32, width - x - 2, width - x - 32)], top)), "teak": kind("#80502c", 0, .34, .35, painted=True, worn=seasoned(NAILS[layout.name], top, bottom, width)), "nail": kind("#b5673a", .1, .62, more="m.colour*=.55+.9*noise(p.xy*.9);"), "caulk": kind("#0b0a09", 0, .6), "enamel": kind("#f1ead6", 0, .26, .55, painted=True), "card": kind("#10181f", 0, .4, painted=True), "ivory": kind("#fff8e6", 0, .4, .3, painted=True), "engraved": ETCHED_BRASS, "brass": WORN_BRASS, "old brass": kind("#8c6636", 1, .34, more=TARNISHED), "cast brass": CAST_BRASS}, .62 if night else 0)
         s.board("hull", "cloud(q*.02)*1.8+noise(q*.35)*.13")
         shines = dict(shines=night)
-        ink, brown = "#15202b", "#2c1a05"
+        ink, brown = "#15202b", "#0f0a05"
         for left in seams[:len(seams) // 2]:
             for middle, sign in ((left + 17, 1), (width - left - 17, -1)):
                 s.add(f"max(ext(box(q-{v2(middle, top / 2 - 10)},{v2(15, top / 2 + 10)},2.),p.z,-6.,3.5,1.5),HO(q))", "hull")
@@ -160,7 +167,7 @@ class Bridge(Real, DrawnLook):
             s.add(f"max(length(vec3(q-{v2(x, y)},(p.z-6.5)*1.2))-4.4,3.-p.z)", "nail", (x, y))
         def dial(place, bolts, face="enamel"):
             (x, y), r = place
-            s.gauge(x, y, r, "brass", face, .12, bolts, 11, screw="old brass")
+            s.turned_rim(x, y, r, "cast brass", face, .12, bolts, 11)
             if night and face == "enamel":
                 s.print(circle(x, y, r * .985, fill="#c08a4a"), shines=True)
         for place, bolts in ((speed, 12), (power, 8), (battery, 8)) + (((CLOCK, 6),) if full else ()):
@@ -214,23 +221,24 @@ class Bridge(Real, DrawnLook):
             s.windows.append((x + 11, y + 22, w - 22, h - 29, 0))
             with s.near(x - 4, y - 4, w + 8, h + 8):
                 inner = f"box(q-{v2(x + w / 2, y + 22 + (h - 29) / 2)},{v2((w - 22) / 2, (h - 29) / 2)},2.)"
-                s.add(f"ext(max(box(q-{v2(x + w / 2, y + h / 2)},{v2(w / 2, h / 2)},6.),-{inner}),p.z+H(q)*1.6,-10.,13.,1.8)*.8", "engraved")
+                s.add(f"ext(max(box(q-{v2(x + w / 2, y + h / 2)},{v2(w / 2, h / 2)},6.),-{inner}),p.z+H(q)*1.6,-10.,13.,3.4)*.8", "engraved")
                 s.add(f"ext({inner}-.5,p.z,-20.,8.5,.3)", "card")
                 for sx in (x + 8, x + w - 8):
                     s.screw(sx, y + 11, 3.4 if big else 2.6, 13, "old brass", sx * 7 % 180)
+            s.print(rect(x + 3.6, y + 3.6, w - 7.2, h - 7.2, fill="none", rx=4, stroke=brown, stroke_width=.9, opacity=.75))
             s.print(capitals(name, (x + w / 2, y + 12), 11.5 if big else 9.5, brown if not night else "#ffc06a", 1.5 if big else .4), raised=True, **shines)
         x, y, w, h = layout.limit
         band, side = h * .22, w * .18
         s.parts.append(("limit", "box", (x, y, w, h)))
         with s.near(x - 4, y - 4, w + 8, h + 8):
-            s.box(x + 1, y + 1, w - 2, h - 2, -14, 16, "engraved", 6, 2, "+H(q)*1.6")
-            s.box(x + side, y + band, w - 2 * side, h - 2 * band, 4, 17.2, "ivory", 3, .6)
+            s.box(x + 1, y + 1, w - 2, h - 2, -14, 21, "engraved", 6, 3.4, "+H(q)*1.6")
+            s.box(x + side, y + band, w - 2 * side, h - 2 * band, 4, 22.2, "ivory", 3, .6)
             for sx in (x + side * .52, x + w - side * .52):
-                s.screw(sx, y + h / 2, side * .24, 16, "old brass", 20)
+                s.screw(sx, y + h / 2, side * .24, 21, "old brass", 20)
         s.print(rect(x + side, y + band, w - 2 * side, h - 2 * band, fill="#fff8e6" if not night else "#d99a48"), **shines)
         s.print("".join(capitals(text, (x + w / 2, y + h / 2 + at * (h - band) / 2), band * .62, brown if not night else "#ffc06a", 1.5) for text, at in (("MAX", -1), ("KM/H", 1))), raised=True, **shines)
         for at in (layout.window[0], layout.doors):
-            s.gauge(*at, layout.window[1], "brass", "black dial", .13, 8, 5, screw="old brass")
+            s.turned_rim(*at, layout.window[1], "cast brass", "black dial", .13, 8, 5)
         a, t, step, tall = layout.gears
         s.box(a - 12, t, 4 * step + 24, tall, -10, 9, "engraved", 8, 2.5)
         s.parts.append(("gears", "box", (a - 12, t, 4 * step + 24, tall)))

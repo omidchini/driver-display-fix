@@ -2,7 +2,7 @@
 import math
 import sys
 from assembly import FULL, PANEL, Wheels
-from drawing import SHADOW, circle, icon, light, linear, path, radial, rect, shining, ticks, type_
+from drawing import SHADOW, circle, icon, kilowatts_at, light, linear, path, radial, rect, shining, ticks, type_
 from drawn_look import Bars, DrawnLook, LAMP_COLOURS, Layout, moved, two_rows
 from forge import Forge, Real, SHADE, brighter, hand, kind, shown, v2
 from round_window import Scene
@@ -152,12 +152,12 @@ class Bullet(Real, DrawnLook):
         plain = theme | {"shines": False, "dark": "#16181a"}
         if full:
             s.slot((444, 46, 712, 330), "dark steel", 5, 3, 14, "pane", 7)
-            white(POWER_AT, "POWER", scale(POWER_AT, POWER, -80, 80, 10, 40, "#16181a", plain, .18, numbers=.62))
+            white(POWER_AT, "POWER", scale(POWER_AT, POWER, -80, 80, 10, 40, "#16181a", plain, .18, sign=kilowatts_at, numbers=.62))
             white(BATTERY_AT, "BATTERY", scale(BATTERY_AT, BATTERY, 0, 100, 10, 50, "#16181a", plain, .18, numbers=.62))
             white(CLOCK_AT, "", ticks(CLOCK_AT[0], CLOCK_AT[1] * .92, CLOCK_AT[1] * .84, range(0, 360, 6), 1, "#16181a") + ticks(CLOCK_AT[0], CLOCK_AT[1] * .92, CLOCK_AT[1] * .76, range(0, 360, 30), 2.6, "#16181a") + "".join(words(h, point(CLOCK_AT[0], CLOCK_AT[1] * .58, h * 30), 14, "#16181a", 0, 700) for h in (12, 3, 6, 9)))
             white(OUTSIDE_AT, "\u00b0C", scale(OUTSIDE_AT, OUTSIDE, -20, 40, 5, 20, "#16181a", plain, .22, sign=lambda v: f"\u2212{-v}" if v < 0 else v, numbers=.62))
         else:
-            white(P_POWER, "", scale(P_POWER, POWER, -80, 80, 10, 40, "#16181a", plain, .20, numbers=.64))
+            white(P_POWER, "", scale(P_POWER, POWER, -80, 80, 10, 40, "#16181a", plain, .20, sign=kilowatts_at, numbers=.64))
             white(P_BATTERY, "", scale(P_BATTERY, BATTERY, 0, 100, 10, 50, "#16181a", plain, .20, numbers=.64))
         titles = {"Odometer": "TOTAL KM", "TripCounter": "TRIP KM", "RangeCounter": "RANGE KM", "Outside": "OUTSIDE \u00b0C"}
         for name, title in titles.items():

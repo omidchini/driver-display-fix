@@ -34,6 +34,11 @@ def lines(text, at, height, colour, weight=8, turned=0, gap=14, narrow=1.0, anch
             f'stroke="{colour}" stroke-width="{weight}" stroke-linejoin="round" stroke-linecap="round" {extra}>{out}</g>')
 
 
+def kilowatts_at(place):
+    """Small powers get most of a scale. Its marks stand evenly at 20, 40, 60 and 80 on either side of 0, as on_power_scale in helper/extras.c has them."""
+    return {0: 0, 20: 10, 40: 20, 60: 40, 80: 80}[abs(place)]
+
+
 def type_(text, at, size, colour, weight=600, stretch=75, spacing=0, turned=0, anchor="middle", extra=""):
     x, y = at
     return (f'<text x="{x:.1f}" y="{y:.1f}" transform="rotate({turned:.1f} {x:.1f} {y:.1f})" font-family="Saira" font-size="{size}" font-weight="{weight}" '
@@ -118,3 +123,21 @@ def scattered(width, height, count, colour, seed, room=lambda x, y: True):
         if room(x, y):
             found += circle(round(x, 1), round(y, 1), size, fill=colour, opacity=round(seen, 2))
     return found
+
+
+# The sidebar's board begins a little right of its picture, so that its shadow has room, and ends beyond the screen.
+SIDEBAR, SIDEBAR_CORNER = (5, 1, 230, 598), 24
+
+
+def sidebar_shape(shrunk=0, **style):
+    x, y, w, h = SIDEBAR
+    return rect(x + shrunk, y + shrunk, w - 2 * shrunk, h - 2 * shrunk, rx=SIDEBAR_CORNER - shrunk, **style)
+
+
+SIDEBAR_SHADOW = '<filter id="under_sidebar" x="-10%" y="-5%" width="120%" height="110%"><feGaussianBlur stdDeviation="2.6"/></filter>' + sidebar_shape(-1, fill="#000", opacity=.85, filter="url(#under_sidebar)")
+
+
+def sidebar_board(content, *lines):
+    """A drawn board with the sidebar's round edge. Each line around it is (how far inside, how wide, colour)."""
+    return (f'{SIDEBAR_SHADOW}<clipPath id="sidebar_edge">{sidebar_shape()}</clipPath><g clip-path="url(#sidebar_edge)">{content}</g>'
+            + "".join(sidebar_shape(inside, fill="none", stroke=colour, stroke_width=wide) for inside, wide, colour in lines))

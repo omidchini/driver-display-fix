@@ -4,7 +4,7 @@ import dataclasses
 import math
 import pathlib
 from assembly import FULL, PANEL, Wheels
-from drawing import arc, circle, icon, linear, path, radial, rect, shining, ticks, type_
+from drawing import kilowatts_at, arc, circle, icon, linear, path, radial, rect, shining, ticks, type_
 from drawn_look import Column, DrawnLook, Hand, Layout
 from forge import Forge, Real, SHADE, brighter, hand, kind, medal, shown, v2
 from looks import Look
@@ -112,7 +112,7 @@ def roundness(width, height):
     return svg(width, height, f'<defs><linearGradient id="roll" x1="0" y1="0" x2="0" y2="1">{shade}</linearGradient></defs><rect width="{width}" height="{height}" fill="url(#roll)"/>')
 
 
-MOST_POWER, BALL, PANEL_BALL, SINKS = 84, .80, .655, .0075
+MOST_POWER, BALL, PANEL_BALL, SINKS = 84, .80, .655, .0080
 
 
 def horizon_window(dial):
@@ -135,7 +135,7 @@ def ball(dial, theme):
         y, long = level - value * step, radius * (.23 if value % 20 == 0 else .12)
         drawn += f'<path d="M{middle - long} {y}h{2 * long}" stroke="{ink}" stroke-width="2"/>'
         if value % 20 == 0 and radius > 100:
-            drawn += "".join(type_(str(abs(value)), (middle + side * 47, y + 1), 15, ink, 600, 85) for side in (-1, 1))
+            drawn += "".join(type_(kilowatts_at(value), (middle + side * 47, y + 1), 15, ink, 600, 85) for side in (-1, 1))
     return svg(size, length, shapes(theme) + drawn), size, length
 
 
@@ -145,6 +145,7 @@ FLAG_NAMES = {"hood": "HOOD", "left_front": "LF", "right_front": "RF", "left_bac
 
 
 class Cockpit(Real, DrawnLook):
+    sidebar_trim = "dark steel"
     name, title, fonts, wheels, dials, passes = "cockpit", "COCKPIT", {"Saira": "saira.ttf"}, WHEELS, DIALS, 120
     themes = {mode: theme | {"shines": theme["glow"]} for mode, theme in THEMES.items()}
     places = {name: (dials["speed"], dials["battery"], dials.get("outside")) for name, dials in (("full", FULL_DIALS), ("panel", PANEL_DIALS))}

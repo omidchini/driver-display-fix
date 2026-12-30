@@ -117,6 +117,7 @@ def leather(size, theme):
 
 
 class Chronograph(Real, DrawnLook):
+    sidebar_trim = "thread"
     name, title, fonts, themes, wheels = "chronograph", "CHRONOGRAPH", {GEOMETRIC: "josefin.ttf", "Saira": "saira.ttf"}, THEMES, WHEELS
     dials = f"speed 0 {MOST_SPEED} {2 * SPEED} power -{MOST_POWER} {MOST_POWER} {2 * POWER} battery 0 100 {2 * BATTERY} temperature -20 40 {2 * OUTSIDE} distance 1 7 {2 * DISTANCE}"
     room_for_light = 6
@@ -171,15 +172,12 @@ class Chronograph(Real, DrawnLook):
     def forged(self, theme, layout):
         full, night = layout.name == "full", theme["shines"]
         width, height = layout.size
-        s = Forge(layout.size, self.light(theme), {"hide": kind("#8a4a20" if not night else "#5a3015", 0, .52, .12, more=HIDE), "thread": kind("#e8d2a4", 0, .7), "sunray": kind("#f0f1f1" if not night else "#1c3440", .70 if not night else .92, .32, .35, grain=1, amount=.16, painted=True), "sub": kind("#101a28" if not night else "#0a141c", .35, .38, .35, grain=1, amount=.30, painted=True),
+        s = Forge(layout.size, self.light(theme), {"hide": kind("#8a4a20" if not night else "#5a3015", 0, .52, .12, more=HIDE), "sunray": kind("#f0f1f1" if not night else "#1c3440", .70 if not night else .92, .32, .35, grain=1, amount=.16, painted=True), "sub": kind("#101a28" if not night else "#0a141c", .35, .38, .35, grain=1, amount=.30, painted=True),
                                                    "rehaut": kind("#131d2a" if not night else "#0a1118", .2, .34, .4, painted=True), "date": kind("#0b111a", 0, .5, painted=True)}, 1.0 if night else 0)
         s.board("hide", "cells(q*.15)*-1.7-noise(q*.5)*.4-cloud(q*.012)*3.")
         ink, sub_ink = theme["ink"], theme["sub_ink"]
         lit_ = dict(shines=night)
-        for y in (13, height - 13):
-            s.add(f"length(vec3(max(abs(mod(q.x,20.)-10.)-6.5,0.),q.y-{y}.,p.z+.4))-2.1", "thread")
-        for x in (13, width - 13):
-            s.add(f"max(length(vec3(q.x-{x}.,max(abs(mod(q.y,20.)-10.)-6.5,0.),p.z+.4))-2.1,abs(q.y-{height / 2:.1f})-{height / 2 - 18:.1f})", "thread")
+        s.seam((12, 12, width - 24, height - 24), 30)
         def crown(x, y, r, turned, wide, grooves):
             a = f"turn({turned:.1f})*(q-{v2(x, y)})"
             for low, high, thick, notch in ((1.05, 1.125, .55, 0), (1.115, 1.215, 1, .035)):
@@ -228,7 +226,7 @@ class Chronograph(Real, DrawnLook):
             return drawn[drawn.index("<path"):] if "<path" in drawn else drawn
         (px, py), pr = power
         steps, large = 16 if full else 8, full
-        s.print(ticks((px, py), pr * .94, pr * .85, [along(POWER, i / steps) for i in range(steps + 1)], 1.2, sub_ink) + ticks((px, py), pr * .94, pr * .79, [along(POWER, i / 4) for i in range(5)], 2.4, sub_ink) + ("".join(number_on(n_, point((px, py), pr * .62, along(POWER, i / 4)), pr * (.19 if large else .22), sub_ink) for i, n_ in enumerate(("80", "40", "0", "40", "80") if large else ("80", "", "0", "", "80"))))
+        s.print(ticks((px, py), pr * .94, pr * .85, [along(POWER, i / steps) for i in range(steps + 1)], 1.2, sub_ink) + ticks((px, py), pr * .94, pr * .79, [along(POWER, i / 4) for i in range(5)], 2.4, sub_ink) + ("".join(number_on(n_, point((px, py), pr * .62, along(POWER, i / 4)), pr * (.19 if large else .22), sub_ink) for i, n_ in enumerate(("80", "20", "0", "20", "80") if large else ("80", "", "0", "", "80"))))
                 + arc((px, py), pr * .965, -POWER, -1, pr * .04, CHARGING) + arc((px, py), pr * .965, 1, POWER, pr * .04, AMBER) + title("POWER", (px, py + pr * .46), pr * .125 if large else 7, sub_ink, 1), **lit_)
         dull = theme | {"shines": False}
         mild = [(0, 1 / 3, "#4b8dff"), (1 / 3, .75, theme["full"]), (.75, 1, "#c8202a")]

@@ -10,7 +10,7 @@ import tempfile
 
 from PIL import Image
 
-from layout import pack, place, unpack
+from layout import in_drawing_order, pack, place, unpack
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FONTS = {500: ROOT / "fonts" / "inter_medium.ttf", 600: ROOT / "fonts" / "inter_semibold.ttf"}
@@ -18,15 +18,15 @@ MAKER = "theme_classic"
 SHEET_WIDTH = 1600
 MIDDLE, CENTRE, RIGHT = 36, 37, 38
 FILLED_BY_THE_HELPER = {"Neon1": 50112, "Neon2": 50113, "Trip": 50101, "Time": 50102, "Temperature": 50103, "Power": 50104, "Charging": 50105, "Road": 50106,
-                        "Horizon": 50107, "NightPictures": 50108, "DoorsStay": 50109, "DoorCar": 50110, "BrakeLight": 50111, "WheelBridge1": 50114,
-                        "DistanceOnlyWhileSet": 50115, "MoreBrakeLight1": 50116, "MoreBrakeLight2": 50117, "Dials": 50121, "DoorLeftFront": 50141, "DoorRightFront": 50142,
+                        "Horizon": 50107, "NightPictures": 50108, "DoorsStay": 50109, "DoorCar": 50110, "BrakeLight": 50111, "WheelBridge1": 50114, "WheelBridge2": 50119, "WheelBridge3": 50120,
+                        "DistanceOnlyWhileSet": 50115, "MoreBrakeLight1": 50116, "MoreBrakeLight2": 50117, "TooFastSign1": 50118, "Dials": 50121, "DoorLeftFront": 50141, "DoorRightFront": 50142,
                         "DoorLeftBack": 50143, "DoorRightBack": 50144, "DoorTrunk": 50145, "DoorHood": 50146, "Distance": 50147,
                         **{f"{name}{number + 1}": first + number for name, first in (("DistanceMark", 50151), ("DistanceEcho", 50191)) for number in range(7)}}
 BARS = {"SpeedBar": (50501, 48), "PowerBar": (50561, 16), "BatteryBar": (50581, 15), "SpeedLine": (50621, 49), "LimitLine": (50801, 31)}
 FILLED_BY_THE_HELPER |= {f"{name}{number + 1}": first + number for name, (first, count) in BARS.items() for number in range(count)}
 NIGHT_NEEDLES = 20
 NEEDLES = {"SpeedNeedle": 90101, "PowerNeedle": 90102, "BatteryNeedle": 90103, "TemperatureNeedle": 90104, "HourHand": 90105, "MinuteHand": 90106, "RadarBeam": 90107,
-           "LimitStop": 90108, "LitStop": 90109, "DistanceNeedle": 90110, "PowerWheel1": 90111, "PowerWheel2": 90112, "SpeedWheel1": 90113, "SpeedWheel2": 90114}
+           "LimitStop": 90108, "LitStop": 90109, "DistanceNeedle": 90110, "PowerWheel1": 90111, "PowerWheel2": 90112, "SpeedWheel1": 90113, "SpeedWheel2": 90114} | {f"TickingWheel{number}": 90140 + number for number in range(1, 8)}
 NEEDLES |= {f"{name}Night": number + NIGHT_NEEDLES for name, number in NEEDLES.items()}
 SLIDERS = {"HorizonBall": 50122, "UsingColumn": 50123, "ChargingColumn": 50124, "BatteryColumn": 50125,
            "DistanceTape": 50126, "DistancePulse": 50127, "Phosphor": 50128, "BatteryPictures": 50129, "PowerBall": 50130, "RisingCharge": 50131}
@@ -42,10 +42,11 @@ COUNTER_WINDOWS, SECOND_STRIPS = 110111, 100
 # A needle that lies low is drawn before all the others, and those that sweep over small dials come last: the hands of the clock, then the one for the speed with its stop.
 NEEDLES_IN_ORDER = sorted(NEEDLES, key=lambda name: (name.startswith(("Speed", "Limit", "Lit")), name.startswith(("Hour", "Minute")), NEEDLES[name] % NIGHT_NEEDLES))
 LOW = "Low"
+GEAR_PARTS = "TextViewGear", "TextView_gearDay", "TextView_gear"
 # The wheels of a watch lie under everything else, and its bridge over them.
 TURNING_WHEELS = [name for name in NEEDLES_IN_ORDER if "Wheel" in name]
-OVER_THE_WHEELS = "WheelBridge1"
-ORDER = *TURNING_WHEELS, OVER_THE_WHEELS, *(name for name in FILLED_BY_THE_HELPER if name != OVER_THE_WHEELS), *SLIDERS, *COUNTERS, *(LOW + name for name in NEEDLES_IN_ORDER), *(name for name in NEEDLES_IN_ORDER if name not in TURNING_WHEELS)
+OVER_THE_WHEELS = "WheelBridge1", "WheelBridge2", "WheelBridge3"
+ORDER = *TURNING_WHEELS, *OVER_THE_WHEELS, *(name for name in FILLED_BY_THE_HELPER if name not in OVER_THE_WHEELS), *GEAR_PARTS, *SLIDERS, *COUNTERS, *(LOW + name for name in NEEDLES_IN_ORDER), *(name for name in NEEDLES_IN_ORDER if name not in TURNING_WHEELS)
 FIXED_LAYER = 110105
 FIRST_OWN_NUMBER = 101
 COVERS = ("above", 0, 250), ("below", 544, 56), ("middle", 232, 312)
@@ -110,7 +111,7 @@ class Look:
         for name, build in screens.items():
             screen = unpack(pathlib.Path(maker, f"{name}.ftu").read_bytes())
             build(screen)
-            (self.folder / f"{name}.ftu").write_bytes(pack(screen))
+            (self.folder / f"{name}.ftu").write_bytes(pack(in_drawing_order(screen)))
 
 
 def keep_in_place(screen, page):
@@ -167,15 +168,22 @@ def own_key(kind, name, low=False):
     return f"{kind}__{FIRST_OWN_NUMBER + ORDER.index(LOW * low + name)}"
 
 
-def add_counter(group, name, pattern, box, wheels, front, still=(), fades=False, flaps=1):
+def put_in_front(group, part):
+    """Our own bars and lines are drawn after the parts of the maker. The gears can stand over them, and still under every needle."""
+    (key,) = (key for key, child in group.items() if child is part)
+    group[own_key("textview", part["caption"])] = group.pop(key)
+
+
+def add_counter(group, name, pattern, box, wheels, front, still=(), seconds=(), flaps=1):
     """A counter whose wheels roll. Every wheel is (picture, left, width), its picture being one strip with the numbers COUNTERS gives it.
     front lies over all of them, and still holds pictures between the wheels, as (picture, left, width).
-    With fades, every wheel has a second strip, and the helper fades from one number to the next.
-    With flaps, every number is followed by the pictures of its flap as it falls, and flaps says how many pictures that makes for each number."""
+    seconds gives every wheel a second strip, and the helper fades from one number to the next.
+    With flaps, every number is followed by the pictures of its flap as it falls, and flaps says how many pictures that makes for each number.
+    The second strip then shows the numbers falling to the one below."""
     left, top, width, height = box
     first, numbers = COUNTERS[name]
-    strips = [(f"{name}{number + 1}", first + number, *wheel, height * len(numbers[number]) * flaps) for number, wheel in enumerate(wheels)]
-    seconds = [(f"{caption}Second", number + SECOND_STRIPS, *strip) for caption, number, *strip in strips] if fades else []
+    strips, seconds = ([(f"{name}{number + 1}{ending}", first + number + further, *wheel, height * len(numbers[number]) * flaps) for number, wheel in enumerate(pictures)]
+                       for pictures, ending, further in ((wheels, "", 0), (seconds, "Second", SECOND_STRIPS)))
     fixed = [(f"{name}Still{number}", first + number, *picture, height) for number, picture in enumerate((*still, *([(front, 0, width)] if front else [])), len(wheels))]
     add_window(group, name, COUNTER_WINDOWS + list(COUNTERS).index(name), pattern, box, (*strips, *seconds, *fixed))
 

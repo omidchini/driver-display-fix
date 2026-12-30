@@ -86,6 +86,7 @@ def lit(content, theme):
 
 
 class Submarine(Real, DrawnLook):
+    sidebar_trim = "steel"
     name, title, fonts, themes, wheels = "submarine", "SUBMARINE", {"Saira": "saira.ttf"}, THEMES, WHEELS
     dials = f"speed 0 {MOST_SPEED} {2 * SPEED} power -80 80 {2 * POWER} battery 0 100 {2 * BATTERY}"
     room_for_light = 6
@@ -160,7 +161,7 @@ class Submarine(Real, DrawnLook):
         say = lambda text, at, size, colour=ink, weight=600, spacing=0: type_(text, at, size, colour, weight, 90, spacing)
         s.print(ticks(m, r * .94, r * .905, [on(v) for v in range(0, 241, 2)], r * .0045, ink) + ticks(m, r * .94, r * .885, [on(v) for v in range(0, 241, 10)], r * .008, ink) + ticks(m, r * .94, r * .84, [on(v) for v in range(0, 241, 20)], r * .015, ink) + arc(m, r * .963, on(130), on(240), r * .026, red)
                 + "".join(say(v, point(m, r * .715, on(v)), r * .112, ink if v <= 130 else red) for v in range(0, 241, 20)) + say("KM/H", (m[0], m[1] - r * .38), r * .07, ink, 500, 1.5), **lit)
-        for (m, r), reach, numbers, name, bands in ((power, POWER, ("80", "40", "0", "40", "80"), "POWER", ((0, .497, "#4fd39a" if not night else "#8a2a18"), (.503, 1, "#ffa62e" if not night else "#ff8a3c"))), (battery, BATTERY, ("0", "25", "50", "75", "100"), "BATTERY %", ((0, .15, red), (.15, 1, "#4fd39a" if not night else "#8a2a18")))):
+        for (m, r), reach, numbers, name, bands in ((power, POWER, ("80", "20", "0", "20", "80"), "POWER", ((0, .497, "#4fd39a" if not night else "#8a2a18"), (.503, 1, "#ffa62e" if not night else "#ff8a3c"))), (battery, BATTERY, ("0", "25", "50", "75", "100"), "BATTERY %", ((0, .15, red), (.15, 1, "#4fd39a" if not night else "#8a2a18")))):
             large = r > 100
             s.print("".join(arc(m, r * .955, along(reach, a), along(reach, b), r * .036, colour) for a, b, colour in bands) + ticks(m, r * .92, r * .85, [along(reach, i / (32 if large else 16)) for i in range(33 if large else 17)], r * .009, ink) + ticks(m, r * .92, r * .79, [along(reach, i / 4) for i in range(5)], r * .02, ink)
                     + "".join(say(t, point(m, r * .60, along(reach, i / 4)), r * (.13 if large else .20)) for i, t in enumerate(numbers) if large or i in (0, 4)) + say(name, (m[0], m[1] + r * (.72 if large else .80)), r * (.085 if large else .125), ink, 500, .8), **lit)

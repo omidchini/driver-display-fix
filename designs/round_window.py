@@ -142,7 +142,7 @@ class RoundWindow:
             add_slider(group, name, pattern, self.box(*strip.box), self.picture(name), self.length(strip), self.picture(f"{name}_front") if strip.front else "")
         if scene.number:
             box = self.number_box()
-            add_counter(group, "DistanceNumber", pattern, box, [(self.picture("numbers"), 0, box[2])], "", fades=scene.number.fades)
+            add_counter(group, "DistanceNumber", pattern, box, strip := [(self.picture("numbers"), 0, box[2])], "", seconds=strip if scene.number.fades else ())
         left, top, width, height = self.box()
         for name, picture, content, rests_at in (("RadarBeam", "beam", scene.beam, 0), ("DistanceNeedle", "hand", scene.hand, scene.hand_rests_at)):
             if content and not (name == "DistanceNeedle" and scene.hand_reach):

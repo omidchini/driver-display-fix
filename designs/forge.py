@@ -2,7 +2,7 @@
 import itertools
 import math
 
-from drawing import icon, placed, rect, shining
+from drawing import SIDEBAR, SIDEBAR_CORNER, SIDEBAR_SHADOW, icon, placed, rect, shining
 from drawn_look import FONTS, LAMP_COLOURS, Hand
 import rays
 from rays import calculated
@@ -35,7 +35,7 @@ KINDS = {
     "iron": kind("#3a3835", .55, .52, more="float w=cloud(p.xy*.03); float v=cloud(p.xy*.11+5.); m.colour*=.45+.9*w; m.colour=mix(m.colour,vec3(.13,.055,.025),.55*smoothstep(.55,.78,v)); m.rough+=.25*v;"),
     "black": kind("#0d0e0f", 0, .42), "matt black": kind("#101112", 0, .75), "glass": kind("#050607", 0, .05, .8, painted=True), "black dial": kind("#0c0d0e", 0, .55, painted=True), "white dial": kind("#e9e4d6", 0, .35, .25, painted=True),
     "ruby": kind("#c10f3a", 0, .04, 1), "red paint": kind("#a3180f", 0, .30, .8, more="float w=cloud(p.xy*.12); m.colour*=.6+.6*w; if(w>.70){ m.colour=vec3(.16,.15,.14); m.metal=.8; m.coat=0.; }"),
-    "wood": kind("#80502c", 0, .30, .55, painted=True), "plate": kind("#0d0e0f", 0, .35, .4, painted=True), "print": kind("#808080", 0, .5, .2, painted=True), "leather": kind("#5b8aa3", 0, .6, painted=True),
+    "wood": kind("#80502c", 0, .30, .55, painted=True), "plate": kind("#0d0e0f", 0, .35, .4, painted=True), "thread": kind("#e8d2a4", 0, .7), "print": kind("#808080", 0, .5, .2, painted=True), "leather": kind("#5b8aa3", 0, .6, painted=True),
 }
 
 
@@ -47,6 +47,7 @@ class Forge:
         self.size, self.light, self.kinds, self.glows, self.exposure = size, light, KINDS | (extra or {}), glows, exposure
         self.ids, self.code, self.holes, self.windows, self.floor, self.bump = {}, [], [], [], None, "0."
         self.wet, self.parts, self.lamp_glass = [], [], "glass"
+        self.grooves, self.outline = "", None
         self.face = self.relief = self.glow = self.heights = ""
 
     def of(self, name, centre=(0, 0)):
@@ -106,6 +107,24 @@ class Forge:
         x, y = min(c[0] for c in every) - wide, min(c[1] for c in every) - wide
         with self.near(x, y, max(c[0] for c in every) + wide - x, max(c[1] for c in every) + wide - y):
             self.code.append(f"{{ float d={self.inside(corners)}; h=U(h,vec2(max(max(max(d-{wide:.1f},-d),p.z-({high:.1f}-abs(d-{wide * .55:.2f})*.62)),{low:.1f}-p.z)*.75,{self.of(name)}.)); h=U(h,vec2(max(max(d-1.,p.z-({high - wide * .34 - deep:.1f})),{low:.1f}-p.z),{self.of(glass)}.)); }}")
+
+    def seam(self, box, corner, name="thread", stitch=19):
+        """A seam around a box with round corners. The stitches keep their distance, lean a little, and end inside the leather."""
+        x, y, w, h = box
+        quarter = w / 2 + h / 2 - 2 * corner + math.pi * corner / 2
+        stitch = quarter / round(quarter / stitch)
+        way = f"along(q-{v2(x + w / 2, y + h / 2)},{v2(w / 2, h / 2)},{corner:.1f})"
+        self.grooves += f"-1.5*exp(-pow({way}.x/3.4,2.))"
+        self.code.append(f"{{ vec2 e={way},m=q-{v2(x + w / 2, y + h / 2)}; if(abs(e.x)>9.) h.x=min(h.x,max(abs(e.x)-6.,p.z-6.)); else {{ float a=mod(e.y,{stitch:.4f})-{stitch / 2:.4f}; h=U(h,vec2((length(vec3(max(abs(a)-{stitch * .29:.2f},0.),e.x-a*.13*sign(m.x*m.y),p.z+.1+a*a*.06))-2.)*.8,{self.of(name)}.)); }} }}")
+
+    def edge(self, box, corner, trim):
+        """The board ends here. trim is the metal around it, or a thread for a seam."""
+        x, y, w, h = box
+        self.outline = f"box(q-{v2(x + w / 2, y + h / 2)},{v2(w / 2, h / 2)},{corner:.1f})"
+        if trim == "thread":
+            self.seam((x + 8, y + 8, w - 16, h - 16), corner - 8, trim)
+        else:
+            self.add(f"ext(abs({self.outline}+3.6)-3.6,p.z,-20.,6.,3.)", trim)
 
     def poly(self, corners, low, high, name, round_=0, soft=1.5):
         """A convex plate, corners clockwise on the screen."""
@@ -185,6 +204,13 @@ class Forge:
             if self.kinds[face]["painted"]: self.print(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{self.kinds[face]["colour"]}"/>')
             self.disc(x, y, r * .975, -depth - 10, -depth, face, .3, "-H(q)*2.2*step(p.z,4.)" if face == "raised" else "")
 
+    def turned_rim(self, x, y, r, cast, face, flange, screws, depth):
+        """A cast flange, dirt where no cloth reaches, and a round bead turned on a lathe."""
+        self.gauge(x, y, r, cast, face, flange, screws, depth, screw="old brass", lip="brass")
+        self.ring(x, y, r * 1.034, r * 1.034 + max(1.2, r * .010), -30, 8.7, "dirt", .4)
+        self.add(f"torus(vec3(q-{v2(x, y)},p.z-{11.5 if r > 60 else 12.5}),{r * 1.008:.2f},{r * .027:.2f})", "brass", (x, y))
+        self.ring(x, y, r * (1 + flange) - max(1.4, r * .014), r * (1 + flange) + .5, -30, 9.4, "brass", 1.2)
+
     def slot(self, box, rim="steel", edge=5, up=3, corner=4, inside="glass", deep=6):
         """A window with a rim, dark glass inside."""
         x, y, w, h = box
@@ -212,7 +238,8 @@ class Forge:
     def scene(self, cut_out=False):
         cut = "".join(f"d=max(d,{r:.1f}-length(q-{v2(x, y)}));" for x, y, r in self.holes)
         cut += "".join(f"d=max(d,-box(q-{v2(x + w / 2, y + h / 2)},{v2(w / 2, h / 2)},2.)+{edge:.1f});" for x, y, w, h, edge in self.windows)
-        floor = f"float bump=0.; if(p.z<6.) bump={self.bump}; float d=(p.z-bump)*.85; {cut} h=U(h,vec2(d,{self.floor}.));" if self.floor else ""
+        outline = f"d=smax(d,{self.outline},7.);" if self.outline else ""
+        floor = f"float bump=0.; if(p.z<6.) bump={self.bump}{self.grooves}; float d=(p.z-bump)*.85; {cut}{outline} h=U(h,vec2(d,{self.floor}.));" if self.floor else ""
         within = "float HO(vec2 q){ float d=-1e3; " + "".join(f"d=max(d,{r * 1.16:.1f}-length(q-{v2(x, y)}));" for x, y, r in self.holes) + "".join(f"d=max(d,-box(q-{v2(x + w / 2, y + h / 2)},{v2(w / 2, h / 2)},4.)+{edge + 4:.1f});" for x, y, w, h, edge in self.windows) + "return d; }\nfloat HI(vec2 q){ float d=-1e3; " + "".join(f"d=max(d,{r * 1.01:.1f}-length(q-{v2(x, y)}));" for x, y, r in self.holes) + "return d; }\n"
         within += "float WET(vec2 q){ float w=0.; vec2 e; " + "".join(f"e=(q-{v2(x, y)})/{r:.1f}; e.y*=e.y>0.?.5:1.2; w=max(w,1.-length(e));" for x, y, r in self.wet) + "return clamp(w*1.5,0.,1.); }\n"
         return within + getattr(self, "folds", "") + "vec2 map(vec3 p){ vec2 q=p.xy,h=vec2(" + ("40." if cut_out else "p.z+80.") + ",0.); " + floor + "\n" + "\n".join(self.code) + "\nreturn h; }"
@@ -260,6 +287,7 @@ def hand(name, length, wide, hub, light, colour=None, hub_kind="steel", glow=Non
 
 
 CAST = "float w=cloud(p.xy*.012); float v=cloud(p.xy*.05+5.); m.colour*=.70+.55*w; m.rough=mix(.30,.50,smoothstep(.3,.7,v)); float wet=smoothstep(.15,.85,WET(p.xy))*smoothstep(.25,.62,cloud(p.xy*.22+2.)); m.colour=mix(m.colour,mix(vec3(.045,.022,.013),vec3(.105,.045,.021),v),wet*.62); m.metal*=1.-wet; m.coat*=1.-wet; m.rough+=.25*wet;"
+KINDS |= {"dirt": kind("#1a130a", 0, .7)}
 KINDS |= {"push button": kind("#e9e4d3", 0, .22, .6, painted=True)}
 KINDS |= {"valve paint": kind("#8e1a12", 0, .34, .55, grain=1, more="float w=cloud(p.xy*.10); m.colour*=.55+.65*w; float l=length(p.xy-m.centre); m.grain=0; float worn=smoothstep(.50,.62,cloud(p.xy*.16+7.)+.10*sin(l*.9)); if(worn>.5){ m.colour=mix(vec3(.20,.18,.165),vec3(.10,.045,.022),step(.60,cloud(p.xy*.3))); m.metal=.75; m.coat=0.; m.rough=.36; }"), "cast iron": kind("#3d3b39", .35, .42, .30, more=CAST), "red enamel": kind("#7c1410", 0, .22, .9, painted=True), "sign": kind("#efe6cf", 0, .22, .8, painted=True), "well": kind("#050505", 0, .7), "sleeper": kind("#4b3524", 0, .7, more="m.colour*=.6+.8*noise(p.xy*vec2(.06,.9));"), "gravel": kind("#6e675d", 0, .8, more="m.colour*=.45+1.0*hash(floor(p.xy*.35)+3.)*.5+.4*cloud(p.xy*.1);")}
 
@@ -295,7 +323,7 @@ def stops(radius, light, colour="#c22418", metal="steel", stone="ruby"):
 
 class Real:
     """Goes before the class of a drawn look: its background is calculated, and lamps are signs behind dark glass."""
-    passes = 110
+    passes, sidebar_trim = 110, "satin"
 
     def forged(self, theme, layout):
         raise NotImplementedError
@@ -326,14 +354,20 @@ class Real:
             needle = placed(self.hands(self.full, theme)["SpeedNeedle"].drawn, *hub, 1, rests_at + 90)
         return f'<svg width="106" height="60" viewBox="{left} {top} {width} {width * 60 / 106:.1f}">{self.background(theme, self.full)}{needle}</svg>'
 
-    def sidebar(self, theme):
+    def bare_sidebar(self, theme, size):
         """A piece of the board the instruments sit in."""
-        whole, size = self.forged(theme, self.panel), (178, 600)
+        whole = self.forged(theme, self.panel)
         board = Forge(size, self.light(theme), whole.kinds)
         board.folds = getattr(whole, "folds", "")
         board.board(self.sidebar_board or whole.name_of_the_floor(), "0." if self.sidebar_board else whole.bump)
+        return board
+
+    def sidebar(self, theme):
+        size = 178, 600
+        board = self.bare_sidebar(theme, size)
         self.finish_sidebar(board, *size)
-        return {"back": shown(board.picture(f"{self.name}-sidebar", self.passes), 0, 0, *size), "front": self.front, "quiet": self.quiet, "tile": self.behind_chosen, "mark": self.mark}
+        board.edge(SIDEBAR, SIDEBAR_CORNER, self.sidebar_trim)
+        return {"back": SIDEBAR_SHADOW + shown(board.picture(f"{self.name}-sidebar", self.passes, cut=True), 0, 0, *size), "front": self.front, "quiet": self.quiet, "tile": self.behind_chosen, "mark": self.mark}
 
     def finish_sidebar(self, board, width, height):
         """For a look whose board is painted or grained."""

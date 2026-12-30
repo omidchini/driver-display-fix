@@ -38,6 +38,7 @@ float gear(vec2 p,float R,float teeth,float spokes,float phase){ float l=length(
 float ball(vec3 p,float r){ return length(p)-r; }
 float torus(vec3 p,float R,float r){ return length(vec2(length(p.xy)-R,p.z))-r; }
 float pipe(vec3 p,vec2 a,vec2 b,float r){ return length(vec2(seg(p.xy,a,b),p.z))-r; }
+vec2 along(vec2 p,vec2 b,float r){ vec2 a=abs(p),q=a-b+r; float bend=r*1.5707963; if(q.x>0.&&q.y>0.) return vec2(length(q)-r,b.x-r+r*atan(q.x,q.y)); return a.y-b.y>a.x-b.x?vec2(a.y-b.y,a.x):vec2(a.x-b.x,b.x-r+bend+b.y-r-a.y); }
 vec2 U(vec2 a,vec2 b){ return a.x<b.x?a:b; }
 """
 

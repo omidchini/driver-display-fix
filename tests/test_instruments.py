@@ -3,6 +3,7 @@ import itertools
 import math
 import pathlib
 import sys
+import tempfile
 import unittest
 
 from PIL import Image
@@ -11,8 +12,9 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT), str(ROOT / "designs")]
 
 from tests import test_look, test_wheels
-from tests.test_look import parts
+from tests.test_look import parts, screen
 
+import assembly
 import bulb
 import tubes
 from assembly import LAMP_PARTS, MAKERS_DISTANCE
@@ -117,6 +119,13 @@ class Instruments(test_look.Look):
                 needles = [int(key.rsplit("__")[1]) for key, part in group.items() if isinstance(part, dict) and (part.get("caption") in OUR_NEEDLES - BELOW_THE_NUMBERS)]
                 texts = [number for number in order if number not in needles]
                 self.assertTrue(not needles or min(needles) > max(texts), (name, needles))
+
+    def test_the_file_holds_the_parts_in_the_order_they_lie_above_each_other(self):
+        """The display draws them as they come in the file, whatever their number says."""
+        for name in test_look.SCREENS:
+            for group in (test_look.screen(self.ours, name), *parts(test_look.screen(self.ours, name)).values()):
+                numbers = [int(key.rsplit("__")[1]) for key, part in group.items() if isinstance(part, dict) and "caption" in part]
+                self.assertEqual(sorted(numbers), numbers, (name, group.get("caption")))
 
     def test_the_doors_are_not_swiped_in(self):
         for name in ("daymode", "nightmode"):
@@ -252,7 +261,7 @@ class Instruments(test_look.Look):
             night = day.replace("/Day/", "/Night/")
             if day != night:
                 self.assertEqual(Image.open(self.ours / day).size, Image.open(self.ours / night).size, day)
-                self.assertEqual(day if (self.ours / day).read_bytes() != (self.ours / night).read_bytes() else None, listed.pop(part["id"], None), part["caption"])
+                self.assertEqual(None if assembly.look_alike(self.ours / day, self.ours / night) else day, listed.pop(part["id"], None), part["caption"])
         self.assertEqual({}, listed)
 
     def test_beside_the_phone_the_beside_the_phone_wait_in_the_same_place(self):
@@ -281,7 +290,8 @@ class Fading:
 
 SPEED_AND_STOPS = {"SpeedNeedle", "Dials"} | STOPS
 SMALL_DIALS, HANDS = ("PowerNeedle", "BatteryNeedle", "TemperatureNeedle"), ("HourHand", "MinuteHand")
-WHEELS = "PowerWheel1", "PowerWheel2", "SpeedWheel1", "SpeedWheel2"
+WHEELS = "PowerWheel1", "PowerWheel2", "SpeedWheel1", "SpeedWheel2", *test_look.TICKING_WHEELS
+BRIDGES = "WheelBridge1", "WheelBridge2", "WheelBridge3"
 
 
 class Deco(Instruments, unittest.TestCase):
@@ -293,7 +303,7 @@ class Deco(Instruments, unittest.TestCase):
 class Cockpit(Instruments, unittest.TestCase):
     layer_at = (734, 238)
     ours = ROOT / "build/cockpit/ui"
-    added = added(SPEED_AND_STOPS | {"BatteryNeedle", "HorizonBall"}, ECHOES | {"RadarBeam"}, full=CLOCK | {"TemperatureNeedle", *HANDS}, beside_the_phone=at_night("SpeedNeedle", "BatteryNeedle", "LimitStop", "RadarBeam"))
+    added = added(SPEED_AND_STOPS | {"BatteryNeedle", "HorizonBall"}, ECHOES | {"RadarBeam"}, full=CLOCK | {"TemperatureNeedle", *HANDS}, beside_the_phone=at_night("SpeedNeedle", "BatteryNeedle", "LimitStop"))
     stop_lies_low = True
 
 
@@ -361,9 +371,15 @@ class Bullet(Instruments, unittest.TestCase):
 class Stealth(Instruments, unittest.TestCase):
     layer_at = (1289, 339)
     ours = ROOT / "build/stealth/ui"
-    added = added(set(test_look.LINES) | {"BatteryNeedle", "TemperatureNeedle", "Dials", "PowerBall"}, MARKS, full=frozenset(), without={"PowerCounter"}, full_without={"Odometer"}, beside_the_phone=at_night("BatteryNeedle", "TemperatureNeedle"))
+    added = added(set(test_look.LINES) | {"BatteryNeedle", "TemperatureNeedle", "Dials", "PowerBall", "TooFastSign1"}, MARKS, full=frozenset(), without={"PowerCounter"}, full_without={"Odometer"}, beside_the_phone=at_night("BatteryNeedle", "TemperatureNeedle"))
 
     test_only_our_own_needle_shows_the_speed = None
+
+    def test_the_lines_pass_behind_the_gears(self):
+        for name, gears in (("daymode", ["TextViewGear"]), ("nightmode", ["TextViewGear"]), ("phonelink", ["TextView_gearDay", "TextView_gear"])):
+            order = {caption: at for at, caption in enumerate(parts(screen(self.ours, name)))}
+            for gear in gears:
+                self.assertGreater(order[gear], max(order[line] for line in test_look.LINES), name)
 
 
 class Carbon(Instruments, unittest.TestCase):
@@ -380,10 +396,20 @@ class Steam(Instruments, unittest.TestCase):
     added = added(SPEED_AND_STOPS | {*SMALL_DIALS, *HANDS}, {"DistanceNeedle"}, full={"BatteryColumn"}, beside_the_phone={"Time"} | at_night("SpeedNeedle", *SMALL_DIALS, *HANDS, "LimitStop", "DistanceNeedle"))
 
 
+class SecondPicturesForTheNight(unittest.TestCase):
+    def test_a_few_shades_do_not_make_another_picture(self):
+        with tempfile.TemporaryDirectory() as folder:
+            pictures = [pathlib.Path(folder, f"{shade}.png") for shade in (100, 103, 140)]
+            for picture in pictures:
+                Image.new("RGBA", (4, 4), (int(picture.stem), 0, 0, 255)).save(picture)
+            day, day_again, night = pictures
+            self.assertEqual((True, False), (assembly.look_alike(day, day_again), assembly.look_alike(day, night)))
+
+
 class Skeleton(Instruments, unittest.TestCase):
     layer_at = (1090, 366)
     ours = ROOT / "build/skeleton/ui"
-    added = added(SPEED_AND_STOPS | {*SMALL_DIALS, *HANDS, *WHEELS, "WheelBridge1"}, {"DistanceNeedle"}, full=frozenset(), without={"PowerCounter"},
+    added = added(SPEED_AND_STOPS | {*SMALL_DIALS, *HANDS, *WHEELS, *BRIDGES}, {"DistanceNeedle"}, full=frozenset(), without={"PowerCounter"},
                   beside_the_phone={"Time"} | at_night("SpeedNeedle", *SMALL_DIALS, *HANDS, *WHEELS, "LimitStop", "DistanceNeedle"))
 
 

@@ -148,6 +148,7 @@ def bulb(size, colour, on):
 
 
 class Station(Real, DrawnLook):
+    sidebar_trim = "old brass"
     name, title, fonts, themes, wheels = "station", "STATION", {"Saira": "saira.ttf"}, THEMES, WHEELS
     dials = f"speed 0 {MOST_SPEED} {2 * SPEED}"
     room_for_light = 7
@@ -215,8 +216,8 @@ class Station(Real, DrawnLook):
         floor = 390 if full else 292
         s.floor = s.of("pane")
         s.bump = "-34.+noise(q*.03)*1.2"
-        fan = (800, 384) if full else (288, 330)
-        bars = [f"max(abs(dot(q-{v2(*fan)},{v2(math.cos(math.radians(a)), -math.sin(math.radians(a)))}))-{3.2 if full else 2.4},length(q-{v2(*fan)})-1500.)" for a in range(0, 180, 12 if full else 18)]
+        fan, fields = ((800, 384), 16) if full else ((288, 330), 10)
+        bars = [f"max(abs(dot(q-{v2(*fan)},{v2(math.cos(math.radians(a)), -math.sin(math.radians(a)))}))-{3.2 if full else 2.4},length(q-{v2(*fan)})-1500.)" for a in (180 / fields * at for at in range(fields))]
         shape = "1e3"
         for bar in bars:
             shape = f"min({shape},{bar})"
@@ -233,7 +234,7 @@ class Station(Real, DrawnLook):
             top = floor + 20 if full else 520
             tall = height - 12 - top
             s.add(f"ext(max(abs(box(q-{v2(left + across / 2, top + tall / 2)},{v2(across / 2, tall / 2)},3.))-3.5,HI(q)),p.z,-6.,3.,3.)", "panel wood")
-        s.gauge(x, y, r, "green iron", "white dial", .10, 24 if full else 16, 13, lip="dark steel")
+        s.turned_rim(x, y, r, "green iron", "white dial", .10, 24 if full else 16, 13)
         if night:
             s.print(f'<circle cx="{x}" cy="{y}" r="{r * .98}" fill="#cf9a55"/>', shines=True)
         ink, on = "#141414", lambda v: -SPEED + 2 * SPEED * v / MOST_SPEED

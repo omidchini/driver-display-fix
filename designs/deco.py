@@ -2,7 +2,7 @@
 import sys
 import dataclasses
 from assembly import FULL, PANEL, Wheels
-from drawing import arc, icon, linear, lines, path, rect, shining, ticks, wedge
+from drawing import arc, icon, kilowatts_at, linear, lines, path, rect, shining, ticks, wedge
 from drawn_look import DrawnLook, Hand, Layout
 from forge import Forge, KINDS, Real, SHADE, brighter, kind, medal, n, shown, stops, v2
 from looks import Look
@@ -98,6 +98,7 @@ def needle_size(radius):
 
 
 class Deco(Real, DrawnLook):
+    sidebar_trim = "brass"
     name, title, fonts, wheels, dials, passes = "deco", "ART DECO", {"Saira": "saira.ttf"}, WHEELS, DIALS, 130
     themes = {mode: theme | {"shines": theme["glow"]} for mode, theme in THEMES.items()}
     needles_at = lambda fans: {f"{name.title()}Needle": (centre, RESTS[name]) for name, (centre, _) in fans.items()} | dict.fromkeys(("LimitStop", "LitStop"), (fans["speed"][0], RESTS["speed"]))
@@ -132,7 +133,7 @@ class Deco(Real, DrawnLook):
         for x, y, w, h in boxes:
             s.print(rect(x, y, w, h, fill=s.kinds["panel"]["colour"]))
 
-    def fan(self, s, dial, scale, numbers, fine, size, theme, rays, red=None, green=None, narrow=.86):
+    def fan(self, s, dial, scale, numbers, fine, size, theme, rays, red=None, green=None, narrow=.86, written=abs):
         (x, y), r = dial
         k, inner, night = r / 396, hub_of(r), theme["shines"]
         s.parts.append((f"fan at {x},{y}", "box", (x - r * 1.02, y - r * 1.02, 2.04 * r, 1.02 * r)))
@@ -151,7 +152,7 @@ class Deco(Real, DrawnLook):
         s.print(wedge((x, y), .1, r, -90, 90, theme["face"]) + "".join(wedge((x, y), inner, r * .74, -90 + ray * 180 / rays, -90 + (ray + 1) * 180 / rays, theme["rays"][ray % 2]) for ray in range(rays)) + wedge((x, y), .1, inner, -90, 90, s.kinds["panel"]["colour"]))
         marks = "".join(arc((x, y), r * .965, on(scale, a), on(scale, b), 7 * k + 2, colour) for span, colour in ((red, theme["needle"]), (green, theme["charging"])) if span for a, b in (span,))
         marks += ticks((x, y), r * .985, r * .945, [on(scale, v) for v in fine], 1.3, theme["ink"]) + ticks((x, y), r * .985, r * .915, [on(scale, v) for v in numbers], 3.4 * k + .8, theme["ink"])
-        marks += "".join(lines(str(abs(v)), point((x, y), r * .838, on(scale, v)), size, theme["ink"], 9 if size > 30 else 11, on(scale, v), narrow=narrow, gap=12) for v in numbers)
+        marks += "".join(lines(str(written(v)), point((x, y), r * .838, on(scale, v)), size, theme["ink"], 9 if size > 30 else 11, on(scale, v), narrow=narrow, gap=12) for v in numbers)
         s.print(marks, shines=night)
 
     def forged(self, theme, layout):
@@ -183,7 +184,7 @@ class Deco(Real, DrawnLook):
         self.block(s, [(x - half, y - 10, 2 * half, low + 10) for low, half in deep], y, 5, 5 if full else 4)
         size = r / 396
         self.fan(s, fans["speed"], SPEED, range(0, 241, 20), range(0, 241, 5), 38 * size + 1, theme, 36, red=(130, 240), narrow=.74)
-        self.fan(s, fans["power"], POWER, (-80, -40, 0, 40, 80) if full else (-80, 0, 80), range(-80, 81, 10 if full else 20), 20 if full else 13, theme, 18, green=(-84, 0))
+        self.fan(s, fans["power"], POWER, (-80, -40, 0, 40, 80) if full else (-80, 0, 80), range(-80, 81, 10 if full else 20), 20 if full else 13, theme, 18, green=(-84, 0), written=kilowatts_at)
         self.fan(s, fans["battery"], BATTERY, (0, 25, 50, 75, 100) if full else (0, 50, 100), range(0, 101, 5 if full else 10), 20 if full else 13, theme, 18, red=(0, 12))
         x, y, w, h = layout.limit
         band, step, foot = h * .24, w * .20, h * .07

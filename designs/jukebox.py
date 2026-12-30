@@ -99,6 +99,7 @@ def grooves():
 
 
 class Jukebox(Real, DrawnLook):
+    sidebar_trim = "chrome"
     name, title, fonts, themes, wheels = "jukebox", "JUKEBOX", {SLAB: "rokkitt.ttf", GEOMETRIC: "josefin.ttf"}, THEMES, WHEELS
     dials = f"speed 0 {MOST_SPEED} {SPEED[1]}"
     room_for_light = 7
@@ -213,7 +214,7 @@ class Jukebox(Real, DrawnLook):
             paper = rect(left - 1, top - 1, wide + 2, tall + 2, fill="#fbf1d8" if not night else "#c98d4c") + "".join(rect(left, y_, wide, band, fill=theme["tenth"]) for y_ in (top + 2, top + tall - band - 2) if full) + geometric(name, (left + wide / 2, top + tall * (.23 if full else .17)), max(9, tall * .15), theme["tenth"], 1.5 if wide > 80 else .3)
             s.print(paper, shines=night)
         if full:
-            s.print(marks(columns["power"], {0: "0", 2: "20", 4: "40", 6: "60", 8: "80"}, -1, theme) + marks(columns["battery"], {0: "0", 2: "25", 4: "50", 6: "75", 8: "100"}, 1, theme), shines=night)
+            s.print(marks(columns["power"], {0: "0", 2: "10", 4: "20", 6: "40", 8: "80"}, -1, theme) + marks(columns["battery"], {0: "0", 2: "25", 4: "50", 6: "75", 8: "100"}, 1, theme), shines=night)
         s.print("".join(circle(*at, r + 1, fill="#0b0a0a") for places, r in ((layout.lamps, layout.lamp_radius), (layout.turns, layout.turn_radius)) for at in places.values()) + (rect(*layout.brake, fill="#0b0a0a") if full else ""))
         if full:
             s.print("".join(geometric({"battery": "BATTERY %"}.get(name, name.upper()), (columns[name][0] + columns[name][3] / 2, 528), 13, theme["writing"], .4) for name in ("power", "battery")), shines=night)

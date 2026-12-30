@@ -5,7 +5,7 @@ Usage: python designs/digital.py <the display's own ui folder> <Chrome program>
 import sys
 
 from assembly import FULL, PANEL, Wheels
-from drawing import SHADOW, icon, light, linear, path, rect, shining, type_
+from drawing import SHADOW, icon, light, linear, path, rect, shining, sidebar_board, type_
 from drawn_look import Bars, DrawnLook, Layout, doors, moved, two_rows
 from round_window import Scene
 from too_fast import LIMIT_LINES
@@ -157,7 +157,7 @@ class Digital(DrawnLook):
             return "".join(label(name, at, 11 if len(name) > 7 else 10, writing) for name, at in (("BATTERY", (44, 219)), ("POWER", (537, 219)), ("TRIP KM", (288, 430)), ("RANGE KM", (74, 514)), ("OUTSIDE \u00b0C", (500, 514)))) + label("KM/H", (112, 319), 16, theme["bright"])
         drawn = "".join(label(name, at, size, writing) for name, at, size in (("BATTERY", (234, 62), 15), ("RANGE KM", (232, 190), 13), ("TOTAL KM", (254, 292), 14), ("TRIP KM", (300, 480), 14), ("POWER", (1370, 62), 15),
                                                                              ("OUTSIDE \u00b0C", (1366, 190), 13), ("CLOCK", (1348, 292), 14)))
-        for name, side, numbers in (("BatteryBar", 1, ("0", "25", "50", "75", "100")), ("PowerBar", -1, ("80", "40", "0", "40", "80"))):
+        for name, side, numbers in (("BatteryBar", 1, ("0", "25", "50", "75", "100")), ("PowerBar", -1, ("80", "20", "0", "20", "80"))):
             left, top, width, height, count = blocks[name]
             x = left + width + 6 if side > 0 else left - 6
             for step, number in enumerate(numbers):
@@ -219,7 +219,7 @@ class Digital(DrawnLook):
         return rect(0, 0, 106, 60, fill="url(#glass)") + "".join(moved(digit(sign, 24, theme["main"], theme["ghost"]), (34 + at * 19, 19)) for at, sign in enumerate("088")) + bars
 
     def sidebar(self, theme):
-        return {"back": rect(0, 0, 178, 600, fill="url(#glass)") + horizon((178, 600), 430, theme) + rect(0, 0, 178, 600, fill="url(#mesh)"), "front": theme["main"], "quiet": theme["writing"], "tile": "#45ffd21a", "mark": theme["amber"]}
+        return {"back": sidebar_board(rect(0, 0, 178, 600, fill="url(#glass)") + horizon((178, 600), 430, theme) + rect(0, 0, 178, 600, fill="url(#mesh)"), (2, 4, theme["main"] + "44"), (2, 1.6, theme["main"])), "front": theme["main"], "quiet": theme["writing"], "tile": "#45ffd21a", "mark": theme["amber"]}
 
 
 if __name__ == "__main__":

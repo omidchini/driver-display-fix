@@ -29,6 +29,7 @@ Facts only: what is, and why; no history of how it got there.
 |---|---|
 | `helper/relay.c` | Sits on the serial line between controller and interface, passes everything on, stores mileage and tires |
 | `helper/correct.c` | Changes the messages: battery, power, speed, mileage, tires. No input or output, so the tests load it on the PC |
+| `helper/power.h` | How many kilowatts one step of the controller's dial stands for |
 | `helper/message.c` | Reads and writes the controller's messages |
 | `helper/demo.c` | Moves needles and numbers while the car is parked, for a trial |
 | `helper/starter.c` | The library the interface loads: starts the relay, loads the font, stands in front of some interface functions |
@@ -72,6 +73,7 @@ Facts only: what is, and why; no history of how it got there.
 | `designs/too_fast.py` | What shows in every look that the car is too fast: red numbers, and the stop for the needle |
 | `designs/drawn_look.py` | What most of them share besides: places as a table, lamps, doors, the stop |
 | `designs/rays.py`, `forge.py` | Real light: follows rays through a scene of shapes on the PC's graphics card, and the parts such scenes are built of |
+| `designs/lit_lens.py` | Small lamps that shine, with real light: the lens glows and lights its ring and the panel around it |
 | `designs/liquid.py`, `scope.py`, `door_windows.py` | Glowing oil in glass tubes, round screens with a turning beam, and door signs, all with real light |
 | `designs/round_window.py`, `scenes.py` | The two round windows, for the following distance and for the doors, and what some of the looks show in them |
 | `docs/` | Pictures and films for the README, with nothing of the maker in them |
@@ -125,8 +127,8 @@ recording from this car.
   car (110 to 269 miles, 33 to 80 %): right for 100 of them, never more than 1 point off for the others. The full range differs from
   car to car, drifts by about 1 % within days, and falls as the battery ages. It does not depend on how the car is driven: the car sends its rated range, which assumes a fixed consumption.
 - **Power:** from mass, rolling, air and the change of speed. The speed comes in whole km/h, so both the speed and its change are
-  smoothed; otherwise the needle jumps at every step. The constants fit one car. The dial's numbers are the controller's
-  steps, not kilowatts.
+  smoothed; otherwise the needle jumps at every step. The constants fit one car. One step of the controller's dial is 1.7 kW, or 0.7 kW while charging
+  (`helper/power.h`).
 - **Speed:** with the drive system off, the controller sends 237 km/h and 0xFF as digits, which means "no value". Only when both
   disagree like this does the relay write 0. Otherwise it writes the speed in hundredths of km/h in place of the needle's angle, so that
   every needle turns 1 degree for each km/h. Measured on a drive up to 60 km/h: the angle was always 1.2 times the digits, and the digits
@@ -154,14 +156,17 @@ The controller sends the speed about 10 times a second and the rest about once.
   number, and the helper slides the strip. The last wheel turns all the time, and a full wheel takes the next one along. The odometer's shows 100 metres.
 - **Numbers that fade:** if every strip of a counter has a second one in the same place (its id plus 100), the old number fades out while the new one lights up. The helper
   sets their strength (`set_alpha`).
-- **Cards that flip:** each number of a strip is followed by three pictures of its card as it falls (`FLAPS` in `designs/assembly.py`). The helper shows them one after another and never one between two.
+- **Cards that flip:** each number of a strip is followed by seven pictures of its card as it falls (`FLAPS` in `designs/assembly.py`). The helper shows them one after another and never one between two.
+  A second strip shows each number falling to the one below, so a card always falls downwards, as in reality.
 - **The clock** has no value of its own: on every screen, the helper lets the maker's program write the time into our part `Time`, and wheels and hands follow that text.
+- **A new limit** makes the red line glide there where the speed is a line too (`SpeedLine1`). On a scale of bars the red one runs from bar to bar.
 - **The speed limit** has two parts: the maker's program shows and hides its own sign, and the helper shows the wheels inside it while the sign is visible.
 - **Too fast:** from 5 km/h over the limit, every look in `designs/` warns (`TOO_FAST_FROM` in `helper/extras.c`), and it stops at 3 km/h over, so that it does not flicker. The display shows about 1 km/h more than
   the car. Only a limit that is on the screen counts. How reliable the limit is that the car sends has not been checked.
   A limit above 150 (`HIGHEST_LIMIT`) means a road without one: Tesla's data is said to hold 155 there. No recording of it yet.
 - **Numbers fill their window:** battery and speed limit show a leading 0, power and outside temperature a plus or a minus.
-- **The power** in digits is the dial's steps, as on the needle, not kilowatts.
+- **The power** in digits is in kilowatts, at most 99. On a scale from 0 to 80, small powers get most of the room: 10 kW stand at 20, 20 at 40, 40 at 60 (`on_power_scale` in `helper/extras.c`), and a look
+  writes these numbers beside its lines (`kilowatts_at` in `designs/drawing.py`). On a recorded drive the car needed less than 9 kW half of the time, and never more than 60.
 - **Measured in the demo**, with everything moving at once: 20 to 24 pictures a second on the wide screen.
 
 ## Limits: memory and drawing
@@ -174,6 +179,7 @@ The display is a small machine. A look that ignores this stutters, first beside 
 | Memory for pictures | 45 MB of its own | Every picture of an open screen, unpacked, 4 bytes for each point: 10 to 17 MB for a wide screen, 2.5 to 5 MB for the narrow one |
 | The thread that draws | One core | All movement. In the demo, `deco` takes about half of it on the narrow screen |
 
+- **How full the memory for pictures is** stands in `/proc/mi_modules/mi_sys_mma/mma_heap_name0`. `jukebox` is the fullest, with about 10 MB free.
 - **The wide screen stays in memory behind the narrow one**, so beside the phone both count.
 - **When Linux's memory runs out**, the display reads its programs from its storage again and again. Below about 8 MB available it gets tight.
 - **A needle costs its whole area**, 4 bytes for each point of the part, however thin it is, and all of it is drawn anew whenever the needle is turned, even to where it stands. A round area with a radius of 400 points takes 2.5 MB.
@@ -330,7 +336,7 @@ dark for some seconds. The new settings are written beside the old ones first, s
 
 **RANDOM** is an entry like a look: a tile, settings, and a folder `random` with nothing but the sidebar. When `EasyUI.cfg` names that folder, the starter picks another one before it puts the screens together, so no second
 restart is needed. Every look takes part that brings dials of its own (`daymode.changes`); `original` and `random` do not. It is never the same look twice in a row. The display has no clock right after a start, so the
-seed and the last look are kept in `/data/last_look`. THEME marks RANDOM as in use, not the look that shows. A look chosen with THEME turns it off. **Not tried on the display yet.**
+seed and the last look are kept in `/data/last_look`. THEME marks RANDOM as in use, not the look that shows. A look chosen with THEME turns it off.
 
 **The car's values** as the interface keeps them: the offsets in the `CAR_` list at the top of `helper/extras.c`. The range is in
 miles and the trip in metres, whatever unit is shown.
@@ -372,13 +378,13 @@ our own that the helper fills (`add` with `Power` and `Charging`).
 - The brake light is a round lamp with a brake disc wherever it stands among round lamps, in the same colour as the symbol of the seat belt. The word BRAKE stands in `cockpit`, whose lamps are square, and on the
   wide screens of `vintage` and `jukebox`, where it stands alone. `carbon` has two more, low on both sides of the speed (`MoreBrakeLight1`, `MoreBrakeLight2`).
 - In `chronograph`, only a value with a hand has a dial. The others stand in windows like the date on a watch.
-- In `skeleton`, two wheels turn with the hand of the power and two with that of the speed (`PowerWheel1`, `SpeedWheel1` and so on). They are needles, and move only while their hand moves. `WheelBridge1` is the frame over them.
+- In `skeleton`, two wheels turn with the hand of the power and two with that of the speed (`PowerWheel1`, `SpeedWheel1` and so on). They are needles, and move only while their hand moves. The seven small ones behind the clock and between the small dials (`TickingWheel1` to `TickingWheel7`) turn on once a second and rest in between. `WheelBridge1` to `WheelBridge3` are the frames over them.
 - The neon of `jukebox` changes its colour (`Neon1`, `Neon2`). These are large pictures. In the car it ran smoothly on both screens.
 - Everything in a window is drawn around (0, 0) with a radius of 100, and scaled to the window of each screen.
 - The narrow screen changes to the night with the car: `dress_for_the_night` in `assembly.py` lists every picture that differs. The tubes shine the same by day and by night (`any_light`).
 - Radar and oscilloscope never stand still, so the display draws all the time. In the demo in the car they ran smoothly, as did the many small bars of `digital`.
 - The fonts EB Garamond, Josefin Sans, Rokkitt and Saira come from Google Fonts under the SIL Open Font License 1.1; each licence lies beside its font and goes into the package.
-- All are drawn in true colours and then mixed a little warmer (`WARMER` in `assembly.py`). That strength has not been compared with the real panel.
+- All are drawn in true colours and then mixed a little warmer (`WARMER` in `assembly.py`). The strength was read off the real panel, see On the real panel.
 - In `vintage`, the brake light fits only just below the cover of the swipe pages, halfway between the doors and the distance. The maker's own speed limit shows nothing there, but the helper follows it: the limit stands on wheels in a small dial at the edge of the large one. No free font at hand has digits this tall and
   narrow, so `vintage_lettering.py` draws them line by line. The wood grain is a photo without its light and shadow. `bridge`, `station` and `tubes` use it too, each in its own shade (`walnut`).
 - None of them shows the tire pressures, on purpose.
@@ -391,6 +397,8 @@ our own that the helper fills (`add` with `Power` and `Charging`).
 - `background` draws the scene and prints flat writing on top of it. What moves or lights up is still a picture of its own, cut to its part.
 - Before drawing a material, look at photos of real ones: rust starts at rivets and dents and runs down, algae grow where water stays, wood turns grey in patches. Take nothing out of a photo.
 - One light for the whole look, the same for its hands (`light`). A second scene with another light looks stuck on.
+- Every sidebar ends in an edge one can see: a seam on leather, metal elsewhere (`sidebar_trim`). `seam` sews around corners.
+- A round frame is `turned_rim`: a dull cast flange, a groove with dirt, and a polished bead.
 - Domed glass mirrors the lamps of the scene. Their hard edges show as bright squares there, so give such a scene `soft` lamps, which fade out (`lamp` in `rays.py`).
 - A front of brushed metal shines unevenly if the lamp stands on one side. In `tubes` it stands in the middle (`FROM_THE_MIDDLE`).
 - One calculation at a time: two large ones at once can stop Chrome.
@@ -433,13 +441,17 @@ thermometer (a strip half dark, half lit). `RisingCharge` rises from the bottom 
 phases of the moon in `atlas`. `SpeedLine1` to `SpeedLine49` are a line that climbs a scale which is not straight: only the nearest one shows, and the helper moves it the rest of the way. `LimitLine1` to `LimitLine31` stand on
 such a scale every 5 km/h, and the one 5 km/h above the limit shows.
 
+**What shines with the red numbers:** `TooFastSign1` lies over a sign of the background and lights up while the car is too fast, such as the T beside the speed in `stealth`.
+
+**Gears on a road:** where a line climbs behind the gears, `put_in_front` in `tools/looks.py` gives the maker's gears a place above the lines and below every needle.
+
 **Colours that change:** `Neon1` and `Neon2` lie over the background and fade in and out, so that the light goes from the colour of the background to theirs and back in 24 seconds (`SECONDS_FOR_ALL_COLOURS`).
 
 **Brake light beside the phone:** the maker shows none there. `BrakeLight` is our own part, and the helper lights it from the car's values. Seen working in the car.
 
 **Needles:** a part with `pointerPic`, `pointerSize`, `fixedPoint` (the hub in the picture), `rotationPoint` (the hub in the part) and
-`startAngle` (where it rests). Copy the maker's `Pointer_Speed` and use an id from `NEEDLES`. Parts are drawn in the order of the number
-at the end of their key, so needles need the highest ones: first those of small dials, then the hands of the clock, then the needle of the speed with its stop (`NEEDLES_IN_ORDER`). A hidden part `Dials` says how far they turn, as
+`startAngle` (where it rests). Copy the maker's `Pointer_Speed` and use an id from `NEEDLES`. The display draws parts
+as they come in the file, and `Look.build` writes them there by the number at the end of their key. So needles need the highest ones: first those of small dials, then the hands of the clock, then the needle of the speed with its stop (`NEEDLES_IN_ORDER`). A hidden part `Dials` says how far they turn, as
 `speed 0 240 264 battery 0 100 260`: name, lowest value, highest value, degrees between. Without it the numbers at the top of `helper/extras.c` hold. `HourHand` and `MinuteHand` follow the clock and need the hidden part `Time`.
 
 **The stop for the needle:** `LimitStop` is a needle that waits 5 km/h above the speed limit, on the dial of the speed. `LitStop` lies over it and shines while the car is too fast. The speed needle slips under both, because it always
@@ -449,8 +461,9 @@ the needle must reach at least 6 points over the arm's tip. On a scale of bars o
 **Covers:** two parts of the maker, `TextView1` and `TextView3`, hide the pages while they are not swiped in. They lie above the fixed layer and cannot move, so nothing on that layer may reach under
 them, neither the brake light nor the doors.
 
-**On the real panel:** this display shows green about 1.5 times and blue about 2.4 times too strong compared with red, measured on
-photos. Mix pictures warmer to make up for it. The chip can change brightness (the maker starts it at 45), contrast, hue and saturation of
+**On the real panel:** with a saturation of 100, strong colours come out too bright and fine shades vanish. With 50, white, red, green and blue follow nearly the same curve. Read by eye in the car from a picture with stripes of full
+colour beside fields of even colour: the field that melts into the stripes gives the gamma (white 2.0; at 100 red 1.0, green 1.2, blue 1.0; at 50 red 2.0, green 1.7, blue 2.1). Pure white looks a trace too blue beside the measured
+neutral of about (255, 248, 240), so all pictures are mixed that much warmer (`WARMER`). The chip can change brightness (the maker starts it at 45), contrast, hue and saturation of
 the whole panel (`MI_DISP_SetLcdParam`); the functions of that name in the maker's `BrightnessHelper` are empty. The maker's interface sets the brightness once while it
 starts. If `colours.txt` lies beside the starter library, with four numbers for brightness, contrast, hue and saturation, `colours`
 sets them during the first 15 seconds. `tools/build_helper.py` takes the owner's own from `local/colours.txt`. The steering wheel can hide the lower edge.

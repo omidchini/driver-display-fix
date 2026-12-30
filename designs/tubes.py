@@ -9,7 +9,7 @@ import sys
 import rays
 from assembly import FULL, PANEL, Face, Slider, Wheels, build, nothing_of
 from bulb import ORANGE, RED, bulbs, neon_column, width_of_signs
-from drawing import icon, path, radial, shining, type_
+from drawing import icon, kilowatts_at, path, radial, shining, sidebar_board, type_
 from drawn_look import LAMP_COLOURS
 from forge import Forge, brighter, kind, medal, shown
 from looks import MAKER, Look
@@ -147,7 +147,7 @@ def scale(place, marks):
 
 
 def power_marks(written):
-    return [(.5 + value / (2 * MOST_POWER), str(abs(value)) if written and value % 40 == 0 else "") for value in range(-80, 81, 20)]
+    return [(.5 + value / (2 * MOST_POWER), str(kilowatts_at(value)) if written else "") for value in range(-80, 81, 20)]
 
 
 def battery_marks(written):
@@ -311,7 +311,7 @@ def drawings():
 
 def sidebar_style():
     ink = THEMES["Day"]["ink"]
-    return {"back": svg(*SIZE, board(*SIZE)), "front": ink, "quiet": ink, "tile": "#0c0706", "mark": "#ff9a4a"}
+    return {"back": svg(*SIZE, sidebar_board(board(*SIZE), (1, 2, "#e9ecef"), (3.5, 3, "#8d9298"), (5.6, 1.2, "#3a3d41"))), "front": ink, "quiet": ink, "tile": "#0c0706", "mark": "#ff9a4a"}
 
 
 def around(places, radius, mode):

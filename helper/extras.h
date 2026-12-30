@@ -1,9 +1,9 @@
 #pragma once
 #include "wheels.h"
 
-enum { SPEED_NEEDLE = 90101, POWER_NEEDLE, BATTERY_NEEDLE, TEMPERATURE_NEEDLE, HOUR_HAND, MINUTE_HAND, RADAR_BEAM, LIMIT_STOP, LIT_STOP, DISTANCE_NEEDLE, FIRST_POWER_WHEEL, FIRST_SPEED_WHEEL = 90113 };
+enum { SPEED_NEEDLE = 90101, POWER_NEEDLE, BATTERY_NEEDLE, TEMPERATURE_NEEDLE, HOUR_HAND, MINUTE_HAND, RADAR_BEAM, LIMIT_STOP, LIT_STOP, DISTANCE_NEEDLE, FIRST_POWER_WHEEL, FIRST_SPEED_WHEEL = 90113, FIRST_TICKING_WHEEL = 90141 };
 
-enum { MOST_BARS = 49, MORE_COLOURS = 2, BRAKE_LIGHTS = 3, MOST_DISTANCE_STEPS = 7, TURNING_WHEELS = 2 };
+enum { MOST_BARS = 49, MORE_COLOURS = 2, BRAKE_LIGHTS = 3, MOST_DISTANCE_STEPS = 7, TURNING_WHEELS = 2, TICKING_WHEELS = 7 };
 
 struct extras {
     void *trip, *time, *temperature;
@@ -13,7 +13,7 @@ struct extras {
     int limit;
     bool too_fast;
     double lamp_share;
-    void *door_car, *brake_lights[BRAKE_LIGHTS], *distance, *number_window, *radar_beam;
+    void *door_car, *brake_lights[BRAKE_LIGHTS], *distance, *number_window, *radar_beam, *too_fast_sign;
     struct mark {
         void *part;
         double light;
@@ -24,9 +24,9 @@ struct extras {
     } neon[MORE_COLOURS];
     struct bars {
         struct mark marks[MOST_BARS];
+        struct place places[MOST_BARS];
         double shown;
     } speed_bars, power_bars, battery_bars, speed_lines, limit_lines;
-    struct place line_places[MOST_BARS];
     struct door {
         void *part;
         bool ours;
@@ -39,7 +39,7 @@ struct extras {
         struct dial {
             double lowest, rest, highest, down, up;
         } dial;
-    } speed_needle, power_needle, battery_needle, temperature_needle, hour_hand, minute_hand, limit_stop, lit_stop, distance_needle, power_wheels[TURNING_WHEELS], speed_wheels[TURNING_WHEELS];
+    } speed_needle, power_needle, battery_needle, temperature_needle, hour_hand, minute_hand, limit_stop, lit_stop, distance_needle, power_wheels[TURNING_WHEELS], speed_wheels[TURNING_WHEELS], ticking_wheels[TICKING_WHEELS];
     struct slider {
         void *part, *window;
         struct place place;

@@ -3,7 +3,7 @@ import sys
 from dataclasses import dataclass
 from assembly import FULL, PANEL, Wheels
 from door_windows import taps
-from drawing import SHADOW, circle, icon, light, linear, placed, radial, rect, shining, ticks, written
+from drawing import SHADOW, circle, icon, kilowatts_at, light, linear, placed, radial, rect, shining, ticks, written
 from drawn_look import Column, DrawnLook, LAMP_COLOURS, Layout, two_rows
 from forge import Forge, Real, SHADE, brighter, hand, kind, shown, stops
 from liquid import tube
@@ -50,7 +50,7 @@ def shared_face(above, below):
     share = lambda half, v: 2 * (v - half.low) / (half.high - half.low) - 1
     over, under = lambda v: HALF * share(above, v), lambda v: 180 - QUARTER * share(below, v)
     values = lambda half, large: [v for v in range(half.low, half.high + 1, half.lines[large]) if large or (v - half.low) % half.lines[1]]
-    signed = lambda v: str(v).replace("-", "\u2212") if above.name != "POWER" else str(abs(v))
+    signed = lambda v: str(v).replace("-", "\u2212") if above.name != "POWER" else str(kilowatts_at(v))
     drawn = toned_ticks(top, 78, 69, over, values(above, 0), 2, above.tone) + toned_ticks(top, 78, 64, over, values(above, 1), 3.6, above.tone)
     drawn += toned_ticks(bottom, 50, 43, under, values(below, 0), 1.8, below.tone) + toned_ticks(bottom, 50, 40, under, values(below, 1), 2.8, below.tone)
     drawn += "".join(say_on_dial(signed(v), point(top, 48, over(v)), 21, above.tone(v), 700) for v in above.numbers) + "".join(say_on_dial(v, point(bottom, 58 + 6 * (v >= 100), under(v)), 14.5, below.tone(v), 700) for v in below.numbers)
@@ -101,6 +101,7 @@ def stem(dial, share):
 
 
 class Steam(Real, DrawnLook):
+    sidebar_trim = "old brass"
     room_for_light = 7
     limit_is_printed = True
     metal = ("#f4f5f6", "#8d9196", "#d6d9dc", "#6a6e73")
@@ -271,7 +272,7 @@ class Steam(Real, DrawnLook):
         if layout.name != "full":
             return {}
         a, top, wide, tall = TUBE
-        water = tube(wide, 2 * tall, tall, "water", self.light(theme) | {"eye": "1."}, theme["shines"], stripes=True, lanes=2)
+        water = tube(wide, 2 * tall, tall, "water", self.light(theme) | {"eye": "1."}, theme["shines"], stripes=True)
         return {"BatteryColumn": Column((a, top, wide, tall), 2 * tall, shown(water, 0, 0, wide, 2 * tall), "")}
 
     def scene(self, theme):

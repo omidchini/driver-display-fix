@@ -4,6 +4,7 @@ from assembly import FULL, PANEL, Wheels
 from drawing import SHADOW, arc, circle, light, rect, shining, ticks, type_
 from drawn_look import Bars, DrawnLook, Layout, moved
 from forge import Forge, Real, SHADE, brighter, hand, kind, stops, v2
+from lit_lens import BRIGHT_RING, REACH, lit_lens
 from round_window import Scene
 from vintage_pictures import point
 
@@ -40,16 +41,20 @@ def dotted(text, left, top, wide, colour="#10180a"):
 
 
 DOOR_LIGHTS = {name: ((at % 3 - 1) * 63, -17.5 + at // 3 * 35) for at, name in enumerate(("left_front", "hood", "right_front", "left_back", "trunk", "right_back"))}
-GAP_LIGHTS = [((at - 3) * 27.6, 0) for at in range(7)]
-LIGHT_SIZE, LIGHT_PANEL, LED = (58, 29), (100, 41), 12
-DOOR_SIGNS = dict(zip(DOOR_LIGHTS, ("FL", "FRUNK", "FR", "RL", "TRUNK", "RR")))
+# The car's wheel is pressed to the left for a larger distance, so the lamps light up that way too.
+GAP_LIGHTS = [((3 - at) * 27.6, 0) for at in range(7)]
+LIGHT_SIZE, LIGHT_PANEL, LED = (58, 29), (100, 41), 11.2
+DOOR_SIGNS = dict(zip(DOOR_LIGHTS, ("FL", "F", "FR", "RL", "T", "RR")))
 door_sign = lambda name, colour, k=1, at=(0, 0): words(DOOR_SIGNS[name], (at[0] + DOOR_LIGHTS[name][0] * k, at[1] + (DOOR_LIGHTS[name][1] + .5) * k), 17 * k, colour, 700, 0, 75)
 BRAKE_PAIR = {"full": ((600, 1000), 484, 17), "panel": ((192, 384), 326, 12)}
 # Every lamp is a round lens with its sign below. They lie as far above and below the place of the lamp.
 APART, LENS = .71, .36
+# How far a lamp may shine up and down without reaching the next one, for each radius.
+ROOM_ABOVE = {18: 10, 20: 8, 21: 15, 25: 15}
 
 
 class Carbon(Real, DrawnLook):
+    sidebar_trim = "dark steel"
     name, title, fonts, themes, wheels = "carbon", "CARBON", {"Saira": "saira.ttf"}, THEMES, WHEELS
     dials = f"speed 0 {MOST_SPEED} {TURN} power -80 80 {SMALL_TURN} battery 0 100 {SMALL_TURN} temperature -20 40 {SMALL_TURN}"
     room_for_light = 7
@@ -57,8 +62,11 @@ class Carbon(Real, DrawnLook):
                   {**{name: (238 + 58 * at, 69) for at, name in enumerate(("low", "side", "high", "fog"))}, **{name: (1188 + 58 * at, 69) for at, name in enumerate(("hold", "wheel", "belt", "brake"))}}, 21, {"left": (490, 66), "right": (1110, 66)}, 25, (938, 291, 62, 30),
                   (720, 534, 40, 38), ((1107, 553), 75), (493, 553), {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), (SPEED_AT[0], 135)), "PowerNeedle": (POWER_AT[0], -SMALL_TURN / 2), "BatteryNeedle": (BATTERY_AT[0], -SMALL_TURN / 2), "TemperatureNeedle": (OUTSIDE_AT[0], -SMALL_TURN / 2), "HourHand": (CLOCK_AT[0], 0), "MinuteHand": (CLOCK_AT[0], 0)})
     panel = Layout("panel", PANEL, WHEELS.places(Speed=((366, 162), "panel_speed"), SpeedLimit=((388, 200), "panel"), TripCounter=((340, 558), "panel"), RangeCounter=((358.5, 580), "panel"), PowerCounter=((310, 459), "panel"), Battery=((310, 437), "panel")),
-                   {name: (x, y) for name, x, y in (("low", 34, 115), ("side", 84, 115), ("high", 34, 172), ("fog", 84, 172), ("hold", 492, 115), ("wheel", 542, 115), ("belt", 492, 172), ("brake", 542, 172))}, 18, {"left": (59, 229), "right": (517, 229)}, 21, (362, 187, 52, 26), (222, 344, 33, 31), ((496, 47), 68), (80, 47),
+                   {name: (x, y) for name, x, y in (("low", 34, 115), ("side", 84, 115), ("high", 34, 172), ("fog", 84, 172), ("hold", 492, 115), ("wheel", 542, 115), ("belt", 492, 172), ("brake", 542, 172))}, 18, {"left": (59, 229), "right": (517, 229)}, 20, (362, 187, 52, 26), (222, 344, 33, 31), ((496, 47), 68), (80, 47),
                    {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), (P_SPEED[0], 135)), "PowerNeedle": (P_POWER[0], -SMALL_TURN / 2), "BatteryNeedle": (P_BATTERY[0], -SMALL_TURN / 2), "TemperatureNeedle": (P_OUTSIDE[0], -SMALL_TURN / 2), "HourHand": (P_CLOCK[0], 0), "MinuteHand": (P_CLOCK[0], 0)})
+
+    def lamp_size(self, radius):
+        return 2 * (radius + self.room_for_light), 2 * (radius + ROOM_ABOVE[radius])
 
     def light(self, theme):
         return NIGHT if theme["shines"] else DAY
@@ -69,7 +77,7 @@ class Carbon(Real, DrawnLook):
     def forged(self, theme, layout):
         full, night = layout.name == "full", theme["shines"]
         lcd = "float x=smoothstep(-1.,1.,sin(p.x*3.1416/1.5)*sin(p.y*3.1416/1.5)); m.shine=vec3(.34,.46,.045)*LEVEL*(.95+.05*x); m.shine*=1.-F(p.xy).a*.95;".replace("LEVEL", ".95" if not night else ".30")
-        s = Forge(layout.size, self.light(theme), {"carbon": kind("#1d1e20", .55, .34, .55, more=WEAVE), "silver": kind("#c3c5c6" if not night else "#3b3f42", .62, .40, 0, 3, .07, painted=True), "rim": kind("#0a0b0c", 0, .10, 1), "lcd": kind("#26330a", 0, .3, .5, painted=True, more=lcd), "unlit": kind("#3d0b08", 0, .22, .7, painted=True), "red lens": kind("#5a0906", 0, .10, .9), "smoked": kind("#2b2d2e", 0, .16, .8), "suede": kind("#1b1c1e", 0, .95, more="m.colour*=.55+.9*cloud(p.xy*.02)*cloud(p.xy*.6+3.)*2.;")}, .75 if night else 0)
+        s = Forge(layout.size, self.light(theme), {"carbon": kind("#1d1e20", .55, .34, .55, more=WEAVE), "silver": kind("#c3c5c6" if not night else "#3b3f42", .62, .40, 0, 3, .07, painted=True), "rim": kind("#0a0b0c", 0, .10, 1), "lcd": kind("#26330a", 0, .3, .5, painted=True, more=lcd), "unlit": kind("#3d0b08", 0, .22, .7, painted=True), "red lens": kind("#5a0906", 0, .10, .9), "bright ring": BRIGHT_RING, "smoked": kind("#2b2d2e", 0, .16, .8), "suede": kind("#1b1c1e", 0, .95, more="m.colour*=.55+.9*cloud(p.xy*.02)*cloud(p.xy*.6+3.)*2.;")}, .75 if night else 0)
         s.board("carbon", "(mod(floor(q.x/4.5)+floor(q.y/4.5),4.)<1.5?.12:0.)")
         ink = "#0b0c0d" if not night else "#d6efc0"
         s.add(f"ext(q.y-{14 if full else 0}.,p.z,-20.,30.,12.)", "suede")
@@ -112,7 +120,7 @@ class Carbon(Real, DrawnLook):
                 if label == "doors":
                     s.box(x + (a - LIGHT_SIZE[0] / 2) * k, y + (b - LIGHT_SIZE[1] / 2) * k, LIGHT_SIZE[0] * k, LIGHT_SIZE[1] * k, -6, 2, "unlit", 2, 1.5)
                 else:
-                    s.ring(x + a * k, y + b * k, LED * k, (LED + 2.1) * k, -6, 2, "chrome", 1)
+                    s.ring(x + a * k, y + b * k, LED * k, (LED + 1.7) * k, -6, 2, "bright ring", .6)
                     s.disc(x + a * k, y + b * k, LED * k, -6, 1.5, "smoked", 2.5)
         s.print("".join(door_sign(name, "#e9dcd9", k, layout.doors) for name in DOOR_LIGHTS), shines=night)
         sides, y, r = BRAKE_PAIR[layout.name]
@@ -136,8 +144,8 @@ class Carbon(Real, DrawnLook):
 
     def lamp(self, name, radius, theme, on):
         sign = moved(Real.lamp(self, name, radius * 1.18, theme | {"lamp_off": "#8b8e90" if not theme["shines"] else "#45484b"}, on), (0, radius * APART))
-        colour = {"high": "#4d8dff", "wheel": "#4d8dff", "hold": "#ff3a26", "belt": "#ff3a26", "brake": "#ff3a26", "fog": "#ffb000"}.get(name, "#25d860")
-        return sign + (shining(circle(0, -radius * APART, radius * LENS, fill=colour)) + circle(0, -radius * APART, radius * LENS * .5, fill="#fff", opacity=.55) if on else "")
+        colour = {"high": "blue", "wheel": "blue", "hold": "red", "belt": "red", "brake": "red", "fog": "amber"}.get(name, "green")
+        return sign + (lit_lens(0, -radius * APART, radius * LENS, colour, "black", reach=min(REACH, round((radius * (1 - APART) + ROOM_ABOVE[radius]) / (radius * LENS) - 1, 1))) if on else "")
 
     def limit(self, width, height, theme, known):
         return rect(1.5 - width / 2, 1.5 - height / 2, width - 3, height - 3, fill="none", stroke="#10180a", stroke_width=2.4) if known else ""
@@ -167,16 +175,13 @@ class Carbon(Real, DrawnLook):
     def bars(self, layout, theme):
         """Two more brake lights, one on each side of the speed."""
         sides, y, r = BRAKE_PAIR[layout.name]
-        room = 2 * r
-        return {"MoreBrakeLight": Bars([((x - room, y - room, 2 * room, 2 * room), "more_brake") for x in sides], {"more_brake": moved(shining(circle(0, 0, r * .98, fill="#ff2a18"), "strong") + circle(0, 0, r * .60, fill="#ff9a84", opacity=.8), (room, room))})}
+        room = round((1 + REACH) * r)
+        return {"MoreBrakeLight": Bars([((x - room, y - room, 2 * room, 2 * room), "more_brake") for x in sides], {"more_brake": lit_lens(room, room, r, "red")})}
 
     def scene(self, theme):
         """Lights: red for an open door, and from red to green for the distance."""
-        glow = lambda shape, colour, core: shining(shape(colour, 1)) + shape(core, .62)
-        bar = lambda at: lambda colour, share: rect(at[0] - LIGHT_SIZE[0] / 2 * share, at[1] - LIGHT_SIZE[1] / 2 * share, LIGHT_SIZE[0] * share, LIGHT_SIZE[1] * share, rx=2.5, fill=colour)
-        dot = lambda at: lambda colour, share: circle(*at, LED * share, fill=colour)
-        colours = [("#ff2a18", "#ff8a70")] * 2 + [("#ffb000", "#ffe08a")] * 2 + [("#19d84a", "#a6ffb4")] * 3
-        return Scene(self.shapes(theme), "", "", {name: glow(bar(at), "#ff2a18", "#ff5a42") + door_sign(name, "#2a0400") for name, at in DOOR_LIGHTS.items()}, [glow(dot(at), *pair) for at, pair in zip(GAP_LIGHTS, colours)], only_while_set=True, area=(-100, -45, 200, 90))
+        colours = ["red"] * 2 + ["amber"] * 2 + ["green"] * 3
+        return Scene(self.shapes(theme), "", "", {name: lit_lens(*at, LIGHT_SIZE[1] / 2, "red", wide=LIGHT_SIZE[0] / LIGHT_SIZE[1]) + door_sign(name, "#2a0400") for name, at in DOOR_LIGHTS.items()}, [lit_lens(*at, LED, colour) for at, colour in zip(GAP_LIGHTS, colours)], only_while_set=True, area=(-100, -45, 200, 90))
 
 
 if __name__ == "__main__":

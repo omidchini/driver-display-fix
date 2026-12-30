@@ -1,9 +1,10 @@
 """What a look with drawn instruments is made of. A look says what its pieces look like and where they stand, this makes the pictures and the screens."""
 import functools
+import math
 import pathlib
 from dataclasses import dataclass, field
 
-from assembly import FULL, PANEL, Face, Needle, Slider, build, nothing_of
+from assembly import FLAPS, FULL, PANEL, Face, Needle, Slider, build, nothing_of
 from drawing import path, rect
 from looks import MAKER, Look
 from round_window import RoundWindow
@@ -77,22 +78,26 @@ def moved(content, at):
     return f'<g transform="translate({at[0]} {at[1]})">{content}</g>'
 
 
-def flap_cells(card, signs, width, height):
-    """What a strip of flaps shows: every number standing, then its upper half falling, edge-on, and landed on the lower half of the next. Numbers without a card just change."""
+def flap_cells(card, signs, width, height, down=False):
+    """What a strip of flaps shows: every number standing, then its upper half falling, faster and faster, onto the lower half of the next, or of the one before. Numbers without a card just change."""
     cells = [card + sign for sign in signs]
-    half = lambda content, name, top, tall: f'<clipPath id="{name}">{rect(0, top, width, tall)}</clipPath><g clip-path="url(#{name})">{content}</g>'
-    upper, lower = (lambda content: half(content, "upper", 0, height / 2)), (lambda content: half(content, "lower", height / 2, height / 2))
-    def leaning(content, dark):
-        shade = rect(0, 0, width, height, fill="#000", opacity=dark)
-        return f'<g transform="translate(0 {height / 2}) scale(1 .62) translate(0 {-height / 2})">{content}{shade}</g>'
-    for number, following in zip(cells, (*cells[1:], cells[min(1, len(cells) - 1)])):
-        if not card:
-            yield from (number, number, following, following)
-            continue
+    half = lambda content, name, top: f'<clipPath id="{name}">{rect(0, top, width, height / 2)}</clipPath><g clip-path="url(#{name})">{content}</g>'
+    upper, lower = (lambda content: half(content, "upper", 0)), (lambda content: half(content, "lower", height / 2))
+
+    def turned(side, content, share):
+        """The flap as high as it looks from the front, and darker the more it points away."""
+        shade = rect(0, 0, width, height, fill="#000", opacity=.5 * (1 - share))
+        return f'<g transform="translate(0 {height / 2}) scale(1 {max(share, .06):.3f}) translate(0 {-height / 2})">{side(content + shade)}</g>'
+
+    neighbours = (cells[max(len(cells) - 2, 0)], *cells[:-1]) if down else (*cells[1:], cells[min(1, len(cells) - 1)])
+    for number, following in zip(cells, neighbours):
         yield number
-        yield upper(following) + lower(number) + leaning(upper(number), .30)
-        yield upper(following) + lower(number) + rect(0, height / 2 - height * .03, width, height * .06, fill="#000", opacity=.75)
-        yield upper(following) + lower(number) + leaning(lower(following), .18)
+        for picture in range(1, FLAPS):
+            if not card:
+                yield number if picture < FLAPS / 2 else following
+                continue
+            seen = math.cos(math.pi * (picture / FLAPS) ** 1.5)
+            yield upper(following) + lower(number) + (turned(upper, number, seen) if seen > 0 else turned(lower, following, -seen))
 
 
 def two_rows(x, y, step, down):
@@ -224,6 +229,7 @@ class DrawnLook:
             yield self.file(mode, "background"), *draw(*FULL, self.background(theme, self.full) + self.dark(self.full, theme))
             yield f"{MAKER}/{mode}Mode/P3.png", *draw(*PANEL, self.background(theme, self.panel) + self.dark(self.panel, theme))
             strips, between = self.wheels.used(*(layout.counters for layout in layouts))
+            falling = self.wheels.falling(*(layout.counters for layout in layouts))
             for kind, numbers, face in strips:
                 width, height = self.wheels.sizes[kind]
                 red = face == RED_NUMBERS
@@ -231,10 +237,13 @@ class DrawnLook:
                 reddened = red_ink if self.speed_stands_on_light else lambda number: red_number(number, (-width / 2, -height / 2, width, height))
                 signs = [moved(reddened(drawn(sign)) if red else drawn(sign), (width / 2, height / 2)) if sign != " " else "" for sign in numbers]
                 if self.wheels.pictures_for_a_number > 1:
-                    signs, back = [*flap_cells(self.wheel(width, height, theme, self.red_face if red else face), signs, width, height)], ""
+                    card = self.wheel(width, height, theme, self.red_face if red else face)
+                    kinds = [(down, [*flap_cells(card, signs, width, height, down)], "") for down in (False, True) if not down or (kind, numbers, face) in falling]
                 else:
                     back = self.wheel(width, height * len(numbers), theme, face) if not red else "" if self.wheels.fades else red_wheel(width, height, len(numbers))
-                yield self.wheels.picture(mode, kind, numbers, face), *draw(width, height * len(signs), back + "".join(f'<svg y="{at * height}" width="{width}" height="{height}">{sign}</svg>' for at, sign in enumerate(signs) if sign))
+                    kinds = [(False, signs, back)]
+                for down, cells, back in kinds:
+                    yield self.wheels.picture(mode, kind, numbers, face, down), *draw(width, height * len(cells), back + "".join(f'<svg y="{at * height}" width="{width}" height="{height}">{sign}</svg>' for at, sign in enumerate(cells) if sign))
             for kind, sign, width in between:
                 usual, height = self.wheels.sizes[kind]
                 yield self.wheels.picture(mode, kind, sign), *draw(width, height, self.wheel(width, height, theme, "") + moved(self.between(SIGNS[sign], kind, usual, height, theme), (width / 2, height / 2)))

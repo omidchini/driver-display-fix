@@ -11,9 +11,9 @@ import sys
 
 from layout import parts, place
 
-SIZE, SEEN = (178, 600), 130
+SIZE, SEEN, EDGE = (178, 600), 130, 8
 BUTTON, FIRST_TOP, STEP = (98, 104), 56, 128
-LEFT = (SEEN - BUTTON[0]) // 2
+in_the_middle = lambda width: EDGE + (SEEN - EDGE - width) // 2
 TILE, FIRST_TILE, TILE_STEP, TILE_IDS = (106, 84), 20, 94, range(20011, 20017)
 NORMAL, SELECTED = "pic0", "pic2"
 BUTTONS = {"Button_SelMeter": ("dials", "DIALS"), "Button_SelPhone": ("phone", "PHONE"), "Button_SelCamera": ("theme", "THEME"),
@@ -70,13 +70,13 @@ def build_sidebar(screen, own):
     found["Window1"]["backgroundPic"] = f"{own}/sidebar.png"
     for row, (caption, (name, _)) in enumerate(BUTTONS.items()):
         part = found[caption]
-        place(part, LEFT, FIRST_TOP + row * STEP, *BUTTON)
+        place(part, in_the_middle(BUTTON[0]), FIRST_TOP + row * STEP, *BUTTON)
         part["iconPosition"] = dict(part["textPosition"])
         part["picTab"] = {NORMAL: f"{own}/sidebar_{name}_{NORMAL}.png", "pic1": "", SELECTED: f"{own}/sidebar_{name}_{SELECTED}.png"}
     for row, number in enumerate(TILE_IDS):
         part = copy.deepcopy(found["Button_SelCamera"])
         part.update(caption=f"Look{row + 1}", id=number, visible=False, backgroundPic="", picTab=dict.fromkeys(part["picTab"], ""))
-        place(part, (SEEN - TILE[0]) // 2, FIRST_TILE + row * TILE_STEP, *TILE)
+        place(part, in_the_middle(TILE[0]), FIRST_TILE + row * TILE_STEP, *TILE)
         found["Window1"][f"button__{number}"] = part
 
 

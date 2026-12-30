@@ -3,7 +3,7 @@ import sys
 import dataclasses
 import math
 from assembly import FULL, PANEL, Wheels
-from drawing import circle, path, rect, shining
+from drawing import circle, kilowatts_at, path, rect, shining
 from drawn_look import DrawnLook, Layout
 from forge import Forge, Real, SHADE, brighter, hand, kind, medal, shown, stops, v2
 from looks import Look
@@ -90,6 +90,7 @@ def drawn_before_radial():
 
 
 class Vintage(Real, DrawnLook):
+    sidebar_trim = "chrome"
     name, title, fonts, wheels, passes = "vintage", "CLASSIC", {"Saira": "saira.ttf"}, WHEELS, 130
     sidebar_board, tile_view = "walnut", (278, 60, 400)
 
@@ -138,14 +139,14 @@ class Vintage(Real, DrawnLook):
         inside = f"box(q-{v2(x + w / 2, y + h / 2)},{v2(w / 2 - 3, h / 2 - 3)},{corner - 3}.)"
         s.add(f"max(ext({inside},p.z-cloud(q*vec2(.02,.22))*.16,-20.,4.,.6)*.85,HI(q))", "walnut")
         s.add(f"ext(abs({inside}-1.5)-{2.6 if full else 2.0}, p.z,-20.,7.,1.8)", "gold")
-        def dial_ink(centre, r, angle_of, fine, coarse, size, named=None):
-            return scale(centre, r, plain, angle_of, fine, coarse, size, named)
+        def dial_ink(centre, r, angle_of, fine, coarse, size, named=None, number=abs):
+            return scale(centre, r, plain, angle_of, fine, coarse, size, named, number)
         for name, (c, r) in dials.items():
             if name == "speed":
                 marks = dial_ink(c, r, speed_angle, range(0, 241, 2), range(0, 241, 20), max(15, r * .165)) + words((c[0], c[1] + r * .205), "KM/H", max(11, r * .068), theme["dim"], spacing=1.5) + arc(c, r * .955, speed_angle(130), speed_angle(240), r * .022, RED)
                 marks += counter_title(dials["speed"], ABOVE_UPPER, "TOTAL KM" if full else "TRIP KM", plain)
             elif name == "power":
-                marks = dial_ink(c, r, power_angle, range(-80, 81, 4), range(-80, 81, 20 if r > 100 else 40), max(15, r * .165)) + words((c[0], c[1] + r * .74), "POWER", max(12, r * .085), ink, spacing=1.5) + arc(c, r * .955, power_angle(-84), power_angle(0), r * .022, GREEN) + arc(c, r * .955, power_angle(70), power_angle(84), r * .022, RED)
+                marks = dial_ink(c, r, power_angle, range(-80, 81, 4), range(-80, 81, 20 if r > 100 else 40), max(15, r * .165), number=kilowatts_at) + words((c[0], c[1] + r * .74), "POWER", max(12, r * .085), ink, spacing=1.5) + arc(c, r * .955, power_angle(-84), power_angle(0), r * .022, GREEN) + arc(c, r * .955, power_angle(70), power_angle(84), r * .022, RED)
                 if full:
                     marks += counter_title(dials["power"], ABOVE_UPPER, "TRIP KM", plain)
             else:

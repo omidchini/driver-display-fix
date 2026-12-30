@@ -1,3 +1,4 @@
+import copy
 import ctypes
 import pathlib
 import struct
@@ -22,6 +23,9 @@ LEFT_FRONT_DOOR, TRUNK = 50035, 50040
 OWN_LEFT_FRONT, OWN_RIGHT_FRONT, OWN_LEFT_BACK, OWN_RIGHT_BACK, OWN_TRUNK, OWN_HOOD, DISTANCE = range(50141, 50148)
 DISTANCE_MARKS, DISTANCE_ECHOES = range(50151, 50158), range(50191, 50198)
 SPEED_LINES, LIMIT_LINES = range(50621, 50670), range(50801, 50832)
+TOO_FAST = 50118
+TICKING_WHEELS = range(90141, 90148)
+CLOCK_BRIDGE, SMALL_DIAL_BRIDGE = 50119, 50120
 SPEED_BARS, POWER_BARS, BATTERY_BARS = range(50501, 50549), range(50561, 50577), range(50581, 50596)
 DISTANCE_NUMBER, NUMBER_WINDOW = 50291, 110120
 NIGHT_PICTURES, DOORS_STAY, NIGHT_NEEDLES = 50108, 50109, 20
@@ -160,10 +164,10 @@ class Extras(Helper, unittest.TestCase):
 
     def test_power_grows_to_the_right_and_charging_to_the_left(self):
         self.open(POWER, CHARGING)
-        self.car(power=42)
+        self.car(power=13)
         self.assertEqual(((200, 150), None), (self.bar(POWER), self.bar(CHARGING)))
-        self.car(power=-42)
-        self.assertEqual((None, (110, 90)), (self.bar(POWER), self.bar(CHARGING)))
+        self.car(power=-31)
+        self.assertEqual((None, (111, 89)), (self.bar(POWER), self.bar(CHARGING)))
         self.car(power=0)
         self.assertEqual((None, None), (self.bar(POWER), self.bar(CHARGING)))
         self.car(power=84)
@@ -390,6 +394,40 @@ class Extras(Helper, unittest.TestCase):
         self.settle(limit=155)
         self.assertEqual([], lit(), "a road without a limit")
 
+    def test_the_red_line_glides_to_a_new_limit(self):
+        self.places |= {line: Place(0, 480 - 10 * number, 200, 20) for number, line in enumerate(LIMIT_LINES)}
+        self.open(MAKERS_LIMIT_SIGN, LIMIT_WINDOW, *SPEED_LINES, *LIMIT_LINES)
+        self.visible[MAKERS_LIMIT_SIGN] = True
+        self.settle(limit=50)
+        tops = []
+        for _ in range(200):
+            self.car(limit=100, after=0.02)
+            (line,) = [line for line in LIMIT_LINES if self.visible[line]]
+            tops.append(self.places[line].top)
+        self.assertEqual(sorted(tops, reverse=True), tops)
+        self.assertLess(max(before - after for before, after in zip([380, *tops], tops)), 40, "no jump")
+        self.assertEqual(280, tops[-1])
+
+    def test_on_a_scale_of_bars_the_red_one_runs_from_bar_to_bar(self):
+        places = {line: Place(0, 480 - 10 * number, 200, 20) for number, line in enumerate(LIMIT_LINES)}
+        self.places |= {line: copy.copy(place) for line, place in places.items()}
+        self.open(MAKERS_LIMIT_SIGN, LIMIT_WINDOW, *LIMIT_LINES)
+        self.visible[MAKERS_LIMIT_SIGN] = True
+        self.settle(limit=50)
+        lit = []
+        for _ in range(200):
+            self.car(limit=100, after=0.02)
+            lit += [line for line in LIMIT_LINES if self.visible[line] and line not in lit]
+            self.assertEqual([place.top for place in places.values()], [self.places[line].top for line in LIMIT_LINES])
+        self.assertEqual([*LIMIT_LINES[11:21]], lit)
+
+    def test_what_belongs_to_the_warning_shines_with_it(self):
+        self.open(MAKERS_LIMIT_SIGN, LIMIT_WINDOW, TOO_FAST)
+        self.visible[MAKERS_LIMIT_SIGN] = True
+        for speed, shines in ((100, False), (120, True), (100, False)):
+            self.settle(speed=speed, limit=100)
+            self.assertEqual(shines, self.visible[TOO_FAST], speed)
+
     def test_a_line_climbs_with_the_speed(self):
         """There are fewer lines than points, so the nearest one moves the rest of the way."""
         self.places |= {line: Place(0, 480 - 10 * number, 200, 20) for number, line in enumerate(SPEED_LINES)}
@@ -546,9 +584,17 @@ class Extras(Helper, unittest.TestCase):
             self.settle(speed=speed)
             self.assertEqual({SPEED_NEEDLE: angle}, self.angle)
 
+    def test_small_powers_get_most_of_the_dial(self):
+        """The marks stand evenly at 0, 10, 20, 40 and 80 kilowatts. A step of the controller is 1.7 of them, or 0.7 while charging."""
+        self.written = MakerString(b"power -80 80 160", 0)
+        self.open(POWER_NEEDLE, DIALS)
+        for steps, angle in ((0, 80), (3, 80 + 10.2), (10, 80 + 34), (20, 80 + 54), (40, 80 + 74), (60, 160), (-10, 80 - 14), (-20, 80 - 28), (-50, 80 - 55), (-84, 80 - 69.4)):
+            self.settle(power=steps)
+            self.assertAlmostEqual(angle, self.angle[POWER_NEEDLE], delta=.15, msg=steps)
+
     def test_the_power_needle_turns_back_while_charging(self):
         self.open(POWER_NEEDLE)
-        for power, angle in ((0, 0), (42, 85), (84, 170), (99, 170), (-42, -35), (-84, -70), (-99, -70)):
+        for power, angle in ((0, 0), (13, 85.2), (84, 170), (-31, -34.8), (-200, -70)):
             self.settle(power=power)
             self.assertEqual({POWER_NEEDLE: angle}, self.angle)
 
@@ -582,11 +628,36 @@ class Extras(Helper, unittest.TestCase):
         self.open(DIALS, *wheels)
         self.settle(speed=0, power=0)
         before = [self.angle[wheel] for wheel in wheels]
-        self.settle(speed=60, power=40)
-        self.assertEqual([60, -40, 120, -60], [self.angle[wheel] - was for wheel, was in zip(wheels, before)])
+        self.settle(speed=60, power=12)
+        self.assertEqual([60.6, -40.4, 120, -60], [round(self.angle[wheel] - was, 1) for wheel, was in zip(wheels, before)])
         self.turned.clear()
-        self.settle(speed=60, power=40)
+        self.settle(speed=60, power=12)
         self.assertEqual([], self.turned, "they rest with their needles")
+
+    def test_the_small_wheels_of_a_watch_tick_once_a_second(self):
+        """They turn on for a moment, each against its neighbour, and rest until the next second. Resting, nothing is drawn."""
+        self.open(*TICKING_WHEELS)
+        self.seconds = 70
+        self.car(after=0.5)
+        before = dict(self.angle)
+        self.turned.clear()
+        self.car(after=0.4)
+        self.assertEqual([], self.turned)
+        self.car(after=0.15)
+        moving = self.angle[TICKING_WHEELS[0]] - before[TICKING_WHEELS[0]]
+        self.assertTrue(0 < moving < 12, moving)
+        self.car(after=0.3)
+        self.assertEqual([12, -12, 12, -12, 12, -12, 12], [round(self.angle[wheel] - before[wheel], 3) for wheel in TICKING_WHEELS])
+
+    def test_the_small_wheels_go_on_in_their_twins_at_night(self):
+        wheel = TICKING_WHEELS[0]
+        self.open_with_night_pictures(wheel, wheel + NIGHT_NEEDLES)
+        self.visible[wheel] = True
+        self.car()
+        self.light(True)
+        self.car(after=1)
+        self.assertEqual((False, True), (self.visible[wheel], self.visible[wheel + NIGHT_NEEDLES]))
+        self.assertIn(wheel + NIGHT_NEEDLES, self.angle)
 
     def test_a_dial_may_turn_to_the_left(self):
         self.written = MakerString(b"speed 0 240 -120", 0)
@@ -597,7 +668,7 @@ class Extras(Helper, unittest.TestCase):
     def test_a_look_can_say_how_far_its_needles_turn(self):
         self.written = MakerString(b"speed 0 240 165.6 power -84 84 164.6 battery 0 100 164", 0)
         self.open(DIALS, SPEED_NEEDLE, POWER_NEEDLE, BATTERY_NEEDLE, TEMPERATURE_NEEDLE)
-        for values, angles in ((dict(speed=0, power=-84, battery=0, temperature=-20), (0, 0, 0, 0)), (dict(speed=120, power=0, battery=50, temperature=40), (82.8, 82.3, 82, -110)),
+        for values, angles in ((dict(speed=0, power=-200, battery=0, temperature=-20), (0, 0, 0, 0)), (dict(speed=120, power=0, battery=50, temperature=40), (82.8, 82.3, 82, -110)),
                                (dict(speed=300, power=99, battery=100, temperature=40), (165.6, 164.6, 164, -110))):
             self.settle(**values)
             self.assertEqual(angles, tuple(self.angle[needle] for needle in (SPEED_NEEDLE, POWER_NEEDLE, BATTERY_NEEDLE, TEMPERATURE_NEEDLE)))
@@ -644,19 +715,19 @@ class Extras(Helper, unittest.TestCase):
 
     def test_the_horizon_sinks_with_power_and_rises_while_charging(self):
         self.open(*self.slide(HORIZON_BALL, 200, 368))
-        for power, top in ((0, -84), (24, -60), (84, 0), (99, 0), (-84, -168)):
+        for power, top in ((0, -84), (24, -24), (84, 0), (99, 0), (-200, -168)):
             self.settle(power=power)
             self.assertEqual(top, self.places[HORIZON_BALL].top, power)
 
     def test_a_ball_shows_power_above_the_middle_and_charging_below(self):
         self.open(*self.slide(POWER_BALL, 100, 300))
-        for power, top in ((84, -200), (0, -100), (-84, 0)):
+        for power, top in ((84, -200), (0, -100), (-200, 0)):
             self.settle(power=power)
             self.assertEqual(top, self.places[POWER_BALL].top, power)
 
     def test_the_charge_can_rise_as_the_power_does(self):
         self.open(*self.slide(USING_COLUMN, 100, 200), *self.slide(RISING_CHARGE, 100, 200))
-        for power, tops in ((42, (-50, 0)), (-42, (0, -50)), (0, (0, 0))):
+        for power, tops in ((13, (-50, 0)), (-31, (0, -50)), (0, (0, 0))):
             self.settle(power=power)
             self.assertEqual(tops, (self.places[USING_COLUMN].top, self.places[RISING_CHARGE].top), power)
 
@@ -670,7 +741,7 @@ class Extras(Helper, unittest.TestCase):
     def test_the_columns_grow_with_their_value(self):
         """The upper half of a strip is dark and the lower half glows. While charging it is the other way round."""
         self.open(*self.slide(USING_COLUMN, 100, 200), *self.slide(CHARGING_COLUMN, 100, 200), *self.slide(BATTERY_COLUMN, 300, 600))
-        for power, battery, tops in ((0, 0, (0, -100, 0)), (42, 50, (-50, -100, -150)), (-84, 100, (0, 0, -300))):
+        for power, battery, tops in ((0, 0, (0, -100, 0)), (13, 50, (-50, -100, -150)), (-200, 100, (0, 0, -300))):
             self.settle(power=power, battery=battery)
             self.assertEqual(tops, tuple(self.places[part].top for part in (USING_COLUMN, CHARGING_COLUMN, BATTERY_COLUMN)))
 
@@ -687,9 +758,9 @@ class Extras(Helper, unittest.TestCase):
 
     def test_the_bars_of_the_power_grow_from_the_middle(self):
         self.open(*POWER_BARS)
-        for power, charging, driving in ((0, 0, 0), (42, 0, 4), (84, 0, 8), (-42, 4, 0), (-200, 8, 0)):
+        for power, charging, driving in ((0, [], []), (10, [], [255, 255, 255, 61]), (84, [], [255] * 8), (-20, [170, 255, 255], []), (-200, [255] * 8, [])):
             self.settle(power=power)
-            self.assertEqual([0] * (8 - charging) + [255] * charging + [255] * driving + [0] * (8 - driving), self.lights(POWER_BARS), power)
+            self.assertEqual([0] * (8 - len(charging)) + charging + driving + [0] * (8 - len(driving)), self.lights(POWER_BARS), power)
 
     def test_the_bars_of_the_battery_grow_with_it(self):
         self.open(*BATTERY_BARS)

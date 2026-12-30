@@ -2,7 +2,7 @@
 import math
 import sys
 from assembly import FULL, PANEL, Wheels
-from drawing import SHADOW, arc, circle, icon, light, linear, path, radial, rect, shining, ticks, type_
+from drawing import SHADOW, arc, circle, icon, kilowatts_at, light, linear, path, radial, rect, shining, ticks, type_
 from drawn_look import Bars, Column, DrawnLook, Hand, Layout, moved
 from forge import Forge, Real, SHADE, brighter, kind
 from round_window import Scene
@@ -32,17 +32,23 @@ PANEL_SCREENS = {"left": LEFT_PANEL, "right": across(LEFT_PANEL), "middle": ((17
 REACH = {"Battery": (84, 6), "Temperature": (-84, -6)}
 
 
+# Small signs drawn around (0, 0), 20 points high.
+SIGNS = {"Battery": "M-12 -6H12V8H-12ZM-8 -6V-10H-4V-6M4 -6V-10H8V-6M-8 1H-3M3 1H8M5.5 -1.5V3.5", "Temperature": "M-3 2V-7A3 3 0 0 1 3 -7V2A5 5 0 1 1 -3 2ZM0 -4V5M6 -7H10M6 -2.5H9"}
+
+
 def quarter(which, place, theme, size):
     """A quarter circle in thin lines, its numbers outside. The left one is the right one in a mirror."""
-    middle, radius, numbers, (first, last), name = place
+    middle, radius, numbers, (first, last), unit = place
     low, high = REACH[which]
     on = lambda share: low + (high - low) * share
     drawn = arc(middle, radius, min(low, high), max(low, high), 3, theme["green"]) + arc(middle, radius, min(on(first), on(last)), max(on(first), on(last)), 4.5, theme["red"])
     for at, value in enumerate(numbers):
         share = at / (len(numbers) - 1)
         drawn += ticks(middle, radius + 7, radius - 2, [on(share)], 2, theme["red"] if first <= share <= last else theme["green"])
-        drawn += type_("\u2212" + str(-value) if value < 0 else value, point(middle, radius + size * 1.45, on(share)), size, theme["white"], 700, 92)
-    return drawn
+        written = f"\u2212{-value}" if value < 0 else f"{value}{unit if value == numbers[-1] else ''}"
+        drawn += type_(written, point(middle, radius + size * 1.45, on(share)), size, theme["white"], 700, 92)
+    x, y = point(middle, radius + size * 1.45, on(1))
+    return drawn + f'<g transform="translate({x + math.copysign(size * 2.5, low):.1f} {y:.1f}) scale({size / 15:.2f})">' + path(SIGNS[which], fill="none", stroke=theme["white"], stroke_width=1.8, stroke_linejoin="round", stroke_linecap="round") + "</g>"
 
 
 FULL_POWER, PANEL_POWER = (1364, 428, 146, 136, 50, 40), (492, 450, 146, 46, 16, 21)
@@ -69,12 +75,12 @@ def power_edges(road, theme, size, written):
     at = lambda share: low + (high - low) * share
     drawn = "".join(path(f"M{middle + side * (low + 5)} {bottom + 3}L{middle + side * (high + 5)} {top - 5}", stroke=theme["orange"], stroke_width=2.4) for side in (-1, 1))
     travel = (bottom - top) / 2 - ball - 2
-    for value in (-80, -40, 0, 40, 80):
+    for value in range(-80, 81, 20):
         y = (bottom + top) / 2 - travel * value / 80
         half = at((bottom - y) / (bottom - top)) + 5
         colour = theme["cyan"] if value < 0 else theme["white"] if not value else theme["orange"]
         for side in (-1, 1):
-            drawn += path(f"M{middle + side * half:.1f} {y:.1f}h{side * -size * .8}", stroke=theme["green"], stroke_width=2) + (type_(abs(value), (middle + side * (half + size * 1.15), y), size, colour, 700, 92) if side in written else "")
+            drawn += path(f"M{middle + side * half:.1f} {y:.1f}h{side * -size * .8}", stroke=theme["green"], stroke_width=2) + (type_(kilowatts_at(value), (middle + side * (half + size * 1.15), y), size, colour, 700, 92) if side in written else "")
     return drawn
 
 
@@ -133,6 +139,7 @@ def ball(road, theme):
 
 
 class Stealth(Real, DrawnLook):
+    sidebar_trim = "milled"
     name, title, fonts, themes, wheels = "stealth", "STEALTH", {"Saira": "saira.ttf"}, THEMES, WHEELS
     room_for_light = 8
     front, quiet, mark, tile_view = "#f4f7ff", "#aeb6c4", "#ff8a5c", (40, 120, 440)
@@ -175,18 +182,20 @@ class Stealth(Real, DrawnLook):
     dials = f"battery 0 100 {REACH['Battery'][1] - REACH['Battery'][0]} temperature -20 40 {REACH['Temperature'][1] - REACH['Temperature'][0]}"
 
     def bars(self, layout, theme):
-        """Only a thin line that climbs the road, with room for the gears where they stand in it."""
-        road, room = (FULL_ROADS if layout.name == "full" else PANEL_ROADS)["SpeedBar"], self.room[layout.name]
+        """Only a thin line that climbs the road behind the gears."""
+        road = (FULL_ROADS if layout.name == "full" else PANEL_ROADS)["SpeedBar"]
         def line(number):
             (_, _, width, height), _, half, _ = road_bar(road, number - .5)
-            drawn = "".join(rect(width / 2 + (room if side > 0 else -half - 3), height / 2 - 1.3, half + 3 - room, 2.6, fill=theme["white"]) for side in (-1, 1))
-            return shining(drawn) + "".join(circle(width / 2 + side * (room + (half - room) * share), height / 2, 3.6 if layout.name == "full" else 2.8, fill=theme["screen"][0], stroke=theme["white"], stroke_width=1.8) for side in (-1, 1) for share in (.34, .84))
+            drawn = rect(width / 2 - half - 3, height / 2 - 1.3, 2 * half + 6, 2.6, fill=theme["white"])
+            return shining(drawn) + "".join(circle(width / 2 + side * half * share, height / 2, 3.6 if layout.name == "full" else 2.8, fill=theme["screen"][0], stroke=theme["white"], stroke_width=1.8) for side in (-1, 1) for share in (.34, .84))
         lines, limits = range(road[5] + 1), LIMIT_LINES
         room = 12
         def limit_box(value):
             half, y = math.ceil(half_at(road, value / MOST_SPEED)) + room, round(road[1] - (road[1] - road[2]) * value / MOST_SPEED)
             return road[0] - half, y - room, 2 * half, 2 * room
-        return {"SpeedLine": Bars([(road_bar(road, number - .5)[0], f"SpeedLine_{number}") for number in lines], {f"SpeedLine_{number}": line(number) for number in lines}),
+        box, drawn = self.sight(layout, theme["red"])
+        return {"TooFastSign": Bars([(box, "sight")], {"sight": moved(shining(drawn), (-box[0], -box[1]))}),
+                "SpeedLine": Bars([(road_bar(road, number - .5)[0], f"SpeedLine_{number}") for number in lines], {f"SpeedLine_{number}": line(number) for number in lines}),
                 "LimitLine": Bars([(limit_box(value), f"LimitLine_{value}") for value in limits], {f"LimitLine_{value}": moved(self.limit_line(layout, theme, value), (-limit_box(value)[0], -limit_box(value)[1])) for value in limits})}
 
     def light(self, theme):
@@ -245,7 +254,7 @@ class Stealth(Real, DrawnLook):
     def quarters(self, layout, theme):
         full = layout.name == "full"
         middle, radius = self.arcs[layout.name]
-        numbers = {"Battery": ((0, 50, 100), (0, .15), "BATTERY %"), "Temperature": ((-20, 10, 40), (.85, 1), "OUTSIDE \u00b0C")}
+        numbers = {"Battery": ((0, 50, 100), (0, .15), "%"), "Temperature": ((-20, 10, 40), (.85, 1), "\u00b0C")}
         return "".join(quarter(which, ((middle[0] if which == "Battery" else layout.size[0] - middle[0], middle[1]), radius, *numbers[which]), theme, 14 if full else 11) for which in numbers)
 
     def roads(self, theme, layout):
@@ -265,23 +274,24 @@ class Stealth(Real, DrawnLook):
         mark = ring_mark(self.arcs[layout.name][1], theme, 6.5 if layout.name == "full" else 5)
         return {"BatteryNeedle": mark, "TemperatureNeedle": mark}
     arcs = {"full": ((412, 252), 92), "panel": ((190, 346), 54)}
-    titles = {"full": {"KM/H": ((800, 44), 14), "KM/H ": ((236, 124), 11), "DRIVE": ((1364, 124), 11), "GAIN": ((1364, 442), 11), "BATTERY %": ((442, 250), 11), "OUTSIDE \u00b0C": ((1158, 250), 11), "RANGE KM": ((520, 400), 11), "TRIP KM": ((1080, 400), 11)},
-              "panel": {"KM/H": ((288, 32), 9), "KM/H ": ((84, 126), 9), "DRIVE": ((492, 126), 9), "GAIN": ((492, 466), 9), "RANGE KM": ((199, 193), 8.5), "TRIP KM": ((377, 193), 8.5)}}
+    titles = {"full": {"KM/H": ((800, 44), 14), "KM/H ": ((236, 124), 11), "DRIVE": ((1364, 124), 11), "GAIN": ((1364, 442), 11), "BATTERY": ((442, 250), 11), "OUTSIDE": ((1158, 250), 11), "RANGE KM": ((520, 400), 11), "TRIP KM": ((1080, 400), 11)},
+              "panel": {"KM/H": ((288, 32), 9), "KM/H ": ((84, 126), 9), "DRIVE": ((492, 126), 9), "GAIN": ((492, 466), 9), "RANGE KM": ((199, 193), 8.5), "TRIP KM": ((377, 193), 8.5), "BATTERY": ((212, 352), 7.5), "OUTSIDE": ((364, 352), 7.5)}}
     full = Layout("full", FULL, WHEELS.places(Speed=((800, 140), "speed"), Battery=((442, 220), "row"), RangeCounter=((520, 430), "row"), Outside=((1158, 220), "row"), TripCounter=((1080, 430), "small"), SpeedLimit=((800, 262), "limit")),
                   LAMPS, 22, TURNS, 26, (736, 229, 128, 66), (213, 134, 46, 77), ((694, 402), 58), (906, 402), {"BatteryNeedle": ((412, 252), 84), "TemperatureNeedle": ((1188, 252), -84)}, upright=True)
     panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 104), "panel_large"), Battery=((209, 330), "panel_little"), RangeCounter=((199, 214), "panel_little"), Outside=((367, 330), "panel_little"), TripCounter=((377, 214), "panel_little"), SpeedLimit=((288, 206), "panel_sign")),
                    {name: (92 + 56 * at, 545) for at, name in enumerate(("low", "side", "high", "fog", "hold", "wheel", "belt", "brake"))}, 16, {"left": (32, 545), "right": (544, 545)}, 19, (244, 183, 88, 46), (67, 118, 34, 90), ((222, 420), 44), (354, 420), {"BatteryNeedle": ((190, 346), 84), "TemperatureNeedle": ((386, 346), -84)}, upright=True)
-    room = {"full": 0, "panel": 0}
-
     def gear(self, letter, width, height, theme, chosen):
         """P stands at the foot of the road and D at its top. The climbing line passes behind them."""
         return circle(0, 0, width * .44, fill="#05070c") + self.ringed_letter(letter, width, height, theme, chosen)
 
+    def sight(self, layout, colour):
+        """Beside the speed stands a T on each side, as in the sight of a jet. Answers the box around both, and both drawn."""
+        (y, outer, inner, half), wide, room = (140, 600, 648, 30) if layout.name == "full" else (104, 154, 173, 15), layout.size[0], 5
+        drawn = path("".join(f"M{a} {y}H{b}M{a} {y - half}V{y + half}" for a, b in ((outer, inner), (wide - outer, wide - inner))), fill="none", stroke=colour, stroke_width=2 if layout.name == "full" else 1.6)
+        return (outer - room, y - half - room, wide - 2 * outer + 2 * room, 2 * (half + room)), drawn
+
     def background(self, theme, layout):
-        """Beside the speed stands a green T on each side, as in the sight of a jet."""
-        (y, outer, inner, half) = (140, 600, 648, 30) if layout.name == "full" else (104, 154, 173, 15)
-        wide = layout.size[0]
-        return self.roads_and_quarters(theme, layout) + path("".join(f"M{a} {y}H{b}M{a} {y - half}V{y + half}" for a, b in ((outer, inner), (wide - outer, wide - inner))), fill="none", stroke=theme["green"], stroke_width=2 if layout.name == "full" else 1.6)
+        return self.roads_and_quarters(theme, layout) + self.sight(layout, theme["green"])[1]
 
     def limit_line(self, layout, theme, value):
         """A red line across the road where the speed gets too high, with a mark at each edge."""

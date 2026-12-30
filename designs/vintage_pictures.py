@@ -116,12 +116,12 @@ def sign_on_dial(middle, sign, size, theme):
     return words(middle, sign, size * 1.15, theme["ink"]) if sign.isalpha() else written(sign, middle, size, theme["ink"])
 
 
-def scale(centre, radius, theme, angle_of, fine, coarse, size, named=None):
+def scale(centre, radius, theme, angle_of, fine, coarse, size, named=None, number=abs):
     """Fine lines, stronger lines at the numbers, and the numbers standing on them as on the real dial."""
     if named:
         numbers = "".join(sign_on_dial(point(centre, radius * .66, angle_of(value)), sign, size, theme) for value, sign in named.items())
     else:
-        numbers = "".join(written(str(abs(value)), point(centre, radius * .755, angle_of(value)), size, theme["ink"], angle_of(value)) for value in coarse)
+        numbers = "".join(written(str(number(value)), point(centre, radius * .755, angle_of(value)), size, theme["ink"], angle_of(value)) for value in coarse)
     return (ticks(centre, radius * .93, map(angle_of, fine), radius * .06, 1.2, theme["ink"])
             + ticks(centre, radius * .93, map(angle_of, coarse), radius * .085, max(2, radius / 60), theme["ink"]) + numbers)
 

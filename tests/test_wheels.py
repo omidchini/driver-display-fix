@@ -126,8 +126,9 @@ class Wheels(test_extras.Helper, unittest.TestCase):
             self.assertEqual(wheels, self.shown_by_wheels(), degrees)
 
     def test_the_power_has_a_minus_while_charging(self):
+        """In kilowatts, and no more than two digits."""
         self.fit(POWER, 3)
-        for power, wheels in ((0, [0, 0, 0]), (41, [0, 4, 1]), (-7, [1, 0, 7]), (-84, [1, 8, 4])):
+        for power, wheels in ((0, [0, 0, 0]), (24, [0, 4, 1]), (84, [0, 9, 9]), (-10, [1, 0, 7]), (-84, [1, 5, 9])):
             self.settle(power=power)
             self.assertEqual(wheels, self.shown_by_wheels(), power)
 
@@ -260,6 +261,81 @@ class Flaps(test_extras.Helper, unittest.TestCase):
                 self.assertEqual(0, self.places[wheel].top % HEIGHT)
             seen.add(self.cards()[2])
         self.assertEqual({(7, 0), (7, 1), (7, 2), (7, 3), (7, 4), (8, 0)}, seen | {(7, 0)})
+
+
+    def falling(self, speed, seconds):
+        """Every card of the last wheel that shows, tick by tick."""
+        shown = []
+        for _ in range(round(seconds / TICK)):
+            self.car(speed=speed, after=TICK)
+            shown.append(self.cards()[2])
+        return shown
+
+    def test_a_card_falls_at_an_even_pace_and_then_rests(self):
+        self.fit()
+        self.car(speed=87)
+        shown = self.falling(88, 1)
+        ticks = [shown.count((7, picture)) for picture in range(1, self.PICTURES)]
+        self.assertLessEqual(max(ticks) - min(ticks), 1, ticks)
+        self.assertEqual({(8, 0)}, set(shown[len(shown) // 2:]))
+
+    def test_a_card_never_turns_back_or_hurries_when_the_number_runs_away(self):
+        self.fit()
+        self.car(speed=20)
+        shown = [card for step in range(20) for card in self.falling(20 + 3 * step, .1)]
+        changes = [(old, new) for old, new in zip(shown, shown[1:]) if old != new]
+        self.assertLess(len(changes), (2 / .18 + 1) * (self.PICTURES + 1))
+        self.assertTrue(all(new[1] in (old[1] + 1, 0) or old[1] == 0 for old, new in changes), changes)
+
+
+    def test_the_cards_of_the_speed_and_the_power_fall_faster_than_the_others(self):
+        """They change so often that slow cards would never rest."""
+        ticks = {}
+        for name, first, window in (("speed", SPEED, self.SPEED_WINDOW), ("power", POWER, 110119), ("battery", BATTERY, 110116)):
+            self.places[window] = Place(0, 0, 78, HEIGHT)
+            strips = [first + number for number in range(3)]
+            for strip in strips:
+                self.places[strip] = Place(0, 0, 26, HEIGHT * CELLS.get(strip, 11) * self.PICTURES)
+            self.open(*strips, window)
+            self.car(**{name: 41})
+            tops = []
+            for _ in range(60):
+                self.car(**{name: 42}, after=TICK)
+                tops.append(self.places[strips[-1]].top)
+            ticks[name] = tops.index(tops[-1])
+        self.assertLess(ticks["speed"], ticks["battery"] / 1.8, ticks)
+        self.assertEqual(ticks["speed"], ticks["power"], ticks)
+
+
+class FlapsBothWays(Flaps):
+    """The second strip holds each number falling to the one below it, so that a card falls when a number goes down too."""
+
+    def fit(self):
+        self.places[self.SPEED_WINDOW] = Place(0, 0, 78, HEIGHT)
+        self.wheels = [SPEED + number for number in range(3)]
+        for wheel in self.wheels:
+            for strip in (wheel, wheel + FADING):
+                self.places[strip] = Place(0, 0, 26, HEIGHT * 11 * self.PICTURES)
+        self.open(*self.wheels, *(wheel + FADING for wheel in self.wheels), self.SPEED_WINDOW)
+
+    def cards(self):
+        self.assertTrue(all(self.visible[wheel] != self.visible[wheel + FADING] for wheel in self.wheels))
+        strips = [wheel + FADING if self.visible[wheel + FADING] else wheel for wheel in self.wheels]
+        return [divmod(-self.places[strip].top // HEIGHT, self.PICTURES) for strip in strips]
+
+    def test_a_card_falls_too_when_the_number_goes_down(self):
+        self.fit()
+        for before, after, wheel in ((88, 87, 2), (100, 99, 0), (100, 99, 1), (100, 99, 2)):
+            for _ in range(60):
+                self.car(speed=before, after=TICK)
+            shown = []
+            for _ in range(60):
+                self.car(speed=after, after=TICK)
+                shown.append(self.cards()[wheel])
+            start = int(f"{before:03}"[wheel]) or (10 if wheel else 0)
+            fallen = list(dict.fromkeys(card for card in shown if card[1]))
+            self.assertEqual([(start, picture) for picture in range(1, self.PICTURES)], fallen, (before, after, wheel))
+            self.assertEqual((int(f"{after:03}"[wheel]), 0), shown[-1])
 
 
 class Fading(test_extras.Helper, unittest.TestCase):
