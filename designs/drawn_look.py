@@ -299,4 +299,4 @@ class DrawnLook:
                     {f"{name}{number}": (file(picture), box) for name, bars in self.bars(layout, theme).items() for number, (box, picture) in enumerate(bars.places, 1)})
 
     def main(self, maker, chrome):
-        build(self.look, self.name, maker, chrome, self.drawings, lambda mode: self.face(self.full, mode), lambda mode: self.face(self.panel, mode), warmer=True)
+        build(self.look, self.name, maker, chrome, self.drawings, lambda mode: self.face(self.full, mode), lambda mode: self.face(self.panel, mode), fitted=True)

@@ -203,7 +203,7 @@ class Stealth(Real, DrawnLook):
 
     def forged(self, theme, layout):
         full = layout.name == "full"
-        s = Forge(layout.size, self.light(theme), {"skin": kind("#5d6165", .55, .40, 0, 4, .10, more=SKIN), "milled": kind("#1d1f22", .35, .42, 0, 4, .06), "pane": kind("#04060c", 0, .045, .9, painted=True), "socket": kind("#2b2d30", 1, .35)})
+        s = Forge(layout.size, self.light(theme), {"skin": kind("#5d6165", .55, .40, 0, 4, .10, more=SKIN), "milled": kind("#52565a" if theme["shines"] else "#1d1f22", .35, .42, 0, 4, .06), "pane": kind("#04060c", 0, .045, .9, painted=True), "socket": kind("#2b2d30", 1, .35)})
         folds = ("float e=abs(q.x-800.)-(286.-(q.y-96.)*.17); float skin=min(min(-3.-(100.-q.y)*.34,-3.-(q.y-486.)*.30),-3.-(e>0.?e*.035:-e*.16)); skin=min(skin,-3.-(abs(q.x-800.)*.62-(q.y-430.)*1.1-330.)*-.0-max(0.,abs(q.x-800.)*.55+(q.y-470.)*.9-420.)*.12);"
                  if full else "float e=abs(q.x-288.)-190.; float skin=min(min(-3.-(112.-q.y)*.30-abs(q.x-288.)*.05,-3.-(q.y-466.)*.22),-3.-max(0.,e)*.20);")
         frame = s.frame

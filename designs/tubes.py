@@ -346,7 +346,7 @@ def panel_face(mode):
 def main(maker, chrome):
     rays.CHROME = chrome
     rays.calculate_ahead(lambda: list(drawings()))
-    build(LOOK, OWN, maker, chrome, drawings, full_face, panel_face, warmer=True)
+    build(LOOK, OWN, maker, chrome, drawings, full_face, panel_face, fitted=True)
 
 
 if __name__ == "__main__":

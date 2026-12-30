@@ -39,7 +39,7 @@ Facts only: what is, and why; no history of how it got there.
 | `helper/extras.c`, `wheels.c` | Fill the parts a look adds: gliding needles, clock hands, sliding strips, open doors, the following distance, bars, and counters whose numbers roll or fade. They call the maker only through `struct maker` in `maker.h` |
 | `helper/night.c` | Gives our parts beside the phone their pictures for the night, and back |
 | `helper/trial.c` | Restarts the interface, and the whole display after 10 minutes unless told to keep it |
-| `helper/colours.c`, `colour_numbers.c` | Shows and sets the panel's brightness, contrast, hue and saturation, by hand or while the interface starts |
+| `helper/colours.c`, `colour_numbers.c` | Shows and sets the panel's brightness, contrast, hue, saturation and colour table, by hand or while the interface starts |
 | `helper/relay_test.c` | Checks the relay on the display itself without the screen noticing |
 | `tools/build_helper.py` | Builds the helper with Zig, and fills `build/stick/`: settings, programs, and our own part of each built look |
 | `tools/changes.py` | Takes out of a built look what is ours: pictures, and what differs in each screen |
@@ -384,7 +384,7 @@ our own that the helper fills (`add` with `Power` and `Charging`).
 - The narrow screen changes to the night with the car: `dress_for_the_night` in `assembly.py` lists every picture that differs. The tubes shine the same by day and by night (`any_light`).
 - Radar and oscilloscope never stand still, so the display draws all the time. In the demo in the car they ran smoothly, as did the many small bars of `digital`.
 - The fonts EB Garamond, Josefin Sans, Rokkitt and Saira come from Google Fonts under the SIL Open Font License 1.1; each licence lies beside its font and goes into the package.
-- All are drawn in true colours and then mixed a little warmer (`WARMER` in `assembly.py`). The strength was read off the real panel, see On the real panel.
+- All are drawn in true colours and then fitted to the panel (`fit_to_the_panel` in `assembly.py`): a little warmer, and the darkest shades lighter. Both were read off the real one, see On the real panel.
 - In `vintage`, the brake light fits only just below the cover of the swipe pages, halfway between the doors and the distance. The maker's own speed limit shows nothing there, but the helper follows it: the limit stands on wheels in a small dial at the edge of the large one. No free font at hand has digits this tall and
   narrow, so `vintage_lettering.py` draws them line by line. The wood grain is a photo without its light and shadow. `bridge`, `station` and `tubes` use it too, each in its own shade (`walnut`).
 - None of them shows the tire pressures, on purpose.
@@ -461,12 +461,25 @@ the needle must reach at least 6 points over the arm's tip. On a scale of bars o
 **Covers:** two parts of the maker, `TextView1` and `TextView3`, hide the pages while they are not swiped in. They lie above the fixed layer and cannot move, so nothing on that layer may reach under
 them, neither the brake light nor the doors.
 
-**On the real panel:** with a saturation of 100, strong colours come out too bright and fine shades vanish. With 50, white, red, green and blue follow nearly the same curve. Read by eye in the car from a picture with stripes of full
-colour beside fields of even colour: the field that melts into the stripes gives the gamma (white 2.0; at 100 red 1.0, green 1.2, blue 1.0; at 50 red 2.0, green 1.7, blue 2.1). Pure white looks a trace too blue beside the measured
-neutral of about (255, 248, 240), so all pictures are mixed that much warmer (`WARMER`). The chip can change brightness (the maker starts it at 45), contrast, hue and saturation of
-the whole panel (`MI_DISP_SetLcdParam`); the functions of that name in the maker's `BrightnessHelper` are empty. The maker's interface sets the brightness once while it
-starts. If `colours.txt` lies beside the starter library, with four numbers for brightness, contrast, hue and saturation, `colours`
-sets them during the first 15 seconds. `tools/build_helper.py` takes the owner's own from `local/colours.txt`. The steering wheel can hide the lower edge.
+**On the real panel:** the chip changes the whole panel with `MI_DISP_SetLcdParam`: brightness (the maker starts it at 45), contrast, hue, saturation, sharpness, and the table it turns its inner colours into red, green and blue with.
+The functions of that name in the maker's `BrightnessHelper` are empty. The maker's interface sets the brightness once while it starts. If `colours.txt` lies beside the starter library, `colours` sets its numbers during the first
+15 seconds: brightness, contrast, hue and saturation from 0 to 100, and, if wanted, the table. `tools/build_helper.py` takes the owner's own from `local/colours.txt`. The steering wheel can hide the lower edge.
+
+Read by eye in the car at night, on one display:
+
+| Number | Value | How it was read |
+|---|---|---|
+| Brightness | 47 | The highest at which black does not turn grey. With 42, shades below 15 of 255 could not be told from black, with 47 those below about 8 |
+| Contrast | 35 | The highest at which boxes slightly darker than white can be seen. With 50, all shades above about 230 looked the same |
+| Saturation | 50 | Fine stripes of two pure colours look like an even field of their mixture. With 100, strong colours come out too bright |
+| Hue | 50 | The same picture |
+| Table | 4 | The same picture: with 3, which the maker sets, cyan does not fit. That 3 and 4 stand for the older and the newer standard of television is a guess |
+| Sharpness | 0 | No seams around lines |
+
+- **Curve:** with these numbers, a field that melts into stripes of full colour gives a gamma of 1.9 for white and for dark grey, and 2.0 for red, green and blue.
+- **White:** pure white looks bluer than the white of a phone. (255, 241, 224) came closest, so all pictures are mixed that much warmer (`WARMER`).
+- **Dark shades:** what the panel swallows is drawn up to twice as light (`shade_on_the_panel` in `assembly.py`), black stays black. A background that lives from shades below 15 needs more light in its scene, as `carbon` did.
+- By day, the numbers have not been checked.
 
 ## Tests
 

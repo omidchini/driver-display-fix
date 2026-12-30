@@ -1,6 +1,7 @@
 """Puts a look with drawn instruments together. A look says where everything stands and which pictures it shows, the rest is the same for all."""
 import copy
 import itertools
+import math
 import pathlib
 import sys
 from dataclasses import dataclass, field
@@ -18,7 +19,8 @@ from too_fast import HIGHEST_STOP, RED_NUMBERS, stop_size
 MODES = "Day", "Night"
 FULL, PANEL = (1600, 600), (576, 600)
 BRAKE_PART, LAYER_HEIGHT, LAYER_WIDTH = (125, 167), 330, 493
-WARMER = 1, .975, .94
+WARMER = 1, .945, .88
+DARK_SHADES_END = 22
 FEW_SHADES = 6
 # A number that stands, and the pictures of its flap falling: as many as the display can show in that time.
 FLAPS = 8
@@ -289,16 +291,21 @@ def fix_doors_and_brake(screen, found, face, pattern, own):
     place(parts(screen)["FixedLayer"], *layer, min(LAYER_WIDTH, FULL[0] - layer[0]), LAYER_HEIGHT)
 
 
-def make_warmer(look, own):
+def shade_on_the_panel(shade):
+    """The panel swallows the darkest shades, so they become up to twice as light. Black stays black."""
+    return shade * (1 + math.exp(-shade / DARK_SHADES_END))
+
+
+def fit_to_the_panel(look, own):
     """The panel shows green and blue too strong. Pictures mixed this way look in the car as they were drawn."""
     for picture in (*(look.folder / own).rglob("*.png"), *(look.folder / MAKER / f"{mode}Mode/P3.png" for mode in MODES)):
         with Image.open(picture) as drawn:
             bands = drawn.convert("RGBA").split()
-        mixed = [band.point([round(value * share) for value in range(256)]) for band, share in zip(bands, WARMER)]
+        mixed = [band.point([round(shade_on_the_panel(value) * share) for value in range(256)]) for band, share in zip(bands, WARMER)]
         Image.merge("RGBA", (*mixed, bands[3])).save(picture)
 
 
-def build(look, own, maker, chrome, drawings, full, panel, warmer=False):
+def build(look, own, maker, chrome, drawings, full, panel, fitted=False):
     """full gives the face of the wide screens by mode, and panel the one of the screen beside the phone."""
     windows = [list(dict.fromkeys(face(mode).window for mode in MODES)) for face in (panel, full)]
 
@@ -306,8 +313,8 @@ def build(look, own, maker, chrome, drawings, full, panel, warmer=False):
         look.draw_all(chrome, itertools.chain(drawings(), *(window.drawings() for pair in windows for window in pair)))
         for pair in windows:
             trim(pair)
-        if warmer:
-            make_warmer(look, own)
+        if fitted:
+            fit_to_the_panel(look, own)
         clear_makers_pictures(look, own)
 
     needle_pattern = parts(unpack(pathlib.Path(maker, "daymode.ftu").read_bytes()))["Pointer_Speed"]

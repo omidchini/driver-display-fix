@@ -396,6 +396,24 @@ class Steam(Instruments, unittest.TestCase):
     added = added(SPEED_AND_STOPS | {*SMALL_DIALS, *HANDS}, {"DistanceNeedle"}, full={"BatteryColumn"}, beside_the_phone={"Time"} | at_night("SpeedNeedle", *SMALL_DIALS, *HANDS, "LimitStop", "DistanceNeedle"))
 
 
+class ShadesOnThePanel(unittest.TestCase):
+    FIRST_CLEARLY_VISIBLE = 13
+
+    def test_black_stays_black(self):
+        self.assertEqual(0, assembly.shade_on_the_panel(0))
+
+    def test_dark_shades_become_visible(self):
+        self.assertGreaterEqual(assembly.shade_on_the_panel(8), self.FIRST_CLEARLY_VISIBLE)
+
+    def test_light_shades_stay(self):
+        for shade in range(110, 256):
+            self.assertAlmostEqual(shade, assembly.shade_on_the_panel(shade), delta=1)
+
+    def test_no_two_shades_change_places(self):
+        shades = [assembly.shade_on_the_panel(shade) for shade in range(256)]
+        self.assertEqual(sorted(shades), shades)
+
+
 class SecondPicturesForTheNight(unittest.TestCase):
     def test_a_few_shades_do_not_make_another_picture(self):
         with tempfile.TemporaryDirectory() as folder:

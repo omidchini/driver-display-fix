@@ -15,9 +15,10 @@ SPEED_AT, CLOCK_AT, SMALLS_AT = ((800, 276), 236), ((1236, 306), 180), ((364, 30
 BATTERY_AT, OUTSIDE_AT, POWER_AT = ((364, 226), 74), ((286, 368), 62), ((442, 368), 62)
 P_SPEED, P_CLOCK, P_SMALLS = ((288, 174), 152), ((458, 444), 106), ((118, 444), 106)
 P_BATTERY, P_OUTSIDE, P_POWER = ((118, 394), 48), ((70, 480), 42), ((166, 480), 42)
-NIGHT = brighter(dict(light1="-.45,-.74,.62", size1=".50,.10", colour1="1.9,2.0,2.2", light2=".94,-.05,.58", size2=".06,.6", colour2="1.2,1.4,1.8", room=".008,.009,.012", ceiling=".10,.11,.13", eye="900."), 1.9)
+NIGHT = brighter(dict(light1="-.45,-.74,.62", size1=".50,.10", colour1="2.2,2.3,2.5", light2=".94,-.05,.58", size2=".06,.6", colour2="1.4,1.6,2.0", room=".015,.016,.020", ceiling=".20,.21,.24", eye="900."), 1.9)
 DAY = dict(light1="-.45,-.74,.62", size1=".60,.18", colour1="5.6,5.6,5.6", light2=".94,-.05,.58", size2=".10,.6", colour2="2.6,2.8,3.0", room=".045,.047,.05", ceiling=".70,.71,.73", eye="900.")
-WEAVE = "vec2 g=floor(p.xy/4.5); float t=mod(g.x+g.y*1.,4.); bool warp=t<1.5; vec2 c=fract(p.xy/4.5)-.5; m.grain=warp?3:4; m.amount=.20; m.colour*=(warp?1.15:.75)*(.8+.4*hash(g))*(1.-.5*dot(c,c));"
+THREAD = 7.0
+WEAVE = f"vec2 g=floor(p.xy/{THREAD}); float t=mod(g.x+g.y*1.,4.); bool warp=t<1.5; vec2 c=fract(p.xy/{THREAD})-.5; m.grain=warp?3:4; m.amount=.20; m.colour*=(warp?1.15:.75)*(.8+.4*hash(g))*(1.-.5*dot(c,c));"
 
 
 def words(text, at, size, colour="#0d0e0f", weight=600, spacing=0, stretch=68, anchor="middle"):
@@ -78,7 +79,7 @@ class Carbon(Real, DrawnLook):
         full, night = layout.name == "full", theme["shines"]
         lcd = "float x=smoothstep(-1.,1.,sin(p.x*3.1416/1.5)*sin(p.y*3.1416/1.5)); m.shine=vec3(.34,.46,.045)*LEVEL*(.95+.05*x); m.shine*=1.-F(p.xy).a*.95;".replace("LEVEL", ".95" if not night else ".30")
         s = Forge(layout.size, self.light(theme), {"carbon": kind("#1d1e20", .55, .34, .55, more=WEAVE), "silver": kind("#c3c5c6" if not night else "#3b3f42", .62, .40, 0, 3, .07, painted=True), "rim": kind("#0a0b0c", 0, .10, 1), "lcd": kind("#26330a", 0, .3, .5, painted=True, more=lcd), "unlit": kind("#3d0b08", 0, .22, .7, painted=True), "red lens": kind("#5a0906", 0, .10, .9), "bright ring": BRIGHT_RING, "smoked": kind("#2b2d2e", 0, .16, .8), "suede": kind("#1b1c1e", 0, .95, more="m.colour*=.55+.9*cloud(p.xy*.02)*cloud(p.xy*.6+3.)*2.;")}, .75 if night else 0)
-        s.board("carbon", "(mod(floor(q.x/4.5)+floor(q.y/4.5),4.)<1.5?.12:0.)")
+        s.board("carbon", f"(mod(floor(q.x/{THREAD})+floor(q.y/{THREAD}),4.)<1.5?.12:0.)")
         ink = "#0b0c0d" if not night else "#d6efc0"
         s.add(f"ext(q.y-{14 if full else 0}.,p.z,-20.,30.,12.)", "suede")
         def face(m, r):
