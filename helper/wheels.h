@@ -22,12 +22,14 @@ struct wheels {
     bool fades;
     /* How strongly numbers that fade shine, from 0 to 1. */
     double strength;
+    /* On flaps, every number is followed by the pictures of it falling to the next one. A strip then stands still at one of them. */
+    int flaps;
     double shown;
     bool running;
 };
 
 struct counter {
-    int first_id, count;
+    int first_id, count, window_id;
     /* Where each wheel stands, 1.5 being halfway between 1 and 2. */
     void (*turn)(double value, int count, double *wheels);
     int numbers_on[MOST_WHEELS];

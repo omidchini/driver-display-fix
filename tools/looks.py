@@ -1,8 +1,10 @@
 """What every look of our own needs: drawing its pictures with Chrome and placing the parts of the maker's screens."""
 import base64
 import copy
+import os
 import pathlib
 import shutil
+import stat
 import subprocess
 import tempfile
 
@@ -16,33 +18,47 @@ MAKER = "theme_classic"
 SHEET_WIDTH = 1600
 MIDDLE, CENTRE, RIGHT = 36, 37, 38
 FILLED_BY_THE_HELPER = {"Neon1": 50112, "Neon2": 50113, "Trip": 50101, "Time": 50102, "Temperature": 50103, "Power": 50104, "Charging": 50105, "Road": 50106,
-                        "Horizon": 50107, "NightPictures": 50108, "DoorsStay": 50109, "DoorCar": 50110, "BrakeLight": 50111, "Dials": 50121, "DoorLeftFront": 50141, "DoorRightFront": 50142,
+                        "Horizon": 50107, "NightPictures": 50108, "DoorsStay": 50109, "DoorCar": 50110, "BrakeLight": 50111, "WheelBridge1": 50114,
+                        "DistanceOnlyWhileSet": 50115, "MoreBrakeLight1": 50116, "MoreBrakeLight2": 50117, "Dials": 50121, "DoorLeftFront": 50141, "DoorRightFront": 50142,
                         "DoorLeftBack": 50143, "DoorRightBack": 50144, "DoorTrunk": 50145, "DoorHood": 50146, "Distance": 50147,
-                        **{f"DistanceMark{number + 1}": 50151 + number for number in range(7)}}
-BARS = {"SpeedBar": (50501, 48), "PowerBar": (50561, 16), "BatteryBar": (50581, 15)}
+                        **{f"{name}{number + 1}": first + number for name, first in (("DistanceMark", 50151), ("DistanceEcho", 50191)) for number in range(7)}}
+BARS = {"SpeedBar": (50501, 48), "PowerBar": (50561, 16), "BatteryBar": (50581, 15), "SpeedLine": (50621, 49), "LimitLine": (50801, 31)}
 FILLED_BY_THE_HELPER |= {f"{name}{number + 1}": first + number for name, (first, count) in BARS.items() for number in range(count)}
 NIGHT_NEEDLES = 20
 NEEDLES = {"SpeedNeedle": 90101, "PowerNeedle": 90102, "BatteryNeedle": 90103, "TemperatureNeedle": 90104, "HourHand": 90105, "MinuteHand": 90106, "RadarBeam": 90107,
-           "LimitStop": 90108, "LitStop": 90109, "DistanceNeedle": 90110}
+           "LimitStop": 90108, "LitStop": 90109, "DistanceNeedle": 90110, "PowerWheel1": 90111, "PowerWheel2": 90112, "SpeedWheel1": 90113, "SpeedWheel2": 90114}
 NEEDLES |= {f"{name}Night": number + NIGHT_NEEDLES for name, number in NEEDLES.items()}
 SLIDERS = {"HorizonBall": 50122, "UsingColumn": 50123, "ChargingColumn": 50124, "BatteryColumn": 50125,
-           "DistanceTape": 50126, "DistancePulse": 50127, "Phosphor": 50128, "BatteryPictures": 50129, "LimitMark": 50130}
+           "DistanceTape": 50126, "DistancePulse": 50127, "Phosphor": 50128, "BatteryPictures": 50129, "PowerBall": 50130, "RisingCharge": 50131}
 SLIDER_WINDOWS, FRONTS = 110131, 50
 DIGITS = "01234567890"
 COUNTERS = {"Odometer": (50201, [DIGITS] * 7), "TripCounter": (50211, [DIGITS] * 5), "RangeCounter": (50221, [DIGITS] * 3),
             "Clock": (50231, ["0120", DIGITS, "0123450", DIGITS]), "Speed": (50241, [DIGITS] * 3),
             "Battery": (50251, [DIGITS] * 3), "Outside": (50261, ["+-", DIGITS, DIGITS]), "SpeedLimit": (50271, [DIGITS] * 3),
             "PowerCounter": (50281, ["+-", DIGITS, DIGITS]), "DistanceNumber": (50291, [DIGITS]), "LitSpeed": (50601, [DIGITS] * 3)}
-WAIT_FOR_THE_HELPER = "SpeedLimit", "LitSpeed", "LimitStop", "LitStop", "LimitMark", "DistanceNumber", "DistanceTape", "DistancePulse", "Phosphor", "RadarBeam", "DistanceNeedle"
+WAIT_FOR_THE_HELPER = "SpeedLimit", "LitSpeed", "LimitStop", "LitStop", "DistanceNumber", "DistanceTape", "DistancePulse", "Phosphor", "RadarBeam", "DistanceNeedle"
 COUNTER_WINDOWS, SECOND_STRIPS = 110111, 100
 # Parts are drawn in this order, so the needles come after everything else, and every needle has its twin for the night beside it.
 # A needle that lies low is drawn before all the others, and those that sweep over small dials come last: the hands of the clock, then the one for the speed with its stop.
 NEEDLES_IN_ORDER = sorted(NEEDLES, key=lambda name: (name.startswith(("Speed", "Limit", "Lit")), name.startswith(("Hour", "Minute")), NEEDLES[name] % NIGHT_NEEDLES))
 LOW = "Low"
-ORDER = *FILLED_BY_THE_HELPER, *SLIDERS, *COUNTERS, *(LOW + name for name in NEEDLES_IN_ORDER), *NEEDLES_IN_ORDER
+# The wheels of a watch lie under everything else, and its bridge over them.
+TURNING_WHEELS = [name for name in NEEDLES_IN_ORDER if "Wheel" in name]
+OVER_THE_WHEELS = "WheelBridge1"
+ORDER = *TURNING_WHEELS, OVER_THE_WHEELS, *(name for name in FILLED_BY_THE_HELPER if name != OVER_THE_WHEELS), *SLIDERS, *COUNTERS, *(LOW + name for name in NEEDLES_IN_ORDER), *(name for name in NEEDLES_IN_ORDER if name not in TURNING_WHEELS)
 FIXED_LAYER = 110105
 FIRST_OWN_NUMBER = 101
 COVERS = ("above", 0, 250), ("below", 544, 56), ("middle", 232, 312)
+
+
+def clear(folder):
+    """Folders copied from the display can be write-protected."""
+    def unprotect(remove, path, _):
+        os.chmod(path, stat.S_IWRITE)
+        remove(path)
+
+    if folder.exists():
+        shutil.rmtree(folder, onexc=unprotect)
 
 
 class Look:
@@ -73,7 +89,7 @@ class Look:
             web.write_text(f'<!doctype html><meta charset="utf-8"><style>{fonts}*{{margin:0}}svg{{display:block}}</style>{page}', encoding="utf-8")
             subprocess.run([chrome, "--headless=new", "--disable-gpu", f"--user-data-dir={folder}/profile", "--hide-scrollbars",
                             "--default-background-color=00000000", f"--window-size={SHEET_WIDTH},{top + row}", f"--screenshot={shot}",
-                            web.as_uri()], check=True, timeout=50, capture_output=True)
+                            web.as_uri()], check=True, timeout=110, capture_output=True)
             with Image.open(shot) as drawn:
                 for name, box, _ in sheet:
                     self.save(drawn.crop(box), name)
@@ -86,7 +102,8 @@ class Look:
                     self.save(whole.crop((554, top, 1047, top + height)), f"{own}/{mode}/{name}.png")
 
     def build(self, maker, draw, screens, font=True):
-        shutil.copytree(maker, self.folder, dirs_exist_ok=True)
+        clear(self.folder)
+        shutil.copytree(maker, self.folder)
         draw()
         if font:
             shutil.copyfile(FONTS[500], self.folder / "font.ttf")
@@ -150,13 +167,14 @@ def own_key(kind, name, low=False):
     return f"{kind}__{FIRST_OWN_NUMBER + ORDER.index(LOW * low + name)}"
 
 
-def add_counter(group, name, pattern, box, wheels, front, still=(), fades=False):
+def add_counter(group, name, pattern, box, wheels, front, still=(), fades=False, flaps=1):
     """A counter whose wheels roll. Every wheel is (picture, left, width), its picture being one strip with the numbers COUNTERS gives it.
     front lies over all of them, and still holds pictures between the wheels, as (picture, left, width).
-    With fades, every wheel has a second strip, and the helper fades from one number to the next."""
+    With fades, every wheel has a second strip, and the helper fades from one number to the next.
+    With flaps, every number is followed by the pictures of its flap as it falls, and flaps says how many pictures that makes for each number."""
     left, top, width, height = box
     first, numbers = COUNTERS[name]
-    strips = [(f"{name}{number + 1}", first + number, *wheel, height * len(numbers[number])) for number, wheel in enumerate(wheels)]
+    strips = [(f"{name}{number + 1}", first + number, *wheel, height * len(numbers[number]) * flaps) for number, wheel in enumerate(wheels)]
     seconds = [(f"{caption}Second", number + SECOND_STRIPS, *strip) for caption, number, *strip in strips] if fades else []
     fixed = [(f"{name}Still{number}", first + number, *picture, height) for number, picture in enumerate((*still, *([(front, 0, width)] if front else [])), len(wheels))]
     add_window(group, name, COUNTER_WINDOWS + list(COUNTERS).index(name), pattern, box, (*strips, *seconds, *fixed))

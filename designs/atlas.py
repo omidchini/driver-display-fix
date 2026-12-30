@@ -207,12 +207,12 @@ class Atlas(DrawnLook):
     name, title, fonts, themes, wheels = "atlas", "STAR ATLAS", {SERIF: "garamond.ttf"}, THEMES, WHEELS
     dials = f"speed 0 {MOST_SPEED} {SPEED[1]} power -{MOST_POWER} {MOST_POWER} {2 * POWER} battery 0 100 {BATTERY[1]}"
     room_for_light = 7
-    full = Layout("full", FULL, WHEELS.places(Speed=((800, 300), "speed"), PowerCounter=((246, 219), "small"), Battery=((1354, 338), "small"), Odometer=((310, 467), "total"), TripCounter=((310, 548), "small"),
+    full = Layout("full", FULL, WHEELS.places(Speed=((800, 300), "speed"), PowerCounter=(SUN_DIAL[0], "small"), Battery=((1354, 338), "small"), Odometer=((310, 467), "total"), TripCounter=((310, 548), "small"),
                                               Clock=((1290, 467), "clock"), RangeCounter=((1290, 548), "total"), Outside=((1108, 80), "small"), SpeedLimit=((800, 173), "limit")),
                   {"low": (432, 470), "side": (486, 470), "high": (432, 526), "fog": (486, 526), "hold": (1114, 470), "wheel": (1168, 470), "belt": (1114, 526), "brake": (1168, 526)}, 19, {"left": (566, 540), "right": (1034, 540)}, 22,
                   (752, 124, 96, 96), (684, 410, 58, 72), ((1462, 498), 78), (138, 498),
                   {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), (RING[0], SPEED[0])), "PowerNeedle": (SUN_DIAL[0], -POWER), "BatteryNeedle": (MOON_DIAL[0], BATTERY[0])})
-    panel = Layout("panel", (576, 600), WHEELS.places(Speed=((288, 200), "panel_speed"), PowerCounter=((98, 457), "tiny"), Battery=((478, 506), "tiny"), TripCounter=((288, 427), "panel"),
+    panel = Layout("panel", (576, 600), WHEELS.places(Speed=((288, 200), "panel_speed"), PowerCounter=(PANEL_SUN_DIAL[0], "tiny"), Battery=((478, 506), "tiny"), TripCounter=((288, 427), "panel"),
                                                       RangeCounter=((478, 569), "panel"), Outside=((98, 569), "panel"), SpeedLimit=((288, 114), "panel_limit")),
                    two_rows(288, 480, 46, 50), 16,
                    {"left": (38, 150), "right": (538, 150)}, 16, (254, 80, 68, 68), (212, 274, 38, 48), ((512, 64), 50), (64, 64),
@@ -256,8 +256,9 @@ class Atlas(DrawnLook):
 
     def number(self, sign, width, height, theme, face):
         colour = {"sky": theme["digit"], "sun": SUN_INK, "tenth": theme["accent"]}.get(face, theme["value"])
-        drawn = type_("\u2212" if sign == "-" else sign, (0, height * .03), width * 2.05, colour)
-        return shining(drawn) if face == "sky" else drawn
+        # In the middle of the sun, a number that is a little low stands out.
+        low = {"-": -.11, "+": -.11}.get(sign, -.055) if face == "sun" else .03
+        return type_("\u2212" if sign == "-" else sign, (0, height * low), width * 2.05, colour)
 
     def hands(self, layout, theme):
         (_, speed), (_, power), (_, battery) = self.instruments[layout.name][:3]

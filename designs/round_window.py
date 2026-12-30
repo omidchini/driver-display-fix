@@ -34,7 +34,8 @@ class Number:
 
 @dataclass
 class Scene:
-    """Everything is drawn around (0, 0) in a window with a radius of 100. The marks light up one after another, the beam turns, the hand points to the distance.
+    """Everything is drawn around (0, 0) in a window with a radius of 100. The marks light up one after another, the beam turns, the hand points to the distance
+    from hand_at, and hand_reach says how far it reaches to each side, above and below, if that is less than the whole window. Of the echoes only the one at the distance shines, whenever the beam passes. With only_while_set, the marks go out again soon after the distance was set.
     shapes holds the colours the drawings refer to. doors gives each open door over the car."""
     shapes: str
     behind: str
@@ -45,7 +46,18 @@ class Scene:
     beam: str = ""
     hand: str = ""
     hand_rests_at: int = 0
+    hand_reach: tuple = ()
+    hand_at: tuple = (0, 0)
+    echoes: list = field(default_factory=list)
+    only_while_set: bool = False
     number: Number = None
+    # What of each window is drawn: left, top, width and height around its middle. The doors have the same unless they are given their own.
+    area: tuple = (-100, -100, 200, 200)
+    doors_area: tuple = ()
+
+    def trimmed_later(self):
+        for kind, drawn in (("mark", self.marks), ("echo", self.echoes)):
+            yield from ((f"{kind}{number}", content) for number, content in enumerate(drawn, 1))
 
 
 def in_window(glass, content):
@@ -58,8 +70,9 @@ class RoundWindow:
         """glass is the middle and the radius of the window on the screen."""
         self.look, self.folder, self.glass, self.scene, self.trimmed = look, folder, glass, scene, {}
 
-    def box(self, left=-100, top=-100, width=200, height=200):
+    def box(self, *area):
         """Where something drawn around the middle of the window stands on the screen."""
+        left, top, width, height = area or self.scene.area
         (x, y), radius = self.glass
         first, last = (round(x + left * radius / 100), round(y + top * radius / 100)), (round(x + (left + width) * radius / 100), round(y + (top + height) * radius / 100))
         return *first, last[0] - first[0], last[1] - first[1]
@@ -84,17 +97,22 @@ class RoundWindow:
         return self.box(x - width / 2, y - height / 2, width, height)
 
     def drawings(self):
-        scene, whole = self.scene, self.box()
+        scene, whole, doors = self.scene, self.box(), self.box(*(self.scene.doors_area or self.scene.area))
         yield self.drawn("behind", scene.behind, whole)
-        yield self.drawn("car", scene.car, whole)
-        for name, content in (*scene.doors.items(), *((f"mark{number}", mark) for number, mark in enumerate(scene.marks, 1))):
+        yield self.drawn("car", scene.car, doors)
+        for name, content in scene.doors.items():
+            yield self.drawn(name, content, doors)
+        for name, content in scene.trimmed_later():
             yield self.drawn(name, content, whole)
         for name, strip in scene.strips.items():
             yield self.drawn(name, strip.drawn, self.box(*strip.box), self.length(strip))
             if strip.front:
                 yield self.drawn(f"{name}_front", strip.front, self.box(*strip.box))
-        for name, content in (("beam", scene.beam), ("hand", scene.hand)):
-            if content:
+        for name, content, reach in (("beam", scene.beam, ()), ("hand", scene.hand, scene.hand_reach)):
+            if reach:
+                side, above, below = self.needle_size(reach)
+                yield self.picture(name), 2 * side, above + below, svg(2 * side, above + below, scene.shapes + in_window(((side, above), self.glass[1]), content))
+            elif content:
                 yield self.drawn(name, content, whole)
         if scene.number:
             signs, (width, height) = COUNTERS["DistanceNumber"][1][0], self.number_box()[2:]
@@ -102,19 +120,24 @@ class RoundWindow:
             yield self.picture("numbers"), width, height * len(signs), svg(width, height * len(signs), scene.shapes + "".join(
                 f'<g transform="translate({width / 2} {height * (at + .5)}) scale({scale:.4f})">{scene.number.sign(sign)}</g>' for at, sign in enumerate(signs)))
 
+    def needle_size(self, reach):
+        return tuple(math.ceil(size * self.glass[1] / 100) for size in reach)
+
     def add_doors(self, group, pattern, middle):
-        """The doors have a window of the same size around this middle. DoorsStay tells the helper that the car always shows there."""
-        left, top, width, height = self.box()
+        """The window of the doors lies around this middle. DoorsStay tells the helper that the car always shows there."""
+        left, top, width, height = self.box(*(self.scene.doors_area or self.scene.area))
         left, top = left + middle[0] - self.glass[0][0], top + middle[1] - self.glass[0][1]
         add(group, "DoorsStay", pattern, (0, 0, 1, 1))
         for name, picture in OWN_DOOR_PARTS.items():
             add(group, name, pattern, (left, top, width, height), self.picture(picture))["visible"] = False
 
-    def add_distance(self, group, pattern, needle_pattern):
+    def add_distance(self, group, pattern, needle_pattern, turns):
         scene = self.scene
         add(group, "Distance", pattern, self.box(), self.picture("behind"))["visible"] = False
-        for number, box in self.trimmed.items():
-            add(group, f"DistanceMark{number}", pattern, box, self.picture(f"mark{number}"))["visible"] = False
+        for name, box in self.trimmed.items():
+            add(group, f"Distance{name.title()}", pattern, box, self.picture(name))["visible"] = False
+        if scene.only_while_set:
+            add(group, "DistanceOnlyWhileSet", pattern, (0, 0, 1, 1))
         for name, strip in scene.strips.items():
             add_slider(group, name, pattern, self.box(*strip.box), self.picture(name), self.length(strip), self.picture(f"{name}_front") if strip.front else "")
         if scene.number:
@@ -122,14 +145,18 @@ class RoundWindow:
             add_counter(group, "DistanceNumber", pattern, box, [(self.picture("numbers"), 0, box[2])], "", fades=scene.number.fades)
         left, top, width, height = self.box()
         for name, picture, content, rests_at in (("RadarBeam", "beam", scene.beam, 0), ("DistanceNeedle", "hand", scene.hand, scene.hand_rests_at)):
-            if content:
+            if content and not (name == "DistanceNeedle" and scene.hand_reach):
                 add_needle(group, name, needle_pattern, self.picture(picture), (left + width // 2, top + height // 2), width, height // 2, height - height // 2, rests_at)
+        if scene.hand_reach:
+            side, above, below = self.needle_size(scene.hand_reach)
+            hub = tuple(round(middle + shift * self.glass[1] / 100) for middle, shift in zip(self.glass[0], scene.hand_at))
+            add_needle(group, "DistanceNeedle", needle_pattern, self.picture("hand"), hub, 2 * side, above, below, scene.hand_rests_at, turns=turns["DistanceNeedle"])
 
 
 def trim(windows):
-    """The marks are small, and the display draws small pictures faster. By day and by night a mark keeps the same size."""
-    for number in range(1, len(windows[0].scene.marks) + 1):
-        files = [window.look.folder / window.picture(f"mark{number}") for window in windows]
+    """The marks and echoes are small, and the display draws small pictures faster. By day and by night each keeps the same size."""
+    for name, _ in windows[0].scene.trimmed_later():
+        files = [window.look.folder / window.picture(name) for window in windows]
         drawn = [Image.open(file).convert("RGBA") for file in files]
         firsts, lasts = zip(*((edges[:2], edges[2:]) for edges in (picture.getbbox() for picture in drawn)))
         edges = *map(min, zip(*firsts)), *map(max, zip(*lasts))
@@ -137,7 +164,7 @@ def trim(windows):
             left, top, _, _ = window.box()
             small = picture.crop(edges)
             small.save(file)
-            window.trimmed[number] = left + edges[0], top + edges[1], *small.size
+            window.trimmed[name] = left + edges[0], top + edges[1], *small.size
 
 
 def way_of(width, above, below, first, last):

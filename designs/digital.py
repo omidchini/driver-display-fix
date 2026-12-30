@@ -6,8 +6,9 @@ import sys
 
 from assembly import FULL, PANEL, Wheels
 from drawing import SHADOW, icon, light, linear, path, rect, shining, type_
-from drawn_look import Bars, Column, DrawnLook, Layout, doors, moved, two_rows
+from drawn_look import Bars, DrawnLook, Layout, doors, moved, two_rows
 from round_window import Scene
+from too_fast import LIMIT_LINES
 
 THEMES = {
     "Day": dict(main="#45ffd2", bright="#b8fff0", ghost=.10, amber="#ffb02e", red="#ff4b3a", green="#7dff5a", blue="#5aa2ff", glass=("#0b1416", "#04090a"), frame=("#5a5f63", "#2c3033", "#16181a"), edge="#8d9499", writing="#9fb4b2", floor=.17),
@@ -193,25 +194,21 @@ class Digital(DrawnLook):
 
     def bars(self, layout, theme):
         curve, blocks = self.instruments[layout.name]
-        places, drawn = [], {}
-        for number in range(SPEED_BARS):
-            bar = speed_bar(curve, number)
-            left, top = int(bar[0][0]) - ROOM, int(bar[1][1]) - ROOM
-            name = f"speed{number + 1}"
-            places.append(((left, top, int(bar[1][0]) + 1 + ROOM - left, bar[2] + ROOM - top), name))
-            drawn[name] = shining(path(bar_shape(bar, left, top), fill=theme["main" if number * 5 < FAST else "red"]))
-        found = {"SpeedBar": Bars(places, drawn)}
+        def row(name, bars, colour):
+            """Bars of the scale, by the number they stand for: where each one stands, and its picture."""
+            places, drawn = [], {}
+            for number in bars:
+                bar = speed_bar(curve, number)
+                left, top = int(bar[0][0]) - ROOM, int(bar[1][1]) - ROOM
+                places.append(((left, top, int(bar[1][0]) + 1 + ROOM - left, bar[2] + ROOM - top), f"{name}{number}"))
+                drawn[f"{name}{number}"] = shining(path(bar_shape(bar, left, top), fill=theme[colour(number)]))
+            return Bars(places, drawn)
+        found = {"SpeedBar": row("speed", range(SPEED_BARS), lambda number: "main" if number * 5 < FAST else "red"),
+                 "LimitLine": row("limit", [value // 5 for value in LIMIT_LINES], lambda number: "red")}
         for name, place in blocks.items():
             colours = [block_colour(name, number) for number in range(place[4])]
             found[name] = Bars([(block_box(place, number), f"{name}_{colour}") for number, colour in enumerate(colours)], {f"{name}_{colour}": shining(block(place, theme[colour])) for colour in dict.fromkeys(colours)})
         return found
-
-    def columns(self, layout, theme):
-        """A gate on the scale a little above the speed limit. The strip is twice as wide as the scale, with the gate in its middle."""
-        left, right, foot, _, last = self.instruments[layout.name][0]
-        width, height = right - left, round(last * .5)
-        post = path(f"M{width - 2.5} 0H{width + 2.5}V{height - 9}L{width + 9} {height}H{width - 9}L{width - 2.5} {height - 9}Z", fill=theme["red"], stroke="#050909", stroke_width=2.5, paint_order="stroke")
-        return {"LimitMark": Column((left, foot + 6 - height, width, height), (2 * width, height), post)}
 
     def scene(self, theme):
         behind, stripes = road(theme)

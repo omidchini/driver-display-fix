@@ -126,23 +126,6 @@ def scale(centre, radius, theme, angle_of, fine, coarse, size, named=None):
             + ticks(centre, radius * .93, map(angle_of, coarse), radius * .085, max(2, radius / 60), theme["ink"]) + numbers)
 
 
-def big_dial(centre, radius, theme, angle_of, fine, coarse, title, extra):
-    x, y = centre
-    return pod(centre, radius, theme, scale(centre, radius, theme, angle_of, fine, coarse, max(15, radius * .165))
-               + words((x, y + radius * .74), title, max(12, radius * .085), theme["ink"], spacing=1.5) + extra)
-
-
-def small_dial(centre, radius, theme, title, angle_of, fine, coarse, named, warned):
-    """Title curved along the top, scale along the bottom, as on the fuel gauge."""
-    step = SMALL_TITLE_ARC / 9
-    first = -step * (len(title) - 1) / 2
-    curved = "".join(words(point(centre, radius * .82, first + step * number), letter, radius * .17, theme["ink"], first + step * number)
-                     for number, letter in enumerate(title))
-    return pod(centre, radius, theme, curved + arc(centre, radius * .93, -128, -62, 1.4, theme["ink"]) + arc(centre, radius * .93, 62, 128, 1.4, theme["ink"])
-               + scale(centre, radius, theme, angle_of, fine, coarse, radius * .25, named)
-               + arc(centre, radius * .95, *map(angle_of, warned), radius * .05, RED))
-
-
 def needle(reach, hub):
     """Thin and red with a bright metal cap. The cap is round, so it looks the same at every angle."""
     middle = (hub, reach)
@@ -230,8 +213,3 @@ def lamp(name, size, on):
                f'stroke="{ink}" color="{ink}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">{symbol}</g>')
 
 
-def brake_lamp(width, height, on):
-    """The same glass and chrome as the round lamps, with its name in place of a symbol."""
-    layer = lambda edge, fill: f'<rect x="{edge}" y="{edge}" width="{width - 2 * edge}" height="{height - 2 * edge}" rx="{8 - edge}" fill="{fill}"/>'
-    return svg(width, height, lamp_glass(RED, on) + layer(1, "url(#ring)") + layer(3, "#08090a") + layer(4, "url(#glass)")
-               + words((width / 2, height / 2 + 1), "BRAKE", height * .55, lamp_ink(on), spacing=1.5))

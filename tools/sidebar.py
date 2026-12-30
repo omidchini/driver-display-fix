@@ -2,7 +2,7 @@
 THEME puts a tile for each look on the stick in the place of the buttons, and one for more looks if they do not fit. Every look brings its own tile, and one without a tile is not offered.
 
 Run on its own, it builds the look "original" into build/original/ui: the maker's screens with this sidebar, so that THEME is
-there too.
+there too. "random" is the same with another tile. The display never shows it, unless the stick holds no look with dials of its own.
 
 Usage: python tools/sidebar.py <the display's own ui folder> <Chrome program>
 """
@@ -50,7 +50,7 @@ def named_tile(picture, title, style, in_use):
 
 def tile_for_more(style):
     dots = "".join(f'<circle cx="{x}" cy="34" r="6"/>' for x in (31, 53, 75))
-    return named_tile(f'<svg width="106" height="60" style="display:block" fill="{style["front"]}"><rect width="106" height="60" fill="#1b1f24"/>{dots}</svg>', "MORE", style, False)
+    return named_tile(f'<svg width="106" height="60" style="display:block" fill="#f2ede2"><rect width="106" height="60" fill="#1b1f24"/>{dots}</svg>', "MORE", style, False)
 
 
 def sidebar_drawings(own, style=DARK, tile=None):
@@ -86,10 +86,18 @@ def original_tile():
             f'<g transform="translate(5 9)">{symbol}</g><g transform="translate(53 9)">{symbol}</g></svg>'), "ORIGINAL"
 
 
+def random_tile():
+    """Three dials whose needles point anywhere."""
+    dials = "".join(f'<circle cx="{x}" cy="{y}" r="15" fill="{face}" stroke="{ring}" stroke-width="2.5"/><path d="M{x} {y}L{x + dx} {y + dy}" stroke="{ring}" stroke-width="2.5" stroke-linecap="round"/>'
+                    for x, y, face, ring, dx, dy in ((26, 34, "#3a2417", "#e9c98f", -8, -6), (54, 24, "#0f2f2c", "#6fd3b5", 3, -10), (81, 35, "#341014", "#ff8a7a", 9, 4)))
+    return f'<svg width="106" height="60" viewBox="0 0 106 60" style="display:block"><rect width="106" height="60" fill="#2b3138"/>{dials}</svg>', "RANDOM"
+
+
 def main(maker, chrome):
     from looks import Look
-    look, own = Look("original"), "original"
-    look.build(maker, lambda: look.draw_all(chrome, sidebar_drawings(own, tile=original_tile())), {"navibar": lambda screen: build_sidebar(screen, own)}, font=False)
+    for own, tile in (("original", original_tile()), ("random", random_tile())):
+        look = Look(own)
+        look.build(maker, lambda: look.draw_all(chrome, sidebar_drawings(own, tile=tile)), {"navibar": lambda screen: build_sidebar(screen, own)}, font=False)
 
 
 if __name__ == "__main__":

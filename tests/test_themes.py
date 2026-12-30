@@ -89,6 +89,76 @@ class Themes(Folder):
         self.assertEqual([], self.names())
 
 
+class AtRandom(Folder):
+    def setUp(self):
+        super().setUp()
+        self.last = self.folder / "last_look"
+        self.offer("random", "original")
+
+    def offer_dials(self, *names):
+        self.offer(*names)
+        for name in names:
+            (self.folder / name / "ui" / "daymode.changes").touch()
+
+    def start(self, chance=0):
+        """The look the display starts with, as the starter picks it."""
+        screens = ctypes.create_string_buffer(512)
+        self.library.pick_at_random.restype = ctypes.c_bool
+        if not self.library.pick_at_random(str(self.folder).encode(), str(self.last).encode(), ctypes.c_uint32(chance), screens, ctypes.c_size_t(512)):
+            return None
+        return pathlib.Path(screens.value.decode()).parent.name
+
+    def test_only_the_entry_random_asks_for_it(self):
+        self.library.asks_for_random.restype = ctypes.c_bool
+        for screens, asks in ((b"/mnt/usb1/screens/random/", True), (b"/mnt/usb1/trial/screens/random/", True), (b"/mnt/usb1/screens/vintage/", False), (b"/mnt/usb1/screens/my_random/", False), (b"", False)):
+            self.assertEqual(asks, self.library.asks_for_random(screens), screens)
+
+    def test_every_start_shows_another_look_even_if_chance_is_always_the_same(self):
+        """Right after a start the display may have nothing by chance to offer yet."""
+        self.offer_dials(*"abcdefghi")
+        shown = [self.start() for _ in range(200)]
+        self.assertFalse([look for look, after in zip(shown, shown[1:]) if look == after])
+        self.assertEqual(set("abcdefghi"), set(shown))
+        self.assertGreater(min(map(shown.count, "abcdefghi")), 8)
+
+    def test_chance_decides_too(self):
+        self.offer_dials(*"abcdefghi")
+        first = set()
+        for chance in range(50):
+            self.last.unlink(missing_ok=True)
+            first.add(self.start(chance))
+        self.assertGreater(len(first), 5)
+
+    def test_neither_the_makers_look_nor_random_itself_takes_part(self):
+        self.offer_dials("a", "b")
+        self.assertEqual({"a", "b"}, {self.start() for _ in range(20)})
+
+    def test_a_single_look_is_shown_every_time(self):
+        self.offer_dials("a")
+        self.assertEqual(["a"] * 3, [self.start() for _ in range(3)])
+
+    def test_without_any_dials_there_is_nothing_to_pick(self):
+        self.assertIsNone(self.start())
+
+    def test_a_broken_memory_of_the_last_look_does_no_harm(self):
+        self.offer_dials("a", "b")
+        for text in ("", "nonsense", "1", "9" * 600):
+            self.last.write_text(text)
+            self.assertIn(self.start(), "ab")
+
+    def test_it_works_where_nothing_can_be_remembered(self):
+        self.offer_dials("a", "b")
+        self.last = self.folder / "no such folder" / "last_look"
+        self.assertIn(self.start(), "ab")
+
+    def test_random_is_offered_and_marked_like_a_look(self):
+        self.offer_dials("a")
+        self.use("random")
+        themes = (Theme * MOST_THEMES)()
+        found = {pathlib.Path(theme.settings.decode()).stem: theme.in_use for theme in themes[:self.library.find_themes(str(self.folder).encode(), themes)]}
+        self.assertEqual({"a": False, "original": False, "random": True}, found)
+
+
 class ThemePicker(Folder):
     def open(self, *looks, use=None, without=()):
         self.offer(*looks)

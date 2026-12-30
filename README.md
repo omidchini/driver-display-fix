@@ -41,25 +41,28 @@ You need a Windows PC, an empty USB stick of up to 32 GB, and about 10 minutes.
 
 ## The looks
 
-Nine looks, each inspired by the style of a time and drawn from scratch, with no name, logo or picture of a car maker. A tenth, **ORIGINAL**, keeps the maker's look and only corrects the values.
+Sixteen looks, each inspired by the style of a time or a place and made from scratch, with no name, logo or picture of a car maker. **ORIGINAL** keeps the maker's look and only corrects the values. With **RANDOM**, the
+display shows another look at every start. The brass, leather, glass, wood and rust in most of them are calculated, with light that is followed ray by ray, and not photographed.
 
-**Wood and round dials, late 1960s**
+**A watch without a back**
 
-![Round dials in wood, by day and glowing green by night](docs/wood_1960s.webp)
+![A watch whose wheels turn along with the hands, by day and by night](docs/skeleton.webp)
 
-In every look, the speed limit stands right beside the speed. From 4 km/h over the limit, the speed glows red, and a small mark on the dial shows where that is.
+The steel wheels turn with the speed, the brass ones with the power.
 
-**Art Deco, 1930s**
+**Of their time**
 
-![Fan-shaped dials in green and brass, by day and by night](docs/art_deco.webp)
+![Wood and round dials, Art Deco, jukebox, chronograph, ship's bridge, steam engine and railway station, by day on the left and by night on the right](docs/looks_of_their_time.webp)
+
+In every look, the speed limit stands right beside the speed. From 5 km/h over the limit, the speed turns red, and in most looks a small mark on the scale shows where that is.
+
+**Machines, stars and screens**
+
+![Submarine, carbon, bullet train, stealth, star atlas and digital, by day on the left and by night on the right](docs/more_looks.webp)
 
 **Number tubes, 1970s laboratory**
 
-![Glowing number tubes in brushed metal, by day and by night](docs/number_tubes.webp)
-
-**Star atlas, jukebox, chronograph, ship's bridge and 1980s digital**
-
-![Five more looks, by day on the left and by night on the right](docs/more_looks.webp)
+![Glowing number tubes of glass in brushed metal, by day and by night](docs/number_tubes.webp)
 
 ## What it corrects
 
@@ -107,7 +110,8 @@ values since the car updates of late 2026.
 
 ## What is not proven yet
 
-- **Any display or car other than the one this was made for.** There it starts from the stick, all nine looks run, and Android Auto works beside them.
+- **Any display or car other than the one this was made for.** There it starts from the stick, and Android Auto works beside the looks of version 1.0.
+- The looks with calculated light, the turning wheels and RANDOM. They have only been tried on a PC so far, not on the display.
 - Apple CarPlay, and long drives with this version.
 - The red warning and the speed limit on the road. So far they were seen with made-up values, while parked.
 - The power value. It moves with the car, but nobody has compared it with the real one.

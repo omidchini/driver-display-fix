@@ -25,6 +25,10 @@ struct theme_picker {
 bool read_setting(const char *settings, const char *name, char *value, size_t size);
 /* Finds the looks in the folder looks, by name, whose screens bring a picture for their tile. */
 int find_themes(const char *folder, struct theme *themes);
+bool asks_for_random(const char *screens);
+/* Finds the screens of a look with dials of its own, never the same twice in a row. The file last keeps the seed and the look shown,
+ * because right after a start the display has no clock and may give the same chance each time. */
+bool pick_at_random(const char *folder, const char *last, uint32_t chance, char *screens, size_t size);
 void find_theme_picker(struct theme_picker *picker, const struct maker *maker, void *sidebar, const char *folder);
 /* Switching blanks the screen for some seconds, so there is no choice while the car is in gear. */
 void show_theme_picker(struct theme_picker *picker, const struct maker *maker, const uint8_t *car, bool sidebar_is_open);

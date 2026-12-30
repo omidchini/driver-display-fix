@@ -35,17 +35,17 @@ static void turn_with_a_sign(double value, int count, double *wheels) {
     turn_all(size, count - 1, wheels + 1);
 }
 
-const struct counter ODOMETER = {50201, 7, turn_all, {DIGITS, DIGITS, DIGITS, DIGITS, DIGITS, DIGITS, DIGITS}, ROLL_SECONDS};
-const struct counter TRIP_COUNTER = {50211, 5, turn_all, {DIGITS, DIGITS, DIGITS, DIGITS, DIGITS}, ROLL_SECONDS};
-const struct counter RANGE_COUNTER = {50221, 3, turn_all, {DIGITS, DIGITS, DIGITS}, ROLL_SECONDS};
-const struct counter CLOCK = {50231, 4, turn_the_clock, {TENS_OF_HOURS, DIGITS, TENS_OF_MINUTES, DIGITS}, .roll_seconds = 0.8};
-const struct counter SPEED = {50241, 3, turn_all, {DIGITS, DIGITS, DIGITS}, .roll_seconds = 0.12};
-const struct counter LIT_SPEED = {50601, 3, turn_all, {DIGITS, DIGITS, DIGITS}, .roll_seconds = 0.12};
-const struct counter BATTERY = {50251, 3, turn_all, {DIGITS, DIGITS, DIGITS}, ROLL_SECONDS};
-const struct counter OUTSIDE = {50261, 3, turn_with_a_sign, {PLUS_AND_MINUS, DIGITS, DIGITS}, ROLL_SECONDS};
-const struct counter POWER_COUNTER = {50281, 3, turn_with_a_sign, {PLUS_AND_MINUS, DIGITS, DIGITS}, ROLL_SECONDS};
-const struct counter DISTANCE_NUMBER = {50291, 1, turn_all, {DIGITS}, ROLL_SECONDS};
-const struct counter SPEED_LIMIT = {50271, 3, turn_all, {DIGITS, DIGITS, DIGITS}, ROLL_SECONDS};
+const struct counter ODOMETER = {50201, 7, 110111, turn_all, {DIGITS, DIGITS, DIGITS, DIGITS, DIGITS, DIGITS, DIGITS}, ROLL_SECONDS};
+const struct counter TRIP_COUNTER = {50211, 5, 110112, turn_all, {DIGITS, DIGITS, DIGITS, DIGITS, DIGITS}, ROLL_SECONDS};
+const struct counter RANGE_COUNTER = {50221, 3, 110113, turn_all, {DIGITS, DIGITS, DIGITS}, ROLL_SECONDS};
+const struct counter CLOCK = {50231, 4, 110114, turn_the_clock, {TENS_OF_HOURS, DIGITS, TENS_OF_MINUTES, DIGITS}, .roll_seconds = 0.8};
+const struct counter SPEED = {50241, 3, 110115, turn_all, {DIGITS, DIGITS, DIGITS}, .roll_seconds = 0.12};
+const struct counter LIT_SPEED = {50601, 3, 110121, turn_all, {DIGITS, DIGITS, DIGITS}, .roll_seconds = 0.12};
+const struct counter BATTERY = {50251, 3, 110116, turn_all, {DIGITS, DIGITS, DIGITS}, ROLL_SECONDS};
+const struct counter OUTSIDE = {50261, 3, 110117, turn_with_a_sign, {PLUS_AND_MINUS, DIGITS, DIGITS}, ROLL_SECONDS};
+const struct counter POWER_COUNTER = {50281, 3, 110119, turn_with_a_sign, {PLUS_AND_MINUS, DIGITS, DIGITS}, ROLL_SECONDS};
+const struct counter DISTANCE_NUMBER = {50291, 1, 110120, turn_all, {DIGITS}, ROLL_SECONDS};
+const struct counter SPEED_LIMIT = {50271, 3, 110118, turn_all, {DIGITS, DIGITS, DIGITS}, ROLL_SECONDS};
 
 static bool find_strip(struct strip *strip, const struct maker *maker, void *screen, int id) {
     strip->part = maker->find_part(screen, id);
@@ -66,14 +66,26 @@ bool find_wheels(struct wheels *wheels, const struct counter *counter, const str
         pairs &= find_strip(&wheels->second_strips[i], maker, screen, counter->first_id + i + SECOND_STRIPS);
     }
     wheels->fades = pairs;
+    void *window = maker->find_part(screen, counter->window_id);
+    int room = window ? maker->get_place(window)->height * counter->numbers_on[0] : 0;
+    int pictures = room ? wheels->strips[0].place.height / room : 1;
+    wheels->flaps = pictures > 1 ? pictures : 0;
     return true;
 }
 
-static void turn(struct strip *strip, const struct maker *maker, double number, int numbers) {
-    int top = -(int)(number * strip->place.height / numbers + 0.5);
+static void put(struct strip *strip, const struct maker *maker, int top) {
     if (top == strip->place.top) return;
     strip->place.top = top;
     maker->set_place(strip->part, &strip->place);
+}
+
+static void turn(struct strip *strip, const struct maker *maker, double number, int numbers) {
+    put(strip, maker, -(int)(number * strip->place.height / numbers + 0.5));
+}
+
+static void flap(struct strip *strip, const struct maker *maker, double number, int numbers, int flaps) {
+    static const double HARDLY_FALLEN = 0.001;
+    put(strip, maker, -(int)(number * flaps + HARDLY_FALLEN) * (strip->place.height / (numbers * flaps)));
 }
 
 static void light(struct strip *strip, const struct maker *maker, int strength) {
@@ -117,7 +129,10 @@ static void fade_wheels(struct wheels *wheels, const struct counter *counter, co
 void turn_alike(struct wheels *wheels, const struct counter *counter, const struct maker *maker, const struct wheels *others) {
     double turned[MOST_WHEELS];
     counter->turn(others->shown, counter->count, turned);
-    for (int i = 0; i < counter->count; i++) turn(&wheels->strips[i], maker, turned[i], counter->numbers_on[i]);
+    for (int i = 0; i < counter->count; i++) {
+        if (wheels->flaps) flap(&wheels->strips[i], maker, turned[i], counter->numbers_on[i], wheels->flaps);
+        else turn(&wheels->strips[i], maker, turned[i], counter->numbers_on[i]);
+    }
 }
 
 void roll(struct wheels *wheels, const struct counter *counter, const struct maker *maker, double value, double gap) {
@@ -126,6 +141,7 @@ void roll(struct wheels *wheels, const struct counter *counter, const struct mak
         fade_wheels(wheels, counter, maker, value, gap);
         return;
     }
+    if (wheels->flaps) value = (double)(long)value;
     double way = value > wheels->shown ? value - wheels->shown : wheels->shown - value;
     wheels->shown = wheels->running && way < LONGEST_ROLL ? nearer(wheels->shown, value, CLOSE, gap, counter->roll_seconds) : value;
     wheels->running = true;

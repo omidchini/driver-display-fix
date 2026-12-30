@@ -13,13 +13,15 @@ from too_fast import HIGHEST_STOP
 LIBRARY = ROOT / "build" / "extras.dll"
 TRIP, TIME, TEMPERATURE, POWER, CHARGING, ROAD, HORIZON = range(50101, 50108)
 DOOR_CAR, BRAKE_LIGHT, SECOND_COLOUR, THIRD_COLOUR = range(50110, 50114)
-DIALS, HORIZON_BALL, USING_COLUMN, CHARGING_COLUMN, BATTERY_COLUMN, DISTANCE_TAPE, DISTANCE_PULSE, PHOSPHOR, BATTERY_PICTURES, LIMIT_MARK = range(50121, 50131)
+DIALS, HORIZON_BALL, USING_COLUMN, CHARGING_COLUMN, BATTERY_COLUMN, DISTANCE_TAPE, DISTANCE_PULSE, PHOSPHOR, BATTERY_PICTURES, POWER_BALL, RISING_CHARGE = range(50121, 50132)
 FIRST_SLIDER_WINDOW = 110131
-SPEED_NEEDLE, POWER_NEEDLE, BATTERY_NEEDLE, TEMPERATURE_NEEDLE, HOUR_HAND, MINUTE_HAND, RADAR_BEAM, LIMIT_STOP, LIT_STOP, DISTANCE_NEEDLE = range(90101, 90111)
+SPEED_NEEDLE, POWER_NEEDLE, BATTERY_NEEDLE, TEMPERATURE_NEEDLE, HOUR_HAND, MINUTE_HAND, RADAR_BEAM, LIMIT_STOP, LIT_STOP, DISTANCE_NEEDLE, FIRST_POWER_WHEEL, SECOND_POWER_WHEEL, FIRST_SPEED_WHEEL, SECOND_SPEED_WHEEL = range(90101, 90115)
+WHEEL_BRIDGE, DISTANCE_ONLY_WHILE_SET, SECOND_BRAKE_LIGHT, THIRD_BRAKE_LIGHT = range(50114, 50118)
 MAKERS_OWN = 50001
 LEFT_FRONT_DOOR, TRUNK = 50035, 50040
 OWN_LEFT_FRONT, OWN_RIGHT_FRONT, OWN_LEFT_BACK, OWN_RIGHT_BACK, OWN_TRUNK, OWN_HOOD, DISTANCE = range(50141, 50148)
-DISTANCE_MARKS = range(50151, 50158)
+DISTANCE_MARKS, DISTANCE_ECHOES = range(50151, 50158), range(50191, 50198)
+SPEED_LINES, LIMIT_LINES = range(50621, 50670), range(50801, 50832)
 SPEED_BARS, POWER_BARS, BATTERY_BARS = range(50501, 50549), range(50561, 50577), range(50581, 50596)
 DISTANCE_NUMBER, NUMBER_WINDOW = 50291, 110120
 NIGHT_PICTURES, DOORS_STAY, NIGHT_NEEDLES = 50108, 50109, 20
@@ -89,7 +91,7 @@ class Helper:
             self.visible.__setitem__,
             self.alpha.__setitem__,
             self.move,
-            lambda part: ctypes.addressof(self.places[part]),
+            lambda part: ctypes.addressof(self.places.setdefault(part, Place())),
             lambda values: None,
             lambda values, which, part: self.shown.__setitem__(part, (which[0].text.decode(), which[0].size, value(values, 0x34, "<i"))),
             lambda values, part: self.shown.__setitem__(part, value(values, 0x28, "<b")),
@@ -281,6 +283,37 @@ class Extras(Helper, unittest.TestCase):
             self.car(lamps=lamps)
             self.assertEqual(burns, self.visible[BRAKE_LIGHT], lamps)
 
+    def test_every_brake_light_burns_at_once(self):
+        lights = BRAKE_LIGHT, SECOND_BRAKE_LIGHT, THIRD_BRAKE_LIGHT
+        self.open(*lights)
+        for lamps in (BRAKING, OTHER_LAMPS):
+            self.car(lamps=lamps)
+            self.assertEqual([lamps == BRAKING] * 3, [self.visible[light] for light in lights])
+
+    def test_a_look_can_show_the_distance_only_after_it_was_set(self):
+        self.open(DOORS_STAY, DISTANCE, DISTANCE_ONLY_WHILE_SET, *DISTANCE_MARKS)
+        self.settle(distance=3)
+        self.assertEqual([], [mark for mark in DISTANCE_MARKS if self.visible[mark]], "nobody has set it")
+        self.settle(distance=0)
+        self.settle(distance=3)
+        self.assertEqual([], [mark for mark in DISTANCE_MARKS if self.visible[mark]], "it only came back")
+        for _ in range(50):
+            self.car(distance=5, after=0.05)
+        self.assertEqual(list(DISTANCE_MARKS[:5]), [mark for mark in DISTANCE_MARKS if self.visible[mark]])
+        for _ in range(100):
+            self.car(distance=5, after=0.05)
+        self.assertEqual([], [mark for mark in DISTANCE_MARKS if self.visible[mark]])
+
+    def test_the_echo_at_the_distance_fades_until_the_beam_comes_round(self):
+        self.open(DOORS_STAY, DISTANCE, RADAR_BEAM, *DISTANCE_ECHOES)
+        seen = []
+        for _ in range(200):
+            self.car(distance=4, after=0.02)
+            self.assertEqual([DISTANCE_ECHOES[3]], [echo for echo in DISTANCE_ECHOES if self.visible[echo]])
+            seen.append(self.alpha[DISTANCE_ECHOES[3]])
+        self.assertGreater(max(seen), 240)
+        self.assertLess(min(seen), 100)
+
     def test_doors_with_a_place_of_their_own_leave_the_distance_alone(self):
         self.open(DOORS_STAY, DOOR_CAR, OWN_LEFT_FRONT, OWN_TRUNK, DISTANCE, *DISTANCE_MARKS)
         for doors, open_ones in ((0, set()), (LEFT_FRONT_IS_OPEN, {OWN_LEFT_FRONT}), (LEFT_FRONT_IS_OPEN | TRUNK_IS_OPEN, {OWN_LEFT_FRONT, OWN_TRUNK}), (TRUNK_IS_OPEN, {OWN_TRUNK}), (0, set())):
@@ -295,9 +328,9 @@ class Extras(Helper, unittest.TestCase):
         self.visible[MAKERS_LIMIT_SIGN] = True
         for limit in (50, 100):
             self.settle(limit=limit, speed=limit)
-            self.assertEqual((True, False, limit + 4), (self.visible[LIMIT_STOP], self.visible[LIT_STOP], self.angle[LIMIT_STOP]))
+            self.assertEqual((True, False, limit + 5), (self.visible[LIMIT_STOP], self.visible[LIT_STOP], self.angle[LIMIT_STOP]))
         self.car(limit=50, after=0.02)
-        self.assertTrue(54 < self.angle[LIMIT_STOP] < 104, "it glides")
+        self.assertTrue(55 < self.angle[LIMIT_STOP] < 105, "it glides")
         self.visible[MAKERS_LIMIT_SIGN] = False
         self.car()
         self.assertFalse(self.visible[LIMIT_STOP])
@@ -321,22 +354,22 @@ class Extras(Helper, unittest.TestCase):
         for none in (155, 255):
             self.settle(limit=none, speed=200)
             self.assertEqual([False, False, False], [self.visible[part] for part in (LIMIT_WINDOW, LIMIT_STOP, LIT_STOP)], none)
-            self.assertEqual(134, self.angle[LIMIT_STOP], "it has no room further up")
+            self.assertEqual(135, self.angle[LIMIT_STOP], "it has no room further up")
 
     def test_the_stop_has_room_for_the_highest_limit(self):
-        self.assertIn(f"HIGHEST_LIMIT = {HIGHEST_STOP - 4};", (ROOT / "helper" / "extras.c").read_text(encoding="utf-8"))
+        self.assertIn(f"HIGHEST_LIMIT = {HIGHEST_STOP - 5};", (ROOT / "helper" / "extras.c").read_text(encoding="utf-8"))
 
     def test_the_stop_turns_on_the_dial_of_the_look(self):
         self.written = MakerString(b"speed 0 240 120", 15)
         self.open(DIALS, SPEED_NEEDLE, LIMIT_STOP, MAKERS_LIMIT_SIGN, LIMIT_WINDOW)
         self.visible[MAKERS_LIMIT_SIGN] = True
-        self.settle(limit=96)
+        self.settle(limit=95)
         self.assertEqual(50, self.angle[LIMIT_STOP])
 
-    def test_the_stop_shines_from_4_kilometres_per_hour_too_fast_and_does_not_flicker(self):
+    def test_the_stop_shines_from_5_kilometres_per_hour_too_fast_and_does_not_flicker(self):
         self.open(SPEED_NEEDLE, LIMIT_STOP, LIT_STOP, MAKERS_LIMIT_SIGN, LIMIT_WINDOW)
         self.visible[MAKERS_LIMIT_SIGN] = True
-        for speed, limit, shines in ((103, 100, False), (104, 100, True), (103, 100, True), (104, 100, True), (102, 100, False), (103, 100, False), (140, 100, True), (140, 0, False), (140, 140, False)):
+        for speed, limit, shines in ((104, 100, False), (105, 100, True), (104, 100, True), (105, 100, True), (103, 100, False), (104, 100, False), (140, 100, True), (140, 0, False), (140, 140, False)):
             self.car(speed=speed, limit=limit)
             self.assertEqual(shines, self.visible[LIT_STOP], (speed, limit))
         self.car(speed=200, limit=100)
@@ -345,21 +378,26 @@ class Extras(Helper, unittest.TestCase):
         self.car(speed=200, limit=100)
         self.assertFalse(self.visible[LIT_STOP], "no warning about a limit that nobody sees")
 
-    def test_a_mark_slides_to_where_the_stop_would_be_on_a_straight_scale(self):
-        """The strip is twice as wide as the scale and holds the mark in its middle."""
-        window = self.window_of(LIMIT_MARK)
-        self.open(*self.slide_sideways(LIMIT_MARK, 240, 480), MAKERS_LIMIT_SIGN, LIMIT_WINDOW)
+    def test_on_a_scale_of_lines_one_shines_red_above_the_limit(self):
+        self.open(MAKERS_LIMIT_SIGN, LIMIT_WINDOW, *LIMIT_LINES)
+        lit = lambda: [(line - LIMIT_LINES[0] + 1) * 5 for line in LIMIT_LINES if self.visible[line]]
         self.settle(limit=50)
-        self.assertFalse(self.visible[window], "the maker's program shows no limit")
+        self.assertEqual([], lit(), "the maker's program shows no limit")
         self.visible[MAKERS_LIMIT_SIGN] = True
-        for limit in (50, 130):
+        for limit in (30, 100, 150):
             self.settle(limit=limit)
-            self.assertEqual((True, limit + 4), (self.visible[window], 240 + self.places[LIMIT_MARK].left))
-        self.car(limit=50, after=0.02)
-        self.assertTrue(54 < 240 + self.places[LIMIT_MARK].left < 134, "it glides")
-        self.visible[MAKERS_LIMIT_SIGN] = False
-        self.car()
-        self.assertFalse(self.visible[window])
+            self.assertEqual([limit + 5], lit())
+        self.settle(limit=155)
+        self.assertEqual([], lit(), "a road without a limit")
+
+    def test_a_line_climbs_with_the_speed(self):
+        """There are fewer lines than points, so the nearest one moves the rest of the way."""
+        self.places |= {line: Place(0, 480 - 10 * number, 200, 20) for number, line in enumerate(SPEED_LINES)}
+        self.open(*SPEED_LINES)
+        for speed, line, top in ((0, 0, 480), (87, 85, 306), (88, 90, 304), (100, 100, 280), (240, 240, 0), (250, 240, 0)):
+            self.settle(speed=speed)
+            shown = [part for part in SPEED_LINES if self.visible[part]]
+            self.assertEqual([(line, top)], [((part - SPEED_LINES[0]) * 5, self.places[part].top) for part in shown], speed)
 
     def test_at_night_the_stop_gives_way_to_its_twin(self):
         twin = LIMIT_STOP + NIGHT_NEEDLES
@@ -368,7 +406,7 @@ class Extras(Helper, unittest.TestCase):
         self.settle(limit=100)
         self.light(True)
         self.car(limit=100)
-        self.assertEqual((False, True, 104), (self.visible[LIMIT_STOP], self.visible[twin], self.angle[twin]))
+        self.assertEqual((False, True, 105), (self.visible[LIMIT_STOP], self.visible[twin], self.angle[twin]))
 
     def test_without_a_distance_only_the_empty_window_is_left(self):
         always, known = self.moving_parts()
@@ -538,6 +576,24 @@ class Extras(Helper, unittest.TestCase):
         self.assertGreater(seen[24], 59)
         self.assertEqual(60, seen[-1])
 
+    def test_the_wheels_of_a_watch_turn_with_their_needles(self):
+        wheels = FIRST_POWER_WHEEL, SECOND_POWER_WHEEL, FIRST_SPEED_WHEEL, SECOND_SPEED_WHEEL
+        self.written = MakerString(b"powerwheel1 -80 80 240 powerwheel2 -80 80 -160 speedwheel1 0 240 480 speedwheel2 0 240 -240", 0)
+        self.open(DIALS, *wheels)
+        self.settle(speed=0, power=0)
+        before = [self.angle[wheel] for wheel in wheels]
+        self.settle(speed=60, power=40)
+        self.assertEqual([60, -40, 120, -60], [self.angle[wheel] - was for wheel, was in zip(wheels, before)])
+        self.turned.clear()
+        self.settle(speed=60, power=40)
+        self.assertEqual([], self.turned, "they rest with their needles")
+
+    def test_a_dial_may_turn_to_the_left(self):
+        self.written = MakerString(b"speed 0 240 -120", 0)
+        self.open(DIALS, SPEED_NEEDLE)
+        self.settle(speed=120)
+        self.assertEqual(-60, self.angle[SPEED_NEEDLE])
+
     def test_a_look_can_say_how_far_its_needles_turn(self):
         self.written = MakerString(b"speed 0 240 165.6 power -84 84 164.6 battery 0 100 164", 0)
         self.open(DIALS, SPEED_NEEDLE, POWER_NEEDLE, BATTERY_NEEDLE, TEMPERATURE_NEEDLE)
@@ -591,6 +647,25 @@ class Extras(Helper, unittest.TestCase):
         for power, top in ((0, -84), (24, -60), (84, 0), (99, 0), (-84, -168)):
             self.settle(power=power)
             self.assertEqual(top, self.places[HORIZON_BALL].top, power)
+
+    def test_a_ball_shows_power_above_the_middle_and_charging_below(self):
+        self.open(*self.slide(POWER_BALL, 100, 300))
+        for power, top in ((84, -200), (0, -100), (-84, 0)):
+            self.settle(power=power)
+            self.assertEqual(top, self.places[POWER_BALL].top, power)
+
+    def test_the_charge_can_rise_as_the_power_does(self):
+        self.open(*self.slide(USING_COLUMN, 100, 200), *self.slide(RISING_CHARGE, 100, 200))
+        for power, tops in ((42, (-50, 0)), (-42, (0, -50)), (0, (0, 0))):
+            self.settle(power=power)
+            self.assertEqual(tops, (self.places[USING_COLUMN].top, self.places[RISING_CHARGE].top), power)
+
+    def test_the_rising_charge_covers_the_power_only_while_it_charges(self):
+        """Both lie in the same tube, and the glass behind each has its own colour."""
+        self.open(*self.slide(USING_COLUMN, 100, 200), *self.slide(RISING_CHARGE, 100, 200))
+        for power, covers in ((42, False), (-42, True), (0, False)):
+            self.settle(power=power)
+            self.assertEqual(covers, self.visible[RISING_CHARGE], power)
 
     def test_the_columns_grow_with_their_value(self):
         """The upper half of a strip is dark and the lower half glows. While charging it is the other way round."""

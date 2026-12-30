@@ -10,16 +10,17 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools")
 from PIL import Image
 
 from layout import parts, place, unpack
-from looks import COUNTERS, MAKER, NEEDLES, add, add_counter, add_slider, cover_pages, keep_in_place, own_key, show, signs, silence
+from looks import COUNTERS, MAKER, NEEDLES, OVER_THE_WHEELS, add, add_counter, add_slider, cover_pages, keep_in_place, own_key, show, signs, silence
 from round_window import RoundWindow, add_needle, trim
 from sidebar import build_sidebar
 from too_fast import HIGHEST_STOP, RED_NUMBERS, stop_size
-from vintage_pictures import svg
 
 MODES = "Day", "Night"
 FULL, PANEL = (1600, 600), (576, 600)
 BRAKE_PART, LAYER_HEIGHT, LAYER_WIDTH = (125, 167), 330, 493
 WARMER = 1, .95, .88
+# A number that stands, and three pictures of its flap falling.
+FLAPS = 4
 MAKERS_DISTANCE, DISTANCES = MAKER + "/{}Mode/distance/distance{}.png", range(1, 8)
 LAMP_PARTS = {"TextView_nearLight": "low", "TextView_farLight": "high", "TextView_sideLight": "side", "TextView_rearFogLight": "fog",
               "TextView_turnLeft": "left", "TextView_turnRight": "right", "TextView_autoDr": "wheel", "TextView_stopSign": "hold", "TextView_seatBelts": "belt"}
@@ -55,6 +56,7 @@ class Counter:
     front: str
     still: list
     fades: bool
+    flaps: int = 1
 
 
 @dataclass
@@ -82,9 +84,10 @@ class Wheels:
     and between a sign between two wheels as (which wheel it stands before, sign, share of a wheel's width).
     The speed gets a second set of wheels in the same place, for when the car is too fast."""
 
-    def __init__(self, own, sizes, faces=None, between=None, fades=False):
-        """Wheels that roll have a front that makes them look round, numbers that fade have none."""
+    def __init__(self, own, sizes, faces=None, between=None, fades=False, flaps=False):
+        """Wheels that roll have a front that makes them look round, numbers that fade or stand on flaps have none."""
         self.own, self.sizes, self.faces, self.between, self.fades = own, sizes, {"LitSpeed": dict.fromkeys(range(3), RED_NUMBERS)} | (faces or {}), between or {}, fades
+        self.pictures_for_a_number, self.is_flat = FLAPS if flaps else 1, fades or flaps
 
     def gap(self, name, wheel):
         return round(self.sizes[wheel][0] * self.between[name][2]) if name in self.between else 0
@@ -121,17 +124,8 @@ class Wheels:
             width, gap = self.sizes[wheel][0], self.gap(name, wheel)
             before, sign = self.between[name][:2] if gap else (len(COUNTERS[name][1]), "")
             strips = [(self.picture(mode, *used), at * width + (gap if at >= before else 0), width) for at, used in enumerate(self.strips(name, wheel))]
-            found[name] = Counter(box, strips, "" if self.fades else self.front(*box[2:]), [(self.picture(mode, wheel, sign), before * width, gap)] if gap else [], self.fades)
+            found[name] = Counter(box, strips, "" if self.is_flat else self.front(*box[2:]), [(self.picture(mode, wheel, sign), before * width, gap)] if gap else [], self.fades, self.pictures_for_a_number)
         return found
-
-
-def stop_pictures(own, looks, radius, shining):
-    """The stop for the speed needle by mode, and the one that shines over it, all drawn around the hub. looks gives the colours it refers to and its drawing."""
-    reach, half = stop_size(radius)
-    picture = lambda name, content, colours="": (f"{own}/{name}{radius}.png", 2 * half, reach + 2, svg(2 * half, reach + 2, f'{colours}<g transform="translate({half} {reach})">{content}</g>'))
-    for mode, (colours, drawn) in looks.items():
-        yield picture(f"{mode}/stop", drawn, colours)
-    yield picture("lit_stop", shining)
 
 
 def stops(own, mode, dial, rests_at, low=False):
@@ -173,17 +167,17 @@ def fill_the_same(found, group, face, pattern, needle_pattern, own):
     silence(found["TextView_LimitSpeed"], nothing_of(own))
     show(found["TextView_LimitSpeed"], *face.limit)
     for name, (picture, box) in face.bars.items():
-        add(group, name, pattern, box, picture)
+        add(group, name, pattern, box, picture, visible=name == OVER_THE_WHEELS)
     for name, slider in face.sliders.items():
         add_slider(group, name, pattern, slider.box, slider.picture, slider.length, slider.front)
     for name, counter in face.counters.items():
-        add_counter(group, name, pattern, counter.box, counter.wheels, counter.front, counter.still, counter.fades)
+        add_counter(group, name, pattern, counter.box, counter.wheels, counter.front, counter.still, counter.fades, counter.flaps)
     if face.dials:
         add(group, "Dials", pattern, (0, 0, 1, 1))["text"] = face.dials
     turns = turns_of(face.dials)
     for name, needle in face.needles.items():
         add_needle(group, name, needle_pattern, needle.picture, needle.hub, needle.width, needle.above, needle.below, needle.rests_at, needle.low, turns.get(name))
-    face.window.add_distance(group, pattern, needle_pattern)
+    face.window.add_distance(group, pattern, needle_pattern, turns)
 
 
 def show_gears(part, gears):
@@ -255,12 +249,16 @@ def build_full(screen, face, own, mode):
             silence(part, nothing)
             place(part, 0, 0, 1, 1)
     place(found["TextViewSaveInterval"], 0, 0, 1, 1)
-    fix_doors_and_brake(screen, found, face, readings)
+    fix_doors_and_brake(screen, found, face, readings, own)
 
 
-def fix_doors_and_brake(screen, found, face, pattern):
-    """The maker's program puts the brake light at its own place in its window, so the window moves instead."""
+def fix_doors_and_brake(screen, found, face, pattern, own):
+    """The maker's program puts the brake light at its own place in its window, so the window moves instead. It cannot begin above the screen,
+    so a brake light up there is our own, which the helper lights, and the maker's shows nothing."""
     picture, (left, top, width, height) = face.brake
+    if top < BRAKE_PART[1]:
+        add(screen, "BrakeLight", pattern, face.brake[1], picture)
+        picture, top = nothing_of(own), BRAKE_PART[1]
     show(found["TextView_Breaklight"], picture, (*BRAKE_PART, width, height))
     layer = left - BRAKE_PART[0], top - BRAKE_PART[1]
     for part in parts(found["WindowDoorStatus"]).values():

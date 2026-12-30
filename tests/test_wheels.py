@@ -227,6 +227,41 @@ class Wheels(test_extras.Helper, unittest.TestCase):
         self.assertFalse(self.open(RANGE))
 
 
+class Flaps(test_extras.Helper, unittest.TestCase):
+    """After every number come the pictures of it falling to the next one."""
+    built = LIBRARY
+    PICTURES = 5
+    SPEED_WINDOW = 110115
+
+    def fit(self):
+        self.places[self.SPEED_WINDOW] = Place(0, 0, 78, HEIGHT)
+        self.wheels = [SPEED + number for number in range(3)]
+        for wheel in self.wheels:
+            self.places[wheel] = Place(0, 0, 26, HEIGHT * 11 * self.PICTURES)
+        self.open(*self.wheels, self.SPEED_WINDOW)
+
+    def cards(self):
+        return [divmod(-self.places[wheel].top // HEIGHT, self.PICTURES) for wheel in self.wheels]
+
+    def test_a_number_stands_still_once_it_is_reached(self):
+        self.fit()
+        for speed in (87, 88, 99, 100, 9, 0):
+            for _ in range(200):
+                self.car(speed=speed, after=TICK)
+            self.assertEqual([(int(digit), 0) for digit in f"{speed:03}"], self.cards())
+
+    def test_a_flap_stands_only_where_there_is_a_picture_of_it(self):
+        self.fit()
+        self.car(speed=87)
+        seen = set()
+        for _ in range(100):
+            self.car(speed=88, after=TICK)
+            for wheel in self.wheels:
+                self.assertEqual(0, self.places[wheel].top % HEIGHT)
+            seen.add(self.cards()[2])
+        self.assertEqual({(7, 0), (7, 1), (7, 2), (7, 3), (7, 4), (8, 0)}, seen | {(7, 0)})
+
+
 class Fading(test_extras.Helper, unittest.TestCase):
     """Two strips for each number: one goes while the other comes."""
     built = LIBRARY

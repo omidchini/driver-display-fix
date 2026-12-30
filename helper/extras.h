@@ -1,9 +1,9 @@
 #pragma once
 #include "wheels.h"
 
-enum { SPEED_NEEDLE = 90101, POWER_NEEDLE, BATTERY_NEEDLE, TEMPERATURE_NEEDLE, HOUR_HAND, MINUTE_HAND, RADAR_BEAM, LIMIT_STOP, LIT_STOP, DISTANCE_NEEDLE };
+enum { SPEED_NEEDLE = 90101, POWER_NEEDLE, BATTERY_NEEDLE, TEMPERATURE_NEEDLE, HOUR_HAND, MINUTE_HAND, RADAR_BEAM, LIMIT_STOP, LIT_STOP, DISTANCE_NEEDLE, FIRST_POWER_WHEEL, FIRST_SPEED_WHEEL = 90113 };
 
-enum { MOST_BARS = 48, MORE_COLOURS = 2 };
+enum { MOST_BARS = 49, MORE_COLOURS = 2, BRAKE_LIGHTS = 3, MOST_DISTANCE_STEPS = 7, TURNING_WHEELS = 2 };
 
 struct extras {
     void *trip, *time, *temperature;
@@ -13,11 +13,11 @@ struct extras {
     int limit;
     bool too_fast;
     double lamp_share;
-    void *door_car, *brake_light, *distance, *number_window, *radar_beam;
+    void *door_car, *brake_lights[BRAKE_LIGHTS], *distance, *number_window, *radar_beam;
     struct mark {
         void *part;
         double light;
-    } distance_marks[7];
+    } distance_marks[MOST_DISTANCE_STEPS], distance_echoes[MOST_DISTANCE_STEPS];
     struct neon {
         void *part;
         int step;
@@ -25,7 +25,8 @@ struct extras {
     struct bars {
         struct mark marks[MOST_BARS];
         double shown;
-    } speed_bars, power_bars, battery_bars;
+    } speed_bars, power_bars, battery_bars, speed_lines, limit_lines;
+    struct place line_places[MOST_BARS];
     struct door {
         void *part;
         bool ours;
@@ -38,17 +39,21 @@ struct extras {
         struct dial {
             double lowest, rest, highest, down, up;
         } dial;
-    } speed_needle, power_needle, battery_needle, temperature_needle, hour_hand, minute_hand, limit_stop, lit_stop, distance_needle;
+    } speed_needle, power_needle, battery_needle, temperature_needle, hour_hand, minute_hand, limit_stop, lit_stop, distance_needle, power_wheels[TURNING_WHEELS], speed_wheels[TURNING_WHEELS];
     struct slider {
         void *part, *window;
         struct place place;
         bool sideways;
         int hidden;
         double shown;
-    } horizon_ball, using_column, charging_column, battery_column, distance_tape, distance_pulse, phosphor, battery_pictures, limit_mark;
+    } horizon_ball, using_column, charging_column, battery_column, distance_tape, distance_pulse, phosphor, battery_pictures, power_ball, rising_charge;
     struct place power_rail, charging_rail;
     int power_width, charging_width;
     double road_share, doors_share, distance_steps;
+    /* Some looks show the distance only for a moment after it was set. */
+    bool distance_only_while_set;
+    int distance_seen;
+    double distance_goes;
     bool window_is_free, distance_is_shown;
     int minutes;
     double last_seconds, texts_seconds;

@@ -10,6 +10,8 @@
 #define TILE "theme.png"
 #define TILE_IN_USE "theme_in_use.png"
 #define TILE_FOR_MORE "more.png"
+#define AT_RANDOM "/random/"
+#define DIALS "daymode.changes"
 
 enum { THEME_BUTTON = 20003, FIRST_TILE = 20011, TILE_THAT_TURNS = TILES - 1, LONGEST_SETTINGS = 4096, LONGEST_NAME = 64, MOST_FILES = 64 };
 static const int MAKERS_OWN[MAKERS_BUTTONS] = {20001, 20002, 20004};
@@ -27,9 +29,13 @@ bool read_setting(const char *settings, const char *name, char *value, size_t si
     return end && snprintf(value, size, "%.*s", (int)(end - start - 1), start + 1) < (int)size;
 }
 
+static bool ends_with(const char *text, const char *ending) {
+    size_t length = strlen(text), expected = strlen(ending);
+    return length >= expected && !strcmp(text + length - expected, ending);
+}
+
 static bool names_settings(const char *file) {
-    size_t length = strlen(file);
-    return *file != '.' && length > strlen(ENDING) && !strcmp(file + length - strlen(ENDING), ENDING);
+    return *file != '.' && strlen(file) > strlen(ENDING) && ends_with(file, ENDING);
 }
 
 static int by_name(const void *one, const void *other) { return strcmp(one, other); }
@@ -68,6 +74,45 @@ int find_themes(const char *folder, struct theme *themes) {
     size_t count = names_of_settings(path, names);
     for (size_t i = 0; i < count && found < MOST_THEMES; i++) found += find_theme(&themes[found], path, names[i], in_use);
     return found;
+}
+
+bool asks_for_random(const char *screens) { return ends_with(screens, AT_RANDOM); }
+
+static bool find_dials(const struct theme *theme, char *screens) {
+    char dials[LONGEST_PATH + sizeof DIALS];
+    if (!read_setting(theme->settings, OWN_SCREENS, screens, LONGEST_PATH)) return false;
+    snprintf(dials, sizeof dials, "%s" DIALS, screens);
+    return !access(dials, F_OK);
+}
+
+static uint32_t next_seed(uint32_t seed, uint32_t chance) { return (seed ^ chance) * 1664525 + 1013904223; }
+
+bool pick_at_random(const char *folder, const char *last, uint32_t chance, char *screens, size_t size) {
+    static struct theme themes[MOST_THEMES];
+    char dials[MOST_THEMES][LONGEST_PATH], shown[LONGEST_PATH] = "";
+    unsigned seed = 0;
+    int count = 0, before = -1;
+    FILE *file = fopen(last, "r");
+    if (file) {
+        fscanf(file, "%u %511s", &seed, shown);
+        fclose(file);
+    }
+    for (int i = 0, found = find_themes(folder, themes); i < found; i++) {
+        if (!find_dials(&themes[i], dials[count])) continue;
+        if (!strcmp(dials[count], shown)) before = count;
+        count++;
+    }
+    if (!count) return false;
+    seed = next_seed(seed, chance);
+    bool repeats = before >= 0 && count > 1;
+    int picked = (int)((seed >> 16) % (uint32_t)(count - repeats));
+    if (repeats && picked >= before) picked++;
+    if (snprintf(screens, size, "%s", dials[picked]) >= (int)size) return false;
+    if ((file = fopen(last, "w"))) {
+        fprintf(file, "%u %s\n", seed, screens);
+        fclose(file);
+    }
+    return true;
 }
 
 static bool any_other(const struct theme_picker *picker) {
