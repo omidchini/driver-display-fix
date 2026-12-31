@@ -282,7 +282,7 @@ A pull request is ready when:
 
     .venv\Scripts\python tools\package.py
 
-writes `build/driver-display-fix.zip`, about 83 MB: the stick as above, `READ ME FIRST.txt`, and the licences of the fonts and of musl, which is built into the programs. `INCLUDED` lists the looks, so a private one never slips in.
+writes `build/driver-display-fix.zip`, about 117 MB: the stick as above, `READ ME FIRST.txt`, and the licences of the fonts and of musl, which is built into the programs. `INCLUDED` lists the looks, so a private one never slips in.
 `tests/test_package.py` checks that no file of the maker, nothing private and no folder of this PC is inside. Attach the zip to a release on GitHub; never commit it.
 
 ## Building everything
