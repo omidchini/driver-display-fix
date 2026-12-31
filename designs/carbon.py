@@ -294,16 +294,22 @@ class Carbon(Real, DrawnLook):
     def between(self, sign, kind_, width, height, theme):
         return "".join(rect(-1.4, y * height - 1.4, 2.8, 2.8, fill=theme["ink"]) for y in ((.33,) if sign == "." else (-.17, .20)))
 
-    def rod_hand(self, r, theme, reach, thick, skirt):
-        """A round black rod, equally thick up to its blunt end, on a dark cone with a cap of turned metal. All sizes are in radii of the dial."""
-        side, above = round(r * skirt) + 3, round(r * reach) + 3
+    def rod_hand(self, r, theme, reach, thick, base):
+        """A round black rod, equally thick up to its blunt end. It leaves from the edge of a large cap, brushed in circles, on a dark cone with round ridges. All sizes are in radii of the dial."""
+        side, above = round(r * base) + 3, round(r * reach) + 3
+        wide, cap, high = r * base, r * base * .66, r * base * .60
+        ridges = max(2, round((wide - cap) / 2.6))
+        from_hub = f"vec2 e=p.xy-{v2(side, above)}; float l=length(e); "
+        across = f"(l-{cap:.2f})/{wide - cap:.2f}"
 
         def build(s, hub):
-            s.code.append(f"{{ float l=length(q-{v2(*hub)}); h=U(h,vec2(max(max(l-({r * skirt:.2f}-max(p.z-1.,0.)*.38),p.z-{r * skirt * .62:.2f}),-p.z-2.)*.85,{s.of('cone', hub)}.)); }}")
-            s.rod(hub, 0, r * skirt * .4, r * (reach - thick / 2), r * thick / 2, r * thick * .5 + 2, "rod")
-            s.disc(*hub, r * skirt * .62, 0, r * skirt * .62 + 2.5, "cap", 1.2)
-        kinds = {"rod": kind("#08090a", 0, .20, .7), "cone": kind("#33363a", .3, .46, .15), "cap": kind("#d2d4d5", .45, .34, 0, 3, .08, more=f"vec2 e=p.xy-{v2(side, above)}; float t=atan(e.y,e.x); m.colour*=.62+.62*pow(abs(cos(t+.7)),3.)+.10*sin(length(e)*5.);")}
-        return made_hand(f"carbon-rod-{r}-{theme['shines']}", self.light(theme), side, above, side + 1, kinds, build)
+            s.code.append(f"{{ float l=length(q-{v2(*hub)}); float a=clamp({across},0.,1.); float top={high:.2f}*(1.-a*.85)+{(wide - cap) / ridges * .22:.2f}*cos(a*{ridges * math.tau:.3f}); h=U(h,vec2(max(max(l-{wide:.2f},(p.z-top)*.6),-p.z-2.)*.8,{s.of('cone', hub)}.)); }}")
+            s.disc(*hub, cap, 0, high + 1.5, "cap", .8)
+            s.rod(hub, 0, cap * .97, r * (reach - thick / 2), r * thick / 2, high * .75, "rod")
+        kinds = {"rod": kind("#08090a", 0, .20, .7),
+                 "cone": kind("#7b7f83", .35, .42, more=f"{from_hub}m.colour*=(.74+.36*cos({across}*{ridges * math.tau:.3f}))*(1.-.75*smoothstep(.82,.96,{across}));"),
+                 "cap": kind("#d6d8d9", .40, .32, more=f"{from_hub}float t=atan(e.y,e.x); m.colour*=(.66+.50*pow(abs(cos(t+.7)),5.))*(.93+.14*fract(sin(floor(l*1.6)*12.99)*43758.5));")}
+        return made_hand(f"carbon-ridged-{r}-{theme['shines']}", self.light(theme), side, above, side + 1, kinds, build, passes=120)
 
     def hands(self, layout, theme):
         """Each ends at the inner line of its arch."""
