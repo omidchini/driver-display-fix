@@ -29,6 +29,8 @@ You need a Windows PC, an empty USB stick of up to 32 GB, and about 10 minutes.
 
 **Undo everything:** pull out the stick and restart the display.
 
+**You have version 1.0?** Delete everything on the stick except `battery.txt`, then copy everything from the new download except its `battery.txt`.
+
 ### If something goes wrong
 
 | What you see | What to do |
@@ -37,14 +39,12 @@ You need a Windows PC, an empty USB stick of up to 32 GB, and about 10 minutes.
 | Still nothing | The stick may be laid out as GPT instead of MBR. Try another stick |
 | A dark or stuck screen | Pull out the stick and restart the display |
 | The battery is always too high or too low | Write a new reading into `battery.txt` (step 4) and restart the display |
-| The **THEME** button is grey, or missing in version 1.0 | The car is not in P |
+| The **THEME** button is grey | The car is not in P |
 
 ## The looks
 
 Twenty-two looks, each inspired by the style of a time or a place and made from scratch, with no name, logo or picture of a car maker. **ORIGINAL** keeps the maker's look and only corrects the values. With **RANDOM**, the
 display shows another look at every start: of all looks, or only of one group. The brass, leather, glass, wood and rust in most of them are calculated, with light that is followed ray by ray, and not photographed.
-
-The download, version 1.0, holds nine of them, without the groups and **RANDOM**. The others have to be [built](AGENTS.md#building-everything) for now.
 
 **A watch without a back**
 
@@ -56,11 +56,17 @@ In the middle, the steel wheels turn with the speed and the brass ones with the 
 
 ![Wood and round dials, Art Deco, jukebox, chronograph, ship's bridge, steam engine and railway station, by day on the left and by night on the right](docs/looks_of_their_time.webp)
 
-In every look, the speed limit stands right beside the speed. From 5 km/h over the limit, the speed turns red, and in most looks a small mark on the scale shows where that is.
+In every look, the speed limit stands close to the speed. From 5 km/h over the limit, the speed turns red, and in most looks a small mark on the scale shows where that is.
 
-**Machines, stars and screens**
+**After sports cars and dashboards**
 
-![Submarine, carbon, bullet train, stealth, star atlas and digital, by day on the left and by night on the right](docs/more_looks.webp)
+![Stealth, carbon, bronze, turbine, floating dial, turned steel, grand tourer, digital and amber, by day on the left and by night on the right](docs/cars.webp)
+
+In stealth and bronze, a small car takes the place of the speed while a door is open.
+
+**Stars and machines**
+
+![Star atlas, submarine and bullet train, by day on the left and by night on the right](docs/more_looks.webp)
 
 **Number tubes, 1970s laboratory**
 
