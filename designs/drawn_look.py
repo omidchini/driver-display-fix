@@ -32,7 +32,7 @@ class Hand:
 
 @dataclass
 class Bars:
-    """Bars that shine one after another. Each is (box, picture's name), and drawn names every picture with its content, drawn from its upper left corner."""
+    """Bars that shine one after another. Each is (box, picture's name), or nothing for one that is left out, and drawn names every picture with its content, drawn from its upper left corner."""
     places: list
     drawn: dict
 
@@ -275,7 +275,7 @@ class DrawnLook:
             if column.front:
                 yield file(f"{layout.name}_{name}_front"), *draw(width, height, column.front)
         for name, bars in self.bars(layout, theme).items():
-            sizes = {picture: box[2:] for box, picture in bars.places}
+            sizes = {picture: box[2:] for box, picture in filter(None, bars.places)}
             for picture, drawn in bars.drawn.items():
                 yield file(f"{layout.name}_{picture}"), *draw(*sizes[picture], drawn)
 
@@ -296,7 +296,7 @@ class DrawnLook:
                     self.window(mode, layout.name), layout.doors, (file("brake"), layout.brake) if layout.brake else (), needles,
                     {name: Slider(file(name), column.box, column.length, file(f"{name}_front") if column.front else "") for name, column in self.columns(layout, theme).items()},
                     self.dials,
-                    {f"{name}{number}": (file(picture), box) for name, bars in self.bars(layout, theme).items() for number, (box, picture) in enumerate(bars.places, 1)})
+                    {f"{name}{number}": (file(picture), box) for name, bars in self.bars(layout, theme).items() for number, place in enumerate(bars.places, 1) if place for box, picture in (place,)})
 
     def main(self, maker, chrome):
         build(self.look, self.name, maker, chrome, self.drawings, lambda mode: self.face(self.full, mode), lambda mode: self.face(self.panel, mode), fitted=True)

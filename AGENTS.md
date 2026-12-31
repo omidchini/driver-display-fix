@@ -57,7 +57,8 @@ Facts only: what is, and why; no history of how it got there.
 | `designs/cockpit.py` | The look after aircraft instruments of the 1950s, with the font Saira |
 | `designs/tubes.py` | The look with glowing number tubes, after laboratory instruments of the 1970s, with the font Saira |
 | `designs/bulb.py` | Its glass bulbs, followed ray by ray through the glass: a grid in front, ten wires, a metal shell behind |
-| `designs/atlas.py` | The look after old star charts, with the font EB Garamond |
+| `designs/atlas.py` | The look with brass instruments on an old star chart, with the font EB Garamond |
+| `designs/moon.py`, `moon_colour.jpg`, `moon_heights.png` | The real moon in every phase. Colour and heights come from the CGI Moon Kit of NASA's Scientific Visualization Studio, which has to be named as the source |
 | `designs/jukebox.py` | The look after jukeboxes of the 1950s, with the fonts Rokkitt and Josefin Sans |
 | `designs/chronograph.py` | The look with three steel watches on leather, with the fonts Josefin Sans and Saira |
 | `designs/bridge.py` | The look after the wheelhouse of an old ship, with the fonts EB Garamond and Josefin Sans |
@@ -65,10 +66,18 @@ Facts only: what is, and why; no history of how it got there.
 | `designs/station.py` | The look after an old railway station with flipping cards, with the font Saira |
 | `designs/bullet.py` | The look after the driver's desk of an early bullet train, with the font Saira |
 | `designs/submarine.py` | The look after the control room of a submarine, with the font Saira |
-| `designs/stealth.py` | The look after the panel of a stealth jet, with the font Saira |
+| `designs/stealth.py` | The look after the panel of a stealth jet: two towers for speed and power, whose numbers run behind a ring, with the font Saira |
+| `designs/wire_car.py` | A car of no make in thin lines, seen from behind and above, whose doors and lids open. `stealth` shows it in place of the speed |
 | `designs/carbon.py` | The look after sports cars of the 1990s, with carbon and green liquid crystal displays, and the font Saira |
 | `designs/skeleton.py` | The look after a watch without a back, whose wheels turn, with the font Saira |
-| `designs/digital.py` | The look after digital dashboards of the 1980s, with the font Saira |
+| `designs/digital.py` | The look after green digital dashboards of the 1980s, with the font Saira |
+| `designs/amber.py` | The look after amber digital dashboards of the 1980s, with the font Saira |
+| `designs/tourer.py` | The look after a large saloon with pale faces and golden hands, with the font Saira |
+| `designs/bronze.py` | The look after sports cars that show their mechanics, with the fonts Saira and EB Garamond |
+| `designs/turbine.py` | The look after a show car with three deep tubes, with the font Saira |
+| `designs/floating.py` | The look with three scales and three open hands on one dial, with the font Saira |
+| `designs/steel.py` | The look with faces of turned steel, whose speed hand turns to the left, with the fonts Saira and EB Garamond |
+| `designs/lit_screen.py`, `segments.py` | What the looks after sports cars share, and numbers of seven bars with the block of six panes for the doors |
 | `designs/assembly.py`, `drawing.py` | What all of them share: putting the screens together, and drawing |
 | `designs/too_fast.py` | What shows in every look that the car is too fast: red numbers, and the stop for the needle |
 | `designs/drawn_look.py` | What most of them share besides: places as a table, lamps, doors, the stop |
@@ -330,15 +339,17 @@ different at night has a hidden twin, `<name>Night`, with its id plus 20. The wi
 settings. `tools/sidebar.py` redraws it, turns the camera button into **THEME** and keeps **SETTINGS** the lowest, where the maker has it and the hand expects it. One sidebar serves day and night. Six more buttons lie hidden behind
 them, the tiles. The maker's program ignores their ids and reports a press all the same, so the starter sees it.
 
-**Choosing the look:** THEME hides the buttons and shows a tile for every look, by name. With more than six looks, the last tile is **MORE** (`more.png`), which turns the page; five looks fit on each, 24 in all. A look brings its tile itself, `theme.png` and `theme_in_use.png`
+**Choosing the look:** THEME hides the buttons and shows a tile for each group (CARS, VEHICLES, FANTASY), then RANDOM and the looks without a group. The line `group` in the settings of a look says where it belongs; `GROUPS` in
+`tools/sidebar.py` holds the list, and `GROUP_NAMES` in `helper/themes.c` the same names. A group without looks is not shown. If the tiles do not fit, the last one is **MORE** (`more.png`), which turns the page. In a group the last tile of the last page is
+**BACK** (`back.png`), so five entries fit on each page. There is room for 40 entries (`MOST_THEMES`), RANDOM included. A look brings its tile itself, `theme.png` and `theme_in_use.png`
 (`sidebar_drawings(..., tile=(picture, name))`); without one, or without its screens, it is not offered. The settings of every look lie in `looks/` beside the starter
 library, on the stick or in memory, and the tiles in the folder `ownScreens` names. A press on a tile copies the settings of that look over `EasyUI.cfg` and restarts the whole display, because the interface reads
 the folder of its screens only when it starts, and Android Auto did not connect again after a restart of the interface alone. In a trial from memory
-only the interface restarts, because memory would not survive more. THEME stays hidden when there is nothing to choose, and in R, N and D, because the screen goes
-dark for some seconds. The new settings are written beside the old ones first, so losing power should leave the old ones.
+only the interface restarts, because memory would not survive more. THEME stays hidden when there is nothing to choose. In R, N and D it is grey and does nothing, because the
+screen goes dark for some seconds; the maker's program must not hear of that press, since it takes the button for the camera. The new settings are written beside the old ones first, so losing power should leave the old ones.
 
 **RANDOM** is an entry like a look: a tile, settings, and a folder `random` with nothing but the sidebar. When `EasyUI.cfg` names that folder, the starter picks another one before it puts the screens together, so no second
-restart is needed. Every look takes part that brings dials of its own (`daymode.changes`); `original` and `random` do not. It is never the same look twice in a row. The display has no clock right after a start, so the
+restart is needed. Every look takes part that brings dials of its own (`daymode.changes`); `original` and `random` do not. Each group has a RANDOM of its own: settings such as `random_cars.cfg`, which name the same folder and a `group`, and the starter picks only from that group. It is never the same look twice in a row. The display has no clock right after a start, so the
 seed and the last look are kept in `/data/last_look`. THEME marks RANDOM as in use, not the look that shows. A look chosen with THEME turns it off.
 
 **The car's values** as the interface keeps them: the offsets in the `CAR_` list at the top of `helper/extras.c`. The range is in
@@ -350,11 +361,13 @@ our own that the helper fills (`add` with `Power` and `Charging`).
 
 **The looks in `designs/`:**
 
-- Every screen has a sign for the following distance and one for the open doors, both always shown. In most looks these are two round windows of the same size. In `station`, `carbon` and `bullet` they are flat, and on the narrow
+- Every screen has a sign for the following distance and one for the open doors, both always shown. Only in `stealth` and `bronze` the doors show just while something is open. In most looks these are two round windows of the same size. In `station`, `carbon` and `bullet` they are flat, and on the narrow
   screen of `station` both share one long window (`area` and `doors_area` in `Scene`).
 - Both signs are instruments of their time, not pictures of a car.
 - Both screens of a look show the same instruments, and both are as symmetric as their contents allow.
-- Lines on a speed dial stand every 5 km/h, longer at 10 and longest at 20.
+- Lines on a speed dial stand every 5 km/h, longer at 10 and longest at 20. Dials are even up to 240.
+- A speed scale of bars (`digital`, `amber`, `bullet`) has 38 equally wide columns: up to 140 km/h each stands for 5 km/h, above that for 10, so that the scale is seldom empty (`column_at` in `designs/drawing.py`).
+  Two of the helper's bars share a column there, and only the second of them exists.
 - The speed limit stands right beside the speed (`tests/test_instruments.py` measures it), small enough that nothing covers it.
 - No drawn car stands for one that was built, and that must stay so.
 
@@ -364,7 +377,7 @@ our own that the helper fills (`add` with `Power` and `Charging`).
 | `deco` | Road that shines from the sun towards the driver | Winged badge whose feathers turn red | Stepped brass plaque | Stepped brass clamp |
 | `cockpit` | Radar | Six flag windows | Small number window | Needle with red and white stripes, as airliners have it for the highest speed allowed |
 | `tubes` | Oscilloscope in amber: the gap between two pulses | Car of thin lines on such a screen | Three small tubes | Nothing, there is no scale; only the tubes turn red |
-| `atlas` | Tail of a comet | Car as a constellation | Golden crescent | A dark moon on the ring. Once the sun has passed it, it shines red like an eclipse |
+| `atlas` | Tail of a comet in enamel between gold wires | Car as a constellation | Golden crescent | A dark moon on the ring. Once the sun has passed it, it shines red like an eclipse |
 | `jukebox` | Grooves of a record, lit from the label outwards | Selection keys | Title strip | Chrome clamp with a red arm |
 | `chronograph` | Small dial with a hand (`DistanceNeedle`) | Silver car with six round windows that turn red, as on watches for sailing races | Steel plate with a window | Steel clamp with a red arm |
 | `bridge` | Radar | Six brass portholes | Engraved brass plate | Brass clamp |
@@ -372,16 +385,24 @@ our own that the helper fills (`add` with `Power` and `Charging`).
 | `station` | Lamps between the rails up to the next train | Coach with six cards that flip | Red frame on the dial | Steel clamp |
 | `bullet` | Plastic turning switch from 1 to 7: seven pictures, one for each step (`DistanceMark1` to `DistanceMark7`) | Six push buttons | Red box | One bar of the scale shines red (`LimitLine`) |
 | `submarine` | Sonar | Six hatch lamps, as submarines have them for diving | Enamel sign | Steel clamp |
-| `stealth` | Net of lines up to the car ahead | Six flaps, as the lamps of a landing gear | Box with cut corners | A red line across the road of the speed (`LimitLine`) |
+| `stealth` | Quarter of a circle with a small ring on it, and the number | Car of thin lines that takes the place of the speed while something is open | Red box with cut corners | A red line across the tower of the speed (`LimitLine`) |
 | `carbon` | Seven lamps that shine only while the distance changes (`DistanceOnlyWhileSet`) | Panel with six lamps | Box in the display | Black clamp |
 | `skeleton` | Lower half of a dial with two hands | Dial in six parts | Red ring around the number | Steel clamp |
-| `digital` | Road up to the car ahead | Car of glowing lines | Red box | One bar of the scale shines red (`LimitLine`) |
+| `digital` | Column of seven bars | Six panes | Red ring | One bar of the scale shines red (`LimitLine`) |
+| `amber` | Row of seven bars | Six panes | Red frame in the display | One bar of the scale shines red (`LimitLine`) |
+| `tourer` | Seven bars | Six panes | Red ring | Steel clamp |
+| `turbine` | Seven bars | Six panes | Red ring | Steel clamp |
+| `bronze` | Small dial with a hand | Polished car that takes the place of the speed while something is open | Round plate of its own below the screen | Steel clamp |
+| `floating` | Small dial with a hand | Six panes | Red ring | Steel clamp |
+| `steel` | Small dial with a hand that turns to the left | Six panes | Red ring | Steel clamp |
 
 - When the car is too fast, the numbers glow red. On the light cards of `jukebox` and the light display of `carbon` a glow would wash them out, so there they only change their colour (`speed_stands_on_light`).
 - The brake light is a round lamp with a brake disc wherever it stands among round lamps, in the same colour as the symbol of the seat belt. The word BRAKE stands in `cockpit`, whose lamps are square, and on the
   wide screens of `vintage` and `jukebox`, where it stands alone. `carbon` has two more, low on both sides of the speed (`MoreBrakeLight1`, `MoreBrakeLight2`).
 - In `chronograph`, only a value with a hand has a dial. The others stand in windows like the date on a watch.
-- In `skeleton`, two wheels turn with the hand of the power and two with that of the speed (`PowerWheel1`, `SpeedWheel1` and so on). They are needles, and move only while their hand moves. The seven small ones behind the clock and between the small dials (`TickingWheel1` to `TickingWheel7`) turn on once a second and rest in between. `WheelBridge1` to `WheelBridge3` are the frames over them.
+- In `skeleton`, two wheels turn with the hand of the power and two with that of the speed (`PowerWheel1`, `SpeedWheel1` and so on). They are needles, and move only while their hand moves. The three small ones between the small dials (`DistanceWheel1` to `DistanceWheel3`) turn only with the hand for the distance, and those behind the clock are drawn still: more moving wheels made it stutter. `WheelBridge1` and `WheelBridge2` are the frames over them.
+- The block of six panes stands for the doors as they lie: left, front lid and right above, left, tailgate and right below, each with its letters.
+- In `floating`, three hands turn on one hub: speed, power and battery. In `bronze`, one small wheel turns with each large hand (`PowerWheel1`, `SpeedWheel1`).
 - The neon of `jukebox` changes its colour (`Neon1`, `Neon2`). These are large pictures. In the car it ran smoothly on both screens.
 - Everything in a window is drawn around (0, 0) with a radius of 100, and scaled to the window of each screen.
 - The narrow screen changes to the night with the car: `dress_for_the_night` in `assembly.py` lists every picture that differs. The tubes shine the same by day and by night (`any_light`).
@@ -393,8 +414,8 @@ our own that the helper fills (`add` with `Power` and `Charging`).
 - None of them shows the tire pressures, on purpose.
 - Chrome does not draw every picture exactly alike each time: two builds of the same source differ in about 49 pictures by a few shades.
 
-**Real light:** all but `atlas` and `digital` have a background, hands and signs with calculated light. `designs/rays.py` describes a scene as shapes with a height, and follows rays through it on the graphics card, in Chrome.
-`Forge` in `designs/forge.py` builds such scenes of parts: `board`, `disc`, `ring`, `box`, `plate`, `slot`, `pipe`, `rivets`, and materials by name (`kind`). `Real` is what a look adds to `DrawnLook` for it.
+**Real light:** every look has a background, hands and signs with calculated light. `designs/rays.py` describes a scene as shapes with a height, and follows rays through it on the graphics card, in Chrome.
+`Forge` in `designs/forge.py` builds such scenes of parts: `board`, `disc`, `ring`, `box`, `plate`, `slot`, `pipe`, `rod`, `loop`, `frame`, `rivets`, and materials by name (`kind`). `Real` is what a look adds to `DrawnLook` for it.
 
 - Every result is kept in `build/light` under a name made of its whole scene, so only what changed is calculated again. The first build of a look takes minutes, later ones seconds.
 - `background` draws the scene and prints flat writing on top of it. What moves or lights up is still a picture of its own, cut to its part.
@@ -412,7 +433,7 @@ our own that the helper fills (`add` with `Power` and `Charging`).
 2. Draw every picture as a piece of web page in `drawings()`; Chrome turns them into files.
 3. Place the parts in `build()`. `parts(screen)` gives every part of the maker by name.
 4. Copy the class `Plain` in `tests/test_look.py` for it; `added` names the parts of our own on each screen. Looks put together with `assembly.py` get their tests from `tests/test_instruments.py`.
-5. Add the sidebar as `plain.py` does: `sidebar_drawings` with your own colours and a tile, so that THEME offers the look, and `build_sidebar`.
+5. Add the sidebar as `plain.py` does: `sidebar_drawings` with your own colours and a tile, so that THEME offers the look, and `build_sidebar`. Put its name into `GROUPS` in `tools/sidebar.py`; without that it stands on the first page.
 6. Check it with `tools/preview.py`: it needs a file with example values, as `{"TextViewSpeed2": {"visible": true, "text": "48"}}`. With parts the helper fills, `tools/fill.py` is easier.
 7. Run `tools/build_helper.py`, which takes our own part out of every built look and writes its settings, then
    `python tools/trial.py <adb program> <display address> look <name> original`.
@@ -434,17 +455,20 @@ on one car). Any screen can show it for good, with any of these parts:
 - `DistanceOnlyWhileSet`, a hidden part, lets the marks shine only for a moment after the distance has changed.
 - `Distance` is the still picture behind them.
 
-All of them share the place of the open doors: they vanish as soon as one opens, and return when the car has faded out. If a look gives the doors a place of their own, as every look in `designs/` does (`doors` in `Face`),
+All of them share the place of the open doors: they vanish as soon as one opens, and return when the car has faded out. If a look gives the doors a place of their own, as every look in `designs/` but `stealth` and `bronze` does (`doors` in `Face`),
 the hidden part `DoorsStay` says so: the car always shows, only the open doors come and go, and the distance stays. On the full-width screens the doors are then our own parts too, because the fixed layer ends below the cover. What stands for a value stays hidden until the car has sent one.
+With the hidden part `DoorsOverTheSpeed` instead (`doors_over_the_speed` in `Scene`), the car lies over the numbers of the speed, comes and goes with the open doors, also while driving, and the distance stays. Its picture brings its own piece of the background, so that it covers the numbers.
 
 **Strips that slide:** `add_slider` puts a strip behind a window, and the helper slides it: `HorizonBall` with the power, `UsingColumn`, `ChargingColumn` and `BatteryColumn` like the liquid in a
-thermometer (a strip half dark, half lit). `RisingCharge` rises from the bottom in the same tube as `UsingColumn` and covers it only while the car charges. `PowerBall` goes up with the power and down with the charge. A strip wider than its window slides sideways. `front` lies over it, for example with a round hole.
+thermometer (a strip half dark, half lit). `RisingCharge` rises from the bottom in the same tube as `UsingColumn` and covers it only while the car charges. `PowerBall` goes up with the power and down with the charge. `PowerTape` holds the numbers of the power on its uneven scale, the highest at the top, and is taller
+than its window by the whole scale from -80 to 80, so that the current power always stands in the middle. A strip wider than its window slides sideways. `front` lies over it, for example with a round hole, or with a ring and two ends where the numbers fade into the background.
 
-**Bars:** `SpeedBar1` to `SpeedBar48`, `PowerBar1` to `PowerBar16` and `BatteryBar1` to `BatteryBar15` light one after another with the value. `BatteryPictures` is a strip of pictures of which one shows at a time, such as the
+**Bars:** `SpeedBar1` to `SpeedBar48`, `PowerBar1` to `PowerBar16`, `BatteryBar1` to `BatteryBar15` and `TemperatureBar1` to `TemperatureBar16` light one after another with the value, and any of them may be missing. Those of power and temperature grow from
+their zero to both sides: eight bars below it, eight above, 5 degrees each for the temperature. `BatteryPictures` is a strip of pictures of which one shows at a time, such as the
 phases of the moon in `atlas`. `SpeedLine1` to `SpeedLine49` are a line that climbs a scale which is not straight: only the nearest one shows, and the helper moves it the rest of the way. `LimitLine1` to `LimitLine31` stand on
-such a scale every 5 km/h, and the one 5 km/h above the limit shows.
+such a scale every 5 km/h, and the one 5 km/h above the limit shows. `PowerLine1` to `PowerLine33` climb the same way on the scale of the power, from 80 kW of charging to 80 kW of use, with zero in the middle.
 
-**What shines with the red numbers:** `TooFastSign1` lies over a sign of the background and lights up while the car is too fast, such as the T beside the speed in `stealth`.
+**What shines with the red numbers:** `TooFastSign1` lies over a sign of the background and lights up while the car is too fast, such as the sights beside the speed in `stealth`.
 
 **Gears on a road:** where a line climbs behind the gears, `put_in_front` in `tools/looks.py` gives the maker's gears a place above the lines and below every needle.
 
@@ -455,7 +479,7 @@ such a scale every 5 km/h, and the one 5 km/h above the limit shows.
 **Needles:** a part with `pointerPic`, `pointerSize`, `fixedPoint` (the hub in the picture), `rotationPoint` (the hub in the part) and
 `startAngle` (where it rests). Copy the maker's `Pointer_Speed` and use an id from `NEEDLES`. The display draws parts
 as they come in the file, and `Look.build` writes them there by the number at the end of their key. So needles need the highest ones: first those of small dials, then the hands of the clock, then the needle of the speed with its stop (`NEEDLES_IN_ORDER`). A hidden part `Dials` says how far they turn, as
-`speed 0 240 264 battery 0 100 260`: name, lowest value, highest value, degrees between. Without it the numbers at the top of `helper/extras.c` hold. `HourHand` and `MinuteHand` follow the clock and need the hidden part `Time`.
+`speed 0 240 264 battery 0 100 260`: name, lowest value, highest value, degrees between. With a negative number of degrees a hand turns to the left. Without the part the numbers at the top of `helper/extras.c` hold. `RangeNeedle` points to the range in kilometres and needs the word `range` there. `HourHand` and `MinuteHand` follow the clock and need the hidden part `Time`.
 
 **The stop for the needle:** `LimitStop` is a needle that waits 5 km/h above the speed limit, on the dial of the speed. `LitStop` lies over it and shines while the car is too fast. The speed needle slips under both, because it always
 shows the true speed. The counter `LitSpeed` lies exactly over `Speed`, with numbers that look lit from inside, and fades in at the same moment. Numbers that fade cannot lie over each other, so there the usual ones go out while the red ones light up. `stop` in `designs/too_fast.py` draws the arm, and every look gives its own clamp;
@@ -495,7 +519,7 @@ They compile the correction, the demo, the needles and wheels, and the themes fo
 ## Not known
 
 - Whether another display or car variant works. What would be needed stands under Another display.
-- Whether the car's heading could be shown. It is not among the values the controller sends.
+- Whether the car's heading or the angle of its steering wheel could be shown. Neither is among the values the controller sends.
 - Whether Android Auto stays connected on every long drive; on the first one it did.
 - The other versions of the controller, and whether it would accept a changed program.
 - Whether any seller of related displays has an update for the car software of late 2026. None was found by 2026-12-29. The highest controller version found anywhere is 0.3.25 from August 2024, for a

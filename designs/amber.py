@@ -1,0 +1,223 @@
+"""Builds the amber look, after the glowing displays of hot hatchbacks of the 1980s, into build/amber/ui from the maker's own screens.
+
+Usage: python designs/amber.py <the display's own ui folder> <Chrome program>
+"""
+import math
+import sys
+from dataclasses import dataclass
+
+from assembly import FULL, PANEL, Wheels
+from drawing import icon, light, path, rect, SPEED_COLUMNS, column_at, share_at, shining, speed_columns, type_
+from drawn_look import LAMP_COLOURS, Bars, DrawnLook, Layout, moved
+from forge import Forge, Real, SHADE, brighter, kind
+from round_window import Scene
+from segments import DIGIT, SLANT, arrow, digit, door_panes, door_places, dots
+from too_fast import LIMIT_LINES
+from vintage_pictures import point
+
+THEMES = {
+    "Day": dict(shines=False, lit="#ffb21e", ghost="#33491c", field="#1a2a10", deep="#0d1408", pane="#22350f", writing="#d6a94a", fast="#ff6a3a", red="#ff3a1c", dark="#140c02", lamp_off="#5d5a52", door="#2a2013", mark="#a08a58"),
+    "Night": dict(shines=True, lit="#cf8d16", ghost="#1b2810", field="#0d1608", deep="#070b04", pane="#121d08", writing="#94742f", fast="#c54e28", red="#e2321a", dark="#0c0701", lamp_off="#34322c", door="#17120a", mark="#66573a"),
+}
+WHEELS = Wheels("amber", {"speed": (122, 201), "panel_speed": (62, 102), "value": (15, 25), "small": (26, 42), "panel_small": (16, 26), "limit": (24, 39), "panel_limit": (16, 27)},
+                {}, {"Clock": (2, "colon", .36), "Odometer": (6, "dot", .36), "TripCounter": (4, "dot", .36)}, fades=True)
+SPEED_BARS, FAST = 48, 130
+ROOM = 6  # Around a bar, for its light.
+ROW_HEIGHT, FOOT, LOWEST, HIGHEST = 86, 60, 8, 25
+
+
+@dataclass
+class Row:
+    """A scale from left to right. Its bars grow thicker from where it begins: at the left, or on both sides of zero. The marks stand evenly below it."""
+    left: int
+    top: int
+    width: int
+    word: str
+    count: int
+    marks: tuple
+    from_zero: bool = False
+
+    def bar(self, number):
+        """Its box on the screen."""
+        step = (self.width - 24) / self.count
+        share = abs(2 * number + 1 - self.count) / (self.count - 1) if self.from_zero else number / (self.count - 1)
+        high = LOWEST + (HIGHEST - LOWEST) * share ** 1.3
+        return self.left + 12 + number * step + 1.2, self.top + FOOT - high, step - 2.4, high
+
+    def place(self, number):
+        """The whole points its picture covers, with room for the light."""
+        x, y, wide, high = self.bar(number)
+        left, top = int(x) - ROOM, int(y) - ROOM
+        return left, top, int(x + wide) + 1 + ROOM - left, int(y + high) + 1 + ROOM - top
+
+    def mark(self, at):
+        """Where the middle of what is written below stands."""
+        if len(self.marks) == self.count:
+            return self.left + 12 + (at + .5) * (self.width - 24) / self.count
+        return self.left + 12 + at * (self.width - 24) / (len(self.marks) - 1)
+
+
+@dataclass
+class Arc:
+    """The speed once more, as bars that grow longer along a quarter of a circle."""
+    hub: tuple
+    outer: float
+    first: float
+    last: float
+    written: float
+    size: int
+    speeds: tuple  # those written beside it
+
+    def turned(self, speed):
+        return -88 + 86 * share_at(speed)
+
+    def corners(self, number):
+        start, end = (-88 + 86 * (number + at) / SPEED_COLUMNS for at in (.10, .90))
+        inner = self.outer - self.first - (self.last - self.first) * (number / SPEED_COLUMNS) ** 1.2
+        return [point(self.hub, radius, angle) for radius, angle in ((self.outer, start), (self.outer, end), (inner, end), (inner, start))]
+
+    def drawn(self, number, colour, left=0, top=0):
+        return path("M" + "L".join(f"{x - left:.2f} {y - top:.2f}" for x, y in self.corners(number)) + "Z", fill=colour)
+
+    def place(self, number):
+        across, down = zip(*self.corners(number))
+        left, top = int(min(across)) - ROOM, int(min(down)) - ROOM
+        return left, top, int(max(across)) + 1 + ROOM - left, int(max(down)) + 1 + ROOM - top
+
+
+@dataclass
+class Windows:
+    glass: list
+    strips: list
+    fields: list
+    rows: dict
+    gap: Row
+    arc: Arc
+    door: tuple
+    words: list
+    rim: int
+
+
+BATTERY, POWER, OUTSIDE = ("BATTERY %", 15, ("0", "25", "50", "75", "100")), ("POWER kW", 16, ("80", "20", "0", "20", "80"), True), ("OUTSIDE \u00b0C", 16, ("40", "20", "0", "20", "40"), True)
+GAP = "GAP", 7, tuple("1234567")
+PLACES = {
+    "full": Windows([(60, 46, 400, 400), (540, 46, 520, 400), (1140, 46, 400, 400)], [(52, 502, 1496, 62)], [(560, 58, 480, 226), (1152, 58, 376, 376)],
+                    {"BatteryBar": Row(74, 58, 372, *BATTERY), "PowerBar": Row(74, 155, 372, *POWER), "TemperatureBar": Row(74, 252, 372, *OUTSIDE)}, Row(74, 349, 372, *GAP),
+                    Arc((1516, 430), 290, 28, 88, 322, 21, (40, 80, 120, 160, 240)), (56, 25), [("SPEED KM/H", 560, 58), ("LIMIT", 940, 58), ("TOTAL KM", 560, 284), ("TRIP KM", 868, 284), ("RANGE KM", 560, 356), ("TIME", 868, 356), ("SPEED KM/H", 1152, 58)], 16),
+    "panel": Windows([(36, 92, 294, 178), (378, 92, 162, 178), (36, 308, 504, 190)], [(18, 16, 540, 46), (18, 534, 540, 54)], [(42, 97, 282, 119), (384, 97, 150, 167)],
+                     {"BatteryBar": Row(42, 313, 243, *BATTERY), "PowerBar": Row(291, 313, 243, *POWER), "TemperatureBar": Row(42, 407, 243, *OUTSIDE)}, Row(291, 407, 243, *GAP),
+                     Arc((524, 257), 114, 14, 38, 129, 13, (40, 80, 140, 240)), (46, 22), [("SPEED KM/H", 42, 97), ("LIMIT", 246, 97), ("TRIP KM", 42, 210), ("RANGE KM", 196, 210), ("SPEED KM/H", 384, 97)], 11),
+}
+DAY = dict(light1="-.45,-.72,.60", size1=".55,.18", colour1="3.0,3.0,2.9", light2=".94,-.05,.55", size2=".09,.6", colour2="1.8,1.9,2.1", room=".030,.032,.037", ceiling=".40,.42,.46", eye="900.", soft="true")
+NIGHT = brighter(DAY, .40)
+PLASTIC, TRIM, GLASS = "plastic", "trim", "glass"
+KINDS = {PLASTIC: kind("#1d1e20", 0, .52, .2), TRIM: kind("#3a3c3f", 0, .34, .4), GLASS: kind("#0b0f08", 0, .10, .8, painted=True)}
+
+
+def word(text, at, size, colour, anchor="middle"):
+    return type_(text, at, size, colour, 600, 112, anchor=anchor)
+
+
+class Amber(Real, DrawnLook):
+    name, title, fonts, themes, wheels = "amber", "1980s AMBER", {"Saira": "saira.ttf"}, THEMES, WHEELS
+    full = Layout("full", FULL, WHEELS.places(Speed=((754, 178), "speed"), SpeedLimit=((990, 119), "limit"), Odometer=((667, 334), "small"), TripCounter=((949, 334), "small"), RangeCounter=((611, 406), "small"), Clock=((937, 406), "small"),
+                                              Battery=((410, 74), "value"), PowerCounter=((410, 171), "value"), Outside=((410, 268), "value")),
+                  {name: (800 + side * (430 + 66 * at), 533) for side, group in ((-1, ("low", "side", "high", "fog")), (1, ("hold", "wheel", "belt", "brake"))) for at, name in enumerate(group)}, 25, {"left": (88, 533), "right": (1512, 533)}, 25, (945, 88, 90, 62),
+                  (526, 508, 56, 50), ((260, 392), 100), (966, 533))
+    panel = Layout("panel", PANEL, WHEELS.places(Speed=((147, 166), "panel_speed"), SpeedLimit=((287, 144), "panel_limit"), TripCounter=((97, 251), "panel_small"), RangeCounter=((232, 251), "panel_small"),
+                                                 Battery=((258, 329), "value"), PowerCounter=((507, 329), "value"), Outside=((258, 423), "value")),
+                   {name: (113 + 50 * at, 39) for at, name in enumerate(("low", "side", "high", "fog", "hold", "wheel", "belt", "brake"))}, 20, {"left": (52, 39), "right": (524, 39)}, 20, (256, 122, 62, 44),
+                   (40, 538, 56, 46), ((412, 450), 100), (456, 561))
+
+    def light(self, theme):
+        return NIGHT if theme["shines"] else DAY
+
+    def shapes(self, theme):
+        return SHADE + light("weak", 2.4)
+
+    def forged(self, theme, layout):
+        places = PLACES[layout.name]
+        s = Forge(layout.size, self.light(theme), KINDS, exposure=.95)
+        s.board(PLASTIC, "noise(q*.8)*.8-1.")
+        for (x, y, w, h), rim, corner in (*((box, places.rim, 1) for box in places.glass), *((box, 8, .75) for box in places.strips)):
+            s.box(x - rim, y - rim, w + 2 * rim, h + 2 * rim, -10, 8, TRIM, 22 * corner, 6 if corner == 1 else 4)
+            if corner == 1:
+                s.box(x - rim / 2, y - rim / 2, w + rim, h + rim, -10, 8.6, PLASTIC, 14, 2)
+            s.box(x, y, w, h, -10, 9, GLASS, 8, .4)
+        return s
+
+    def background(self, theme, layout):
+        """The display lies flat behind its glass, with everything that is dark on it."""
+        places, ghost, size = PLACES[layout.name], theme["ghost"], 14 if layout is self.full else 12
+        # Every label stands above its value, at the upper left.
+        label = lambda text, left, top: word(text, (left + 12, top + 16), size, theme["lit"], "start")
+        drawn = "".join(rect(*box, fill=theme["deep"], rx=6) for box in places.fields)
+        for name, row in (*places.rows.items(), ("Gap", places.gap)):
+            drawn += rect(row.left, row.top, row.width, ROW_HEIGHT, fill=theme["field"], rx=6) + "".join(rect(*row.bar(number), fill=ghost) for number in range(row.count)) + label(row.word, row.left, row.top)
+            for at, text in enumerate(row.marks):
+                drawn += word(text, (row.mark(at) + (8 if at == 0 else -8 if at == len(row.marks) - 1 else 0) * (len(row.marks) < row.count), row.top + 73), size, theme["writing"])
+        arc = places.arc
+        drawn += "".join(arc.drawn(number, ghost) for number in range(SPEED_COLUMNS))
+        drawn += "".join(type_(value, point(arc.hub, arc.written, arc.turned(value)), arc.size, theme["lit"] if value < FAST + 5 else theme["fast"], 600, 100) for value in arc.speeds)
+        left, top, width, height = layout.counters["Speed"][1]
+        wide = width / 3
+        drawn += "".join(f'<g transform="translate({left + (at + .5) * wide:.1f} {top + height / 2:.1f}) skewX({SLANT})">{rect(-wide * .43, -height * .44, wide * .86, height * .88, fill=theme["pane"], rx=wide * .13)}</g>' for at in range(3))
+        drawn += "".join(moved(pane, layout.doors) for pane in door_panes(self.doors_of(layout), places.door, theme["door"], theme["mark"]).values())
+        return super().background(theme, layout) + drawn + "".join(label(*words) for words in places.words)
+
+    def doors_of(self, layout):
+        wide, high = PLACES[layout.name].door
+        return door_places(wide + 4, high + 3)
+
+    def lamp(self, name, radius, theme, on):
+        if name in ("left", "right"):
+            sign = arrow(name, radius * .7, fill=LAMP_COLOURS[name] if on else theme["lamp_off"])
+            return shining(sign) if on else sign
+        return super().lamp(name, radius * .98, theme, on)
+
+    def gear(self, letter, width, height, theme, chosen):
+        sign = lambda colour: type_(letter, (0, 1), height * .60, colour, 700, 100)
+        return shining(rect(-width * .41, -height * .42, width * .82, height * .84, fill=theme["lit"], rx=5)) + sign(theme["dark"]) if chosen else sign(theme["mark"])
+
+    def limit(self, width, height, theme, known):
+        frame = f'<g transform="skewX({SLANT})">{rect(-width * .43, -height * .41, width * .86, height * .82, fill=theme["pane"], stroke=theme["red"], stroke_width=height * .06, rx=height * .11)}</g>'
+        return shining(frame) if known else f'<g opacity=".25">{frame}</g>'
+
+    def number(self, sign, width, height, theme, face):
+        return digit(sign, height * DIGIT, theme["lit"], 0 if height > 100 else .08)
+
+    def between(self, sign, kind_, width, height, theme):
+        return dots(sign, height * DIGIT, theme["lit"])
+
+    def bars(self, layout, theme):
+        places = PLACES[layout.name]
+        found = {}
+        for name, numbers, colour in (("SpeedBar", speed_columns(SPEED_BARS), "lit"), ("LimitLine", [int(column_at(value)) for value in LIMIT_LINES], "red")):
+            found[name] = Bars([number is not None and (places.arc.place(number), f"{name}{number}") for number in numbers], {f"{name}{number}": shining(places.arc.drawn(number, theme[colour], *places.arc.place(number)[:2])) for number in numbers if number is not None})
+        for name, row in places.rows.items():
+            found[name] = Bars([(row.place(number), f"{name}{number}") for number in range(row.count)], {f"{name}{number}": self.lit_bar(row, number, theme) for number in range(row.count)})
+        return found
+
+    def lit_bar(self, row, number, theme, at=None):
+        """Drawn from the upper left corner of its place, or from another point."""
+        (left, top), (x, y, wide, high) = at or row.place(number)[:2], row.bar(number)
+        return shining(rect(x - left, y - top, wide, high, fill=theme["lit"]))
+
+    def scene_for(self, layout, theme):
+        places, middle = PLACES[layout.name], layout.window[0]
+        row = places.gap
+        across, down = 3 * places.door[0] + 20, 2 * places.door[1] + 15
+        return Scene(self.shapes(theme), "", "", {name: shining(pane) for name, pane in door_panes(self.doors_of(layout), places.door, theme["red"], "#fff").items()}, [self.lit_bar(row, number, theme, middle) for number in range(row.count)],
+                     area=(row.left - middle[0], row.top - middle[1], row.width, ROW_HEIGHT), doors_area=(-across / 2, -down / 2, across, down))
+
+    def tile(self, theme):
+        width, height = self.wheels.sizes["speed"]
+        left, top = self.full.counters["Speed"][1][:2]
+        speed = "".join(moved(self.number(sign, width, height, theme, ""), (left + (at + .5) * width, top + height / 2)) for at, sign in enumerate("088"))
+        return f'<svg width="106" height="60" viewBox="520 40 560 317">{self.background(theme, self.full)}{speed}</svg>'
+
+    front, quiet, mark, behind_chosen = "#ffb21e", "#d6a94a", "#ff3a1c", "#ffb21e1a"
+
+
+if __name__ == "__main__":
+    Amber().main(*sys.argv[1:])

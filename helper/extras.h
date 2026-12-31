@@ -1,9 +1,9 @@
 #pragma once
 #include "wheels.h"
 
-enum { SPEED_NEEDLE = 90101, POWER_NEEDLE, BATTERY_NEEDLE, TEMPERATURE_NEEDLE, HOUR_HAND, MINUTE_HAND, RADAR_BEAM, LIMIT_STOP, LIT_STOP, DISTANCE_NEEDLE, FIRST_POWER_WHEEL, FIRST_SPEED_WHEEL = 90113, FIRST_TICKING_WHEEL = 90141 };
+enum { SPEED_NEEDLE = 90101, POWER_NEEDLE, BATTERY_NEEDLE, TEMPERATURE_NEEDLE, HOUR_HAND, MINUTE_HAND, RADAR_BEAM, LIMIT_STOP, LIT_STOP, DISTANCE_NEEDLE, FIRST_POWER_WHEEL, FIRST_SPEED_WHEEL = 90113, RANGE_NEEDLE = 90115, FIRST_DISTANCE_WHEEL = 90141 };
 
-enum { MOST_BARS = 49, MORE_COLOURS = 2, BRAKE_LIGHTS = 3, MOST_DISTANCE_STEPS = 7, TURNING_WHEELS = 2, TICKING_WHEELS = 7 };
+enum { MOST_BARS = 49, MORE_COLOURS = 2, BRAKE_LIGHTS = 3, MOST_DISTANCE_STEPS = 7, TURNING_WHEELS = 2, DISTANCE_WHEELS = 3 };
 
 struct extras {
     void *trip, *time, *temperature;
@@ -26,12 +26,12 @@ struct extras {
         struct mark marks[MOST_BARS];
         struct place places[MOST_BARS];
         double shown;
-    } speed_bars, power_bars, battery_bars, speed_lines, limit_lines;
+    } speed_bars, power_bars, battery_bars, speed_lines, limit_lines, power_lines, temperature_bars;
     struct door {
         void *part;
         bool ours;
     } doors[6];
-    bool doors_stay;
+    bool doors_stay, doors_leave_the_distance;
     struct needle {
         void *part, *turned;
         double angle;
@@ -39,14 +39,14 @@ struct extras {
         struct dial {
             double lowest, rest, highest, down, up;
         } dial;
-    } speed_needle, power_needle, battery_needle, temperature_needle, hour_hand, minute_hand, limit_stop, lit_stop, distance_needle, power_wheels[TURNING_WHEELS], speed_wheels[TURNING_WHEELS], ticking_wheels[TICKING_WHEELS];
+    } speed_needle, power_needle, battery_needle, temperature_needle, hour_hand, minute_hand, limit_stop, lit_stop, distance_needle, range_needle, power_wheels[TURNING_WHEELS], speed_wheels[TURNING_WHEELS], distance_wheels[DISTANCE_WHEELS];
     struct slider {
         void *part, *window;
         struct place place;
         bool sideways;
         int hidden;
         double shown;
-    } horizon_ball, using_column, charging_column, battery_column, distance_tape, distance_pulse, phosphor, battery_pictures, power_ball, rising_charge;
+    } horizon_ball, using_column, charging_column, battery_column, distance_tape, distance_pulse, phosphor, battery_pictures, power_ball, rising_charge, power_tape;
     struct place power_rail, charging_rail;
     int power_width, charging_width;
     double road_share, doors_share, distance_steps;

@@ -16,6 +16,7 @@ BATTERY_AT, OUTSIDE_AT, POWER_AT = ((364, 226), 74), ((286, 368), 62), ((442, 36
 P_SPEED, P_CLOCK, P_SMALLS = ((288, 174), 152), ((458, 444), 106), ((118, 444), 106)
 P_BATTERY, P_OUTSIDE, P_POWER = ((118, 394), 48), ((70, 480), 42), ((166, 480), 42)
 NIGHT = brighter(dict(light1="-.45,-.74,.62", size1=".50,.10", colour1="2.2,2.3,2.5", light2=".94,-.05,.58", size2=".06,.6", colour2="1.4,1.6,2.0", room=".015,.016,.020", ceiling=".20,.21,.24", eye="900."), 1.9)
+GREEN_FROM_ABOVE = NIGHT | dict(light1="0.,-.80,.60", colour1="1.0,7.0,2.0")
 DAY = dict(light1="-.45,-.74,.62", size1=".60,.18", colour1="5.6,5.6,5.6", light2=".94,-.05,.58", size2=".10,.6", colour2="2.6,2.8,3.0", room=".045,.047,.05", ceiling=".70,.71,.73", eye="900.")
 THREAD = 7.0
 WEAVE = f"vec2 g=floor(p.xy/{THREAD}); float t=mod(g.x+g.y*1.,4.); bool warp=t<1.5; vec2 c=fract(p.xy/{THREAD})-.5; m.grain=warp?3:4; m.amount=.20; m.colour*=(warp?1.15:.75)*(.8+.4*hash(g))*(1.-.5*dot(c,c));"
@@ -23,6 +24,17 @@ WEAVE = f"vec2 g=floor(p.xy/{THREAD}); float t=mod(g.x+g.y*1.,4.); bool warp=t<1
 
 def words(text, at, size, colour="#0d0e0f", weight=600, spacing=0, stretch=68, anchor="middle"):
     return type_(text, at, size, colour, weight, stretch, spacing, anchor=anchor)
+
+
+# At night a green bar above the dials lights them. It hangs out of sight, so only its light is drawn: (middle, half its width, how far down it hangs, how far its light reaches).
+LIGHT_BAR = {"full": (800, 290, 17, 255), "panel": (288, 128, 5, 175)}
+BAR_LIGHT = "vec3(.10,1.,.20)"
+
+
+def lit_from_above(bar, strength):
+    """What falls on a surface: most right below the bar, less further down and to the sides."""
+    x, half, down, reach = bar
+    return f"{{ float b=0.; for(int i=-2;i<3;i++){{ float e=length(p.xy-vec2({x}.+float(i)*{half * .4:.1f},{down}.))/{reach}.; b+=.2/(1.+e*e); }} m.shine+=m.colour*{BAR_LIGHT}*b*{strength}; }}"
 
 
 round_ = lambda low, high, reach=TURN, start=135: (lambda v: start + reach * (v - low) / (high - low))
@@ -76,11 +88,11 @@ class Carbon(Real, DrawnLook):
         return SHADE + SHADOW + light("weak", 2.2) + light("strong", 5)
 
     def forged(self, theme, layout):
-        full, night = layout.name == "full", theme["shines"]
+        full, night, bar = layout.name == "full", theme["shines"], LIGHT_BAR[layout.name]
         lcd = "float x=smoothstep(-1.,1.,sin(p.x*3.1416/1.5)*sin(p.y*3.1416/1.5)); m.shine=vec3(.34,.46,.045)*LEVEL*(.95+.05*x); m.shine*=1.-F(p.xy).a*.95;".replace("LEVEL", ".95" if not night else ".30")
-        s = Forge(layout.size, self.light(theme), {"carbon": kind("#1d1e20", .55, .34, .55, more=WEAVE), "silver": kind("#c3c5c6" if not night else "#3b3f42", .62, .40, 0, 3, .07, painted=True), "rim": kind("#0a0b0c", 0, .10, 1), "lcd": kind("#26330a", 0, .3, .5, painted=True, more=lcd), "unlit": kind("#3d0b08", 0, .22, .7, painted=True), "red lens": kind("#5a0906", 0, .10, .9), "bright ring": BRIGHT_RING, "smoked": kind("#2b2d2e", 0, .16, .8), "suede": kind("#1b1c1e", 0, .95, more="m.colour*=.55+.9*cloud(p.xy*.02)*cloud(p.xy*.6+3.)*2.;")}, .75 if night else 0)
+        s = Forge(layout.size, self.light(theme), {"carbon": kind("#1d1e20", .55, .34, .55, more=WEAVE + lit_from_above(bar, 1.6) * night), "silver": kind("#83867f", .55, .42, 0, 3, .07, painted=True, worn=lit_from_above(bar, 2.3)) if night else kind("#c3c5c6", .62, .40, 0, 3, .07, painted=True), "rim": kind("#0a0b0c", 0, .10, 1), "lcd": kind("#26330a", 0, .3, .5, painted=True, more=lcd), "unlit": kind("#3d0b08", 0, .22, .7, painted=True), "red lens": kind("#5a0906", 0, .10, .9), "bright ring": BRIGHT_RING, "smoked": kind("#2b2d2e", 0, .16, .8), "suede": kind("#1b1c1e", 0, .95, more="m.colour*=.55+.9*cloud(p.xy*.02)*cloud(p.xy*.6+3.)*2.;")}, .75 if night else 0)
         s.board("carbon", f"(mod(floor(q.x/{THREAD})+floor(q.y/{THREAD}),4.)<1.5?.12:0.)")
-        ink = "#0b0c0d" if not night else "#d6efc0"
+        ink = "#0b0c0d"
         s.add(f"ext(q.y-{14 if full else 0}.,p.z,-20.,30.,12.)", "suede")
         def face(m, r):
             s.gauge(*m, r, "rim", "silver", 0, 0, 9, lip="rim")
@@ -165,8 +177,8 @@ class Carbon(Real, DrawnLook):
         return rect(-1.4, height * .33 - 1.4, 2.8, 2.8, fill="#10180a")
 
     def hands(self, layout, theme):
-        full, light = layout.name == "full", self.light(theme)
-        one = lambda name, r, share, wide, hub, tail=.10: hand(f"carbonflat-{name}-{r}-{theme['shines']}", r * share, wide, hub, light, "#070708" if not theme["shines"] else "#ff6a34", "steel", .8 if theme["shines"] else None, tail, .80, cap="flat")
+        full, light = layout.name == "full", GREEN_FROM_ABOVE if theme["shines"] else DAY
+        one = lambda name, r, share, wide, hub, tail=.10: hand(f"carbonflat-{name}-{r}-{theme['shines']}", r * share, wide, hub, light, "#070708", "steel", None, tail, .80, cap="flat")
         speed, power = (SPEED_AT[1], POWER_AT[1]) if full else (P_SPEED[1], P_POWER[1])
         found = {"SpeedNeedle": one("speed", speed, .90, speed * .050, speed * .082), "PowerNeedle": one("smallpower", power, .86, 4.2 if full else 3.3, 8.4 if full else 6.6)} | stops(speed, light, "#c22418", "black")
         battery, outside, clock = (BATTERY_AT[1], OUTSIDE_AT[1], CLOCK_AT[1]) if full else (P_BATTERY[1], P_OUTSIDE[1], P_CLOCK[1])

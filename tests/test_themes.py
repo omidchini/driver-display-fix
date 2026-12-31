@@ -15,7 +15,9 @@ LIBRARY = ROOT / "build" / "themes.dll"
 THEME_BUTTON = 20003
 MAKERS_BUTTONS = [20001, 20002, 20004]
 TILES = list(range(20011, 20017))
-MOST_THEMES = 24
+MOST_THEMES = 40
+NO_GROUP = -1
+FULL = 255
 
 
 def setUpModule():
@@ -25,7 +27,7 @@ def setUpModule():
 
 
 class Theme(ctypes.Structure):
-    _fields_ = [("settings", ctypes.c_char * 512), ("picture", ctypes.c_char * 512), ("in_use", ctypes.c_bool)]
+    _fields_ = [("settings", ctypes.c_char * 512), ("picture", ctypes.c_char * 512), ("group", ctypes.c_int), ("in_use", ctypes.c_bool), ("at_random", ctypes.c_bool)]
 
 
 class Folder(unittest.TestCase):
@@ -38,18 +40,23 @@ class Folder(unittest.TestCase):
         (self.folder / "looks").mkdir()
         self.library = ctypes.CDLL(str(LIBRARY))
 
-    def settings(self, name):
-        return json.dumps({"rotateScreen": 270, "resPath": "/tmp/screens/", "ownScreens": f"{(self.folder / name).as_posix()}/ui/"}, indent=1)
+    def settings(self, name, group=""):
+        return json.dumps({"rotateScreen": 270, "resPath": "/tmp/screens/", "ownScreens": f"{(self.folder / name).as_posix()}/{'' if name == 'random' else 'ui/'}", **({"group": group} if group else {})}, indent=1)
 
-    def offer(self, *names, tile=True):
+    def offer(self, *names, tile=True, group=""):
         for name in names:
-            (self.folder / "looks" / f"{name}.cfg").write_text(self.settings(name))
-            (self.folder / name / "ui").mkdir(parents=True)
+            (self.folder / "looks" / f"{name}.cfg").write_text(self.settings(name, group))
+            screens = self.folder / name / ("" if name == "random" else "ui")
+            screens.mkdir(parents=True)
             for picture in ("theme.png", "theme_in_use.png") if tile else ():
-                (self.folder / name / "ui" / picture).touch()
+                (screens / picture).touch()
 
-    def use(self, name):
-        (self.folder / "EasyUI.cfg").write_text(self.settings(name))
+    def offer_random(self, group):
+        """All of them share the folder of the entry random."""
+        (self.folder / "looks" / f"random_{group}.cfg").write_text(self.settings("random", group))
+
+    def use(self, name, group=""):
+        (self.folder / "EasyUI.cfg").write_text(self.settings(name, group))
 
 
 class Themes(Folder):
@@ -76,6 +83,25 @@ class Themes(Folder):
         self.offer(*names)
         self.assertEqual(names[:MOST_THEMES], self.names())
 
+    def test_a_group_nobody_knows_does_not_hide_a_look(self):
+        self.offer("plain", group="tractors")
+        themes = (Theme * MOST_THEMES)()
+        self.assertEqual(1, self.library.find_themes(str(self.folder).encode(), themes))
+        self.assertEqual(NO_GROUP, themes[0].group)
+
+    def test_only_the_entry_random_of_the_same_group_is_in_use(self):
+        self.offer("random")
+        self.offer_random("cars")
+        self.offer_random("fantasy")
+        for group, name in (("", "random"), ("cars", "random_cars")):
+            self.use("random", group)
+            self.assertEqual([name], [found for found, _, in_use in self.found() if in_use])
+
+    def test_a_look_chosen_before_there_were_groups_is_still_in_use(self):
+        self.offer("vintage", group="cars")
+        self.use("vintage")
+        self.assertEqual([("vintage", "theme_in_use.png", True)], self.found())
+
     def test_other_files_are_not_offered(self):
         self.offer("plain", "vintage")
         (self.folder / "looks" / "vintage.cfg").unlink()
@@ -95,8 +121,8 @@ class AtRandom(Folder):
         self.last = self.folder / "last_look"
         self.offer("random", "original")
 
-    def offer_dials(self, *names):
-        self.offer(*names)
+    def offer_dials(self, *names, group=""):
+        self.offer(*names, group=group)
         for name in names:
             (self.folder / name / "ui" / "daymode.changes").touch()
 
@@ -133,6 +159,23 @@ class AtRandom(Folder):
         self.offer_dials("a", "b")
         self.assertEqual({"a", "b"}, {self.start() for _ in range(20)})
 
+    def test_the_entry_random_of_a_group_stays_inside_it(self):
+        self.offer_dials("a", "b", "c", group="cars")
+        self.offer_dials("d", "e", group="fantasy")
+        self.offer_dials("f")
+        self.offer_random("fantasy")
+        for group, expected in (("cars", "abc"), ("fantasy", "de"), ("", "abcdef")):
+            self.use("random", group)
+            self.assertEqual(set(expected), {self.start() for _ in range(60)}, group)
+
+    def test_after_a_change_of_the_group_the_last_look_does_no_harm(self):
+        self.offer_dials("a", group="cars")
+        self.offer_dials("d", group="fantasy")
+        self.use("random", "cars")
+        self.assertEqual("a", self.start())
+        self.use("random", "fantasy")
+        self.assertEqual("d", self.start())
+
     def test_a_single_look_is_shown_every_time(self):
         self.offer_dials("a")
         self.assertEqual(["a"] * 3, [self.start() for _ in range(3)])
@@ -164,17 +207,18 @@ class ThemePicker(Folder):
         self.offer(*looks)
         self.use(use or looks[0])
         self.visible = {part: part in MAKERS_BUTTONS for part in (THEME_BUTTON, *MAKERS_BUTTONS, *TILES) if part not in without}
-        self.pictures = {}
+        self.pictures, self.strength = {}, {}
         kinds = dict(Maker._fields_)
         self.maker = Maker(find_part=kinds["find_part"](lambda screen, part: part if part in self.visible else None),
                            set_visible=kinds["set_visible"](self.visible.__setitem__),
+                           set_alpha=kinds["set_alpha"](self.strength.__setitem__),
                            set_picture=kinds["set_picture"](self.show_picture))
         self.picker = ctypes.create_string_buffer(2048 * MOST_THEMES)
         self.library.find_theme_picker(self.picker, ctypes.byref(self.maker), ctypes.c_void_p(1), str(self.folder).encode())
 
     def show_picture(self, part, path):
         path = pathlib.Path(path.decode())
-        self.pictures[part] = "MORE" if path.name == "more.png" else path.parent.parent.name
+        self.pictures[part] = path.parent.parent.name if path.name.startswith("theme") and path.parent.name == "ui" else "random" if path.name.startswith("theme") else path.stem.upper()
 
     def offered(self):
         return [self.pictures[tile] for tile in TILES if self.visible[tile]]
@@ -252,6 +296,65 @@ class ThemePicker(Folder):
         self.press(THEME_BUTTON)
         self.assertEqual([*"abcde", "MORE"], self.offered())
 
+    def open_groups(self, use="a", group="cars"):
+        self.offer("a", "b", group="cars")
+        self.offer(*"uvwxyz", group="fantasy")
+        self.offer("original")
+        for name in ("cars", "vehicles", "fantasy"):
+            self.offer_random(name)
+        self.open("random")
+        self.use(use, group)
+        self.library.find_theme_picker(self.picker, ctypes.byref(self.maker), ctypes.c_void_p(1), str(self.folder).encode())
+        self.press(THEME_BUTTON)
+
+    def test_the_groups_come_first_and_one_without_looks_stays_away(self):
+        self.open_groups(use="original", group="")
+        self.assertEqual(["CARS", "FANTASY", "random", "original"], self.offered())
+
+    def test_the_group_of_the_look_in_use_is_marked(self):
+        self.open_groups()
+        self.assertEqual(["CARS_IN_USE", "FANTASY", "random", "original"], self.offered())
+
+    def test_random_for_all_marks_no_group(self):
+        self.open_groups(use="random", group="")
+        self.assertEqual(["CARS", "FANTASY", "random", "original"], self.offered())
+
+    def test_a_group_begins_with_random_and_ends_with_the_way_back(self):
+        self.open_groups()
+        self.assertEqual((True, None), self.press(TILES[0]))
+        self.assertEqual(["random", "a", "b", "BACK"], self.offered())
+        self.assertEqual((True, None), self.press(TILES[5]))
+        self.assertEqual(["CARS_IN_USE", "FANTASY", "random", "original"], self.offered())
+
+    def test_a_long_group_has_pages_and_the_last_one_leads_back(self):
+        self.open_groups()
+        self.press(TILES[1])
+        self.assertEqual(["random", *"uvwx", "MORE"], self.offered())
+        self.press(TILES[5])
+        self.assertEqual(["y", "z", "BACK"], self.offered())
+        self.press(TILES[5])
+        self.assertEqual(["CARS_IN_USE", "FANTASY", "random", "original"], self.offered())
+
+    def test_a_tile_in_a_group_chooses_its_look_or_random_there(self):
+        self.open_groups()
+        self.press(TILES[1])
+        self.assertEqual((True, "random_fantasy"), self.press(TILES[0]))
+        self.press(THEME_BUTTON)
+        self.press(TILES[1])
+        self.press(TILES[5])
+        self.assertEqual((True, "z"), self.press(TILES[1]))
+
+    def test_random_for_all_is_chosen_beside_the_groups(self):
+        self.open_groups()
+        self.assertEqual((True, "random"), self.press(TILES[2]))
+
+    def test_the_choice_opens_with_the_groups_again(self):
+        self.open_groups()
+        self.press(TILES[1])
+        self.car(sidebar=False)
+        self.press(THEME_BUTTON)
+        self.assertEqual(["CARS_IN_USE", "FANTASY", "random", "original"], self.offered())
+
     def test_the_makers_buttons_stay_the_makers(self):
         self.open("cockpit", "plain")
         for part in MAKERS_BUTTONS:
@@ -265,16 +368,37 @@ class ThemePicker(Folder):
         self.car(sidebar=False)
         self.assertEqual({THEME_BUTTON, *MAKERS_BUTTONS}, self.seen())
 
-    def test_there_is_no_choice_in_gear(self):
+    def is_grey(self):
+        return self.strength.get(THEME_BUTTON, FULL) < FULL / 2
+
+    def test_in_gear_the_button_turns_grey_and_stays_where_it_is(self):
         for gear in (REVERSE, NEUTRAL, DRIVE):
             with self.subTest(gear=gear):
                 self.setUp()
                 self.open("cockpit", "plain")
-                self.press(THEME_BUTTON)
-                self.car(gear)
-                self.assertEqual(set(MAKERS_BUTTONS), self.seen())
                 self.car(PARK)
+                self.assertFalse(self.is_grey())
+                self.car(gear)
                 self.assertEqual({THEME_BUTTON, *MAKERS_BUTTONS}, self.seen())
+                self.assertTrue(self.is_grey())
+                self.car(PARK)
+                self.assertFalse(self.is_grey())
+
+    def test_a_grey_button_does_nothing_and_the_maker_never_hears_of_it(self):
+        self.open("cockpit", "plain")
+        self.car(DRIVE)
+        self.assertEqual((True, None), self.press(THEME_BUTTON))
+        self.assertEqual({THEME_BUTTON, *MAKERS_BUTTONS}, self.seen())
+        self.car(PARK)
+        self.press(THEME_BUTTON)
+        self.assertEqual(set(TILES[:2]), self.seen())
+
+    def test_the_choice_closes_when_the_car_is_put_in_gear(self):
+        self.open("cockpit", "plain")
+        self.press(THEME_BUTTON)
+        self.car(DRIVE)
+        self.assertEqual({THEME_BUTTON, *MAKERS_BUTTONS}, self.seen())
+        self.assertTrue(self.is_grey())
 
     def test_stays_hidden_without_another_look(self):
         self.open("plain")

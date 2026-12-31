@@ -204,9 +204,9 @@ def show_gears(part, gears):
 
 
 def look_alike(one, other):
-    """Chrome does not draw every picture exactly alike each time, so a few shades do not count."""
+    """Chrome does not draw every picture exactly alike each time, so a few shades do not count, nor does the colour of what is transparent."""
     with Image.open(one) as first, Image.open(other) as second:
-        return first.size == second.size and all(high <= FEW_SHADES for _, high in ImageChops.difference(first.convert("RGBA"), second.convert("RGBA")).getextrema())
+        return first.size == second.size and all(high <= FEW_SHADES for _, high in ImageChops.difference(*(picture.convert("RGBA").convert("RGBa") for picture in (first, second))).getextrema())
 
 
 def dress_for_the_night(screen, group, pattern, look):
@@ -243,7 +243,7 @@ def build_panel(screen, face, needle_pattern, look, own):
     face.window.add_doors(found["Window_driving"], found["TextView_BatPer"], face.doors)
     picture, box = face.brake
     add(found["Window_driving"], "BrakeLight", found["TextView_BatPer"], box, picture)
-    if "HourHand" in face.needles:
+    if "HourHand" in face.needles or "Clock" in face.counters:
         add_time(found["Window_driving"], found["TextView_BatPer"])
     dress_for_the_night(screen, found["Window_driving"], found["TextView_BatPer"], look)
 

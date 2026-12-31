@@ -21,18 +21,18 @@ COUNTERS = {"Odometer": (test_wheels.ODOMETER, 7), "TripCounter": (test_wheels.T
             "PowerCounter": (test_wheels.POWER, 3), "DistanceNumber": (test_extras.DISTANCE_NUMBER, 1), "LitSpeed": (test_wheels.LIT_SPEED, 3)}
 SLIDERS = {"HorizonBall": "HORIZON_BALL", "UsingColumn": "USING_COLUMN", "ChargingColumn": "CHARGING_COLUMN", "BatteryColumn": "BATTERY_COLUMN",
            "DistanceTape": "DISTANCE_TAPE", "DistancePulse": "DISTANCE_PULSE", "Phosphor": "PHOSPHOR", "BatteryPictures": "BATTERY_PICTURES",
-           "PowerBall": "POWER_BALL", "RisingCharge": "RISING_CHARGE"}
+           "PowerBall": "POWER_BALL", "RisingCharge": "RISING_CHARGE", "PowerTape": "POWER_TAPE"}
 NEEDLES = {"SpeedNeedle": "SPEED_NEEDLE", "PowerNeedle": "POWER_NEEDLE", "BatteryNeedle": "BATTERY_NEEDLE", "TemperatureNeedle": "TEMPERATURE_NEEDLE",
            "HourHand": "HOUR_HAND", "MinuteHand": "MINUTE_HAND", "RadarBeam": "RADAR_BEAM", "LimitStop": "LIMIT_STOP", "LitStop": "LIT_STOP", "DistanceNeedle": "DISTANCE_NEEDLE",
-           "PowerWheel1": "FIRST_POWER_WHEEL", "PowerWheel2": "SECOND_POWER_WHEEL", "SpeedWheel1": "FIRST_SPEED_WHEEL", "SpeedWheel2": "SECOND_SPEED_WHEEL"}
+           "PowerWheel1": "FIRST_POWER_WHEEL", "PowerWheel2": "SECOND_POWER_WHEEL", "SpeedWheel1": "FIRST_SPEED_WHEEL", "SpeedWheel2": "SECOND_SPEED_WHEEL", "RangeNeedle": "RANGE_NEEDLE"}
 PANEL_CAR = {"DoorLeftFront": "OWN_LEFT_FRONT", "DoorRightFront": "OWN_RIGHT_FRONT", "DoorLeftBack": "OWN_LEFT_BACK", "DoorRightBack": "OWN_RIGHT_BACK",
-             "DoorTrunk": "OWN_TRUNK", "DoorHood": "OWN_HOOD", "Distance": "DISTANCE", "NightPictures": "NIGHT_PICTURES", "DoorsStay": "DOORS_STAY", "BrakeLight": "BRAKE_LIGHT", "Neon1": "SECOND_COLOUR", "Neon2": "THIRD_COLOUR",
-             "MoreBrakeLight1": "SECOND_BRAKE_LIGHT", "MoreBrakeLight2": "THIRD_BRAKE_LIGHT", "DistanceOnlyWhileSet": "DISTANCE_ONLY_WHILE_SET", "WheelBridge1": "WHEEL_BRIDGE", "WheelBridge2": "CLOCK_BRIDGE", "WheelBridge3": "SMALL_DIAL_BRIDGE", "TooFastSign1": "TOO_FAST"}
+             "DoorTrunk": "OWN_TRUNK", "DoorHood": "OWN_HOOD", "Distance": "DISTANCE", "NightPictures": "NIGHT_PICTURES", "DoorsStay": "DOORS_STAY", "DoorsOverTheSpeed": "DOORS_OVER_THE_SPEED", "BrakeLight": "BRAKE_LIGHT", "Neon1": "SECOND_COLOUR", "Neon2": "THIRD_COLOUR",
+             "MoreBrakeLight1": "SECOND_BRAKE_LIGHT", "MoreBrakeLight2": "THIRD_BRAKE_LIGHT", "DistanceOnlyWhileSet": "DISTANCE_ONLY_WHILE_SET", "WheelBridge1": "WHEEL_BRIDGE", "WheelBridge2": "SMALL_DIAL_BRIDGE", "TooFastSign1": "TOO_FAST"}
 numbered = lambda **rows: {f"{name}{number}": part for name, row in rows.items() for number, part in enumerate(row, 1)}
-TICKING_WHEELS = numbered(TickingWheel=test_extras.TICKING_WHEELS)
+DISTANCE_WHEELS = numbered(DistanceWheel=test_extras.DISTANCE_WHEELS)
 DISTANCE_MARKS, DISTANCE_ECHOES = numbered(DistanceMark=test_extras.DISTANCE_MARKS), numbered(DistanceEcho=test_extras.DISTANCE_ECHOES)
-BARS = numbered(SpeedBar=test_extras.SPEED_BARS, PowerBar=test_extras.POWER_BARS, BatteryBar=test_extras.BATTERY_BARS)
-LINES = numbered(SpeedLine=test_extras.SPEED_LINES, LimitLine=test_extras.LIMIT_LINES)
+BARS = numbered(SpeedBar=test_extras.SPEED_BARS, PowerBar=test_extras.POWER_BARS, BatteryBar=test_extras.BATTERY_BARS, TemperatureBar=test_extras.TEMPERATURE_BARS)
+LINES = numbered(SpeedLine=test_extras.SPEED_LINES, LimitLine=test_extras.LIMIT_LINES, PowerLine=test_extras.POWER_LINES)
 PAGES = ("Windowads", "WindowDoorStatus", "WindowTirpre", "WindowSafeInterval")
 
 
@@ -85,8 +85,8 @@ class Look:
             windows = {caption for caption, part in parts(screen(self.ours, name)).items() if part["id"] // 10000 == 11}
             ours = {caption: number for caption, number in ours.items() if caption not in windows and "Still" not in caption}
             wheels = {f"{caption}{number + 1}": first + number for caption, (first, count) in COUNTERS.items() if caption in added for number in range(count)}
-            marks = {caption: number for caption, number in (DISTANCE_MARKS | DISTANCE_ECHOES | BARS | LINES | TICKING_WHEELS).items() if caption in added}
-            needles = {f"{caption}Night": number + test_extras.NIGHT_NEEDLES for caption, number in ({caption: getattr(test_extras, constant) for caption, constant in NEEDLES.items()} | TICKING_WHEELS).items() if f"{caption}Night" in added}
+            marks = {caption: number for caption, number in (DISTANCE_MARKS | DISTANCE_ECHOES | BARS | LINES | DISTANCE_WHEELS).items() if caption in added}
+            needles = {f"{caption}Night": number + test_extras.NIGHT_NEEDLES for caption, number in ({caption: getattr(test_extras, constant) for caption, constant in NEEDLES.items()} | DISTANCE_WHEELS).items() if f"{caption}Night" in added}
             self.assertEqual(wheels | marks | needles | {caption: getattr(test_extras, constant) for caption, constant in (
                 ("Trip", "TRIP"), ("Time", "TIME"), ("Temperature", "TEMPERATURE"), ("Power", "POWER"), ("Charging", "CHARGING"),
                 ("Road", "ROAD"), ("Horizon", "HORIZON"), ("DoorCar", "DOOR_CAR"),
@@ -235,9 +235,10 @@ class Sidebar:
         buttons = {caption: part["position"]["top"] for caption, part in parts(screen(self.ours, "navibar")).items() if caption.startswith("Button")}
         self.assertEqual("Button_SelSetting", max(buttons, key=buttons.get))
 
-    def test_the_tile_for_more_looks_is_there(self):
-        with Image.open(self.ours / "more.png") as more, Image.open(self.ours / "theme.png") as tile:
-            self.assertEqual(tile.size, more.size)
+    def test_the_tiles_that_lead_to_other_looks_are_there(self):
+        for name in ("more", "back", *(f"{group}{state}" for group in ("cars", "vehicles", "fantasy") for state in ("", "_in_use"))):
+            with Image.open(self.ours / f"{name}.png") as leading, Image.open(self.ours / "theme.png") as tile:
+                self.assertEqual(tile.size, leading.size, name)
 
     def test_the_buttons_fit_and_do_not_overlap(self):
         everything = screen(self.ours, "navibar")

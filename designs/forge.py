@@ -193,6 +193,16 @@ class Forge:
                              f" float d=smin(rim,arm,{r * .16:.1f}); d=smin(d,ext(disc(c.xy,{r * .20:.1f}),c.z,-{r * .22:.1f},{r * .10:.1f},2.5),{r * .10:.1f}); h=U(h,vec2(d*.85,{self.of(wheel, (x, y))}.)); }}")
             self.code.append(f"{{ vec3 c=vec3(turn({turned + 15}.)*(q-{v2(x, y)}),p.z); h=U(h,vec2(ext(box(c.xy,vec2({r * .09:.1f}),1.),c.z,{high:.1f},{high + r * .20:.1f},1.),{self.of(body)}.)); }}")
 
+    def rod(self, at, turned, start, end, r, z, name):
+        """A round rod that begins and ends so far from a point, turned clockwise from the top."""
+        self.add(f"pipe(vec3(q,p.z-({z:.1f})),{v2(*point(at, start, turned))},{v2(*point(at, end, turned))},{r:.1f})", name)
+
+    def loop(self, at, turned, start, end, tip, half, r, z, name):
+        """An open hand of wire: a long loop with a tip."""
+        a, b = (point(at, along, turned) for along in (start, end))
+        self.add(f"(length(vec2(seg(q,{v2(*a)},{v2(*b)})-{half:.1f},p.z-({z:.1f})))-{r:.1f})", name)
+        self.rod(at, turned, end + half, tip, r, z, name)
+
     def gauge(self, x, y, r, rim="brass", face="white dial", flange=.13, screws=8, depth=14, screw="steel", lip=None):
         self.holes.append((x, y, r * 1.0)); self.parts.append((f"dial at {round(x)},{round(y)}", "circle", (x, y, r * (1.035 + max(0, flange - .035)))))
         with self.near(x, y, r * (1 + flange) + 2):
@@ -282,6 +292,14 @@ def hand(name, length, wide, hub, light, colour=None, hub_kind="steel", glow=Non
         forge.add(f"(length(vec3({a},(p.z+{hub * .55:.1f})*1.15))-{hub * 1.12:.2f})*.8", hub_kind, (side, above)); forge.ring(side, above, hub * .30, hub * .42, 0, 6 + hub * .42, hub_kind, .9)
     elif cone: forge.code.append(f"{{ float l=length({a}); h=U(h,vec2(max(max(l-({hub:.2f}-max(p.z-3.,0.)*.42),p.z-{3 + hub * 1.15:.2f}),-p.z-2.)*.85,{forge.of(hub_kind, (side, above))}.)); }}")
     else: forge.disc(side, above, hub, -2, 7, hub_kind, 2); forge.screw(side, above, hub * .5, 7, hub_kind, 30)
+    where = forge.picture(f"hand-{name}", passes, cut=True)
+    return Hand(f'<g filter="url(#hand_shadow)">{shown(where, -side, -above, 2 * side, above + below)}</g>', side, above, below)
+
+
+def made_hand(name, light, side, above, below, kinds, build, passes=60, exposure=1.05):
+    """A hand put together by the look: build(forge, hub) draws it upright around its hub."""
+    forge = Forge((2 * side, above + below), dict(light, eye="500."), kinds, exposure=exposure)
+    build(forge, (side, above))
     where = forge.picture(f"hand-{name}", passes, cut=True)
     return Hand(f'<g filter="url(#hand_shadow)">{shown(where, -side, -above, 2 * side, above + below)}</g>', side, above, below)
 

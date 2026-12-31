@@ -2,7 +2,7 @@
 import math
 import sys
 from assembly import FULL, PANEL, Wheels
-from drawing import SHADOW, circle, icon, kilowatts_at, light, linear, path, radial, rect, shining, ticks, type_
+from drawing import SHADOW, circle, icon, kilowatts_at, light, linear, path, radial, rect, SPEED_COLUMNS, column_at, share_at, shining, speed_columns, speeds_written, ticks, type_
 from drawn_look import Bars, DrawnLook, LAMP_COLOURS, Layout, moved, two_rows
 from forge import Forge, Real, SHADE, brighter, hand, kind, shown, v2
 from round_window import Scene
@@ -46,20 +46,21 @@ step_at = lambda step: -SWITCH_REACH + 2 * SWITCH_REACH * (step - 1) / (MOST - 1
 BUTTONS = {name: ((at % 3 - 1) * 63, -34 + at // 3 * 68) for at, name in enumerate(("left_front", "hood", "right_front", "left_back", "trunk", "right_back"))}
 BUTTON_SIGNS = dict(zip(BUTTONS, ("FL", "FRUNK", "FR", "RL", "TRUNK", "RR")))
 button_sign = lambda name, colour, k=1, at=(0, 0): words(BUTTON_SIGNS[name], (at[0] + BUTTONS[name][0] * k, at[1] + BUTTONS[name][1] * k), (21 if len(BUTTON_SIGNS[name]) == 2 else 14) * k, colour, 0, 800)
-FULL_CURVE, PANEL_CURVE = (478, 346, 13.4, 10, 14, 250), (70, 330, 9.1, 6.4, 10, 150)
+# Where the scale begins, how low it stands, how long it is, and how high its first and its last bar are.
+FULL_CURVE, PANEL_CURVE = (478, 346, 643, 14, 250), (70, 330, 437, 10, 150)
 
 
 def curve_at(curve, share):
-    return curve[4] + (curve[5] - curve[4]) * share ** 1.75
+    return curve[3] + (curve[4] - curve[3]) * share ** 1.75
 
 
 ROOM = 6
 
 
 def bar_box(curve, number):
-    left, bottom, step, wide, _, _ = curve
-    tall = round(curve_at(curve, (number + 1) / 48))
-    return round(left + number * step) - ROOM, bottom - tall - ROOM, round(wide) + 2 * ROOM, tall + 2 * ROOM
+    left, bottom, long, _, _ = curve
+    step, tall = long / SPEED_COLUMNS, round(curve_at(curve, (number + 1) / SPEED_COLUMNS))
+    return round(left + number * step) - ROOM, bottom - tall - ROOM, round(step * .74) + 2 * ROOM, tall + 2 * ROOM
 
 
 def bar(curve, number, theme):
@@ -108,8 +109,8 @@ class Bullet(Real, DrawnLook):
 
     def bars(self, layout, theme):
         curve = FULL_CURVE if layout.name == "full" else PANEL_CURVE
-        return {"SpeedBar": Bars([(bar_box(curve, number), f"SpeedBar_{number}") for number in range(48)], {f"SpeedBar_{number}": shining(bar(curve, number, theme)) for number in range(48)}),
-                "LimitLine": Bars([(bar_box(curve, value // 5), f"LimitLine_{value}") for value in LIMIT_LINES], {f"LimitLine_{value}": shining(limit_bar(curve, value // 5, theme)) for value in LIMIT_LINES})}
+        return {"SpeedBar": Bars([number is not None and (bar_box(curve, number), f"SpeedBar_{number}") for number in speed_columns(48)], {f"SpeedBar_{number}": shining(bar(curve, number, theme)) for number in range(SPEED_COLUMNS)}),
+                "LimitLine": Bars([(bar_box(curve, int(column_at(value))), f"LimitLine_{value}") for value in LIMIT_LINES], {f"LimitLine_{value}": shining(limit_bar(curve, int(column_at(value)), theme)) for value in LIMIT_LINES})}
 
     def limit(self, width, height, theme, known):
         half, up = width / 2 - 2, height / 2 - 2
@@ -220,15 +221,15 @@ class Bullet(Real, DrawnLook):
     def background(self, theme, layout):
         full = layout.name == "full"
         curve = FULL_CURVE if full else PANEL_CURVE
-        start, bottom, step, _, _, _ = curve
-        end, drawn = start + 48 * step, super().background(theme, layout)
-        for value in range(0, 241, 20):
-            x = start + value / 5 * step
-            drawn += path(f"M{x:.1f} {bottom + 2}V{bottom - curve_at(curve, max(.01, value / 240)) - 4:.1f}", stroke=theme["grid"], stroke_width=1) + (words(value, (x, bottom + (13 if full else 12)), 14 if full else 10, theme["ink"] if value <= 130 else theme["red"], 0) if full or value % 40 == 0 else "")
+        start, bottom, long, _, _ = curve
+        end, drawn = start + long, super().background(theme, layout)
+        for value in speeds_written(20 if full else 40):
+            x = start + long * share_at(value)
+            drawn += path(f"M{x:.1f} {bottom + 2}V{bottom - curve_at(curve, max(.01, share_at(value))) - 4:.1f}", stroke=theme["grid"], stroke_width=1) + (words(value, (x, bottom + (13 if full else 12)), 14 if full else 10, theme["ink"] if value <= 130 else theme["red"], 0))
         drawn += path(f"M{start - 6} {bottom + 2}H{end + 6}", stroke=theme["quiet"], stroke_width=1.5)
-        line = "M" + "L".join(f"{start + at * step:.1f} {bottom - curve_at(curve, at / 48) - 14:.1f}" for at in range(49))
+        line = "M" + "L".join(f"{start + long * at / 48:.1f} {bottom - curve_at(curve, at / 48) - 14:.1f}" for at in range(49))
         drawn += shining(path(line, fill="none", stroke=theme["amber"], stroke_width=2.4, stroke_dasharray="9 5"))
-        drawn += "".join(f'<g opacity="{theme["dim"]}">{moved(bar(curve, number, theme), bar_box(curve, number)[:2])}</g>' for number in range(48))
+        drawn += "".join(f'<g opacity="{theme["dim"]}">{moved(bar(curve, number, theme), bar_box(curve, number)[:2])}</g>' for number in range(SPEED_COLUMNS))
         return drawn + words("KM/H", (556, 66) if full else (288, 44), 13 if full else 10, theme["quiet"], 2)
 
     def lamp(self, name, radius, theme, on):

@@ -34,6 +34,29 @@ def lines(text, at, height, colour, weight=8, turned=0, gap=14, narrow=1.0, anch
             f'stroke="{colour}" stroke-width="{weight}" stroke-linejoin="round" stroke-linecap="round" {extra}>{out}</g>')
 
 
+EVERYDAY_SPEED, MOST_SPEED, FINE, COARSE = 140, 240, 5, 10
+FINE_COLUMNS = EVERYDAY_SPEED // FINE
+SPEED_COLUMNS = FINE_COLUMNS + (MOST_SPEED - EVERYDAY_SPEED) // COARSE
+
+
+def column_at(speed):
+    """All columns of a long speed scale are equally wide. Above the speeds of every day each stands for twice as much, so that the scale is seldom empty."""
+    return speed / FINE if speed <= EVERYDAY_SPEED else FINE_COLUMNS + (speed - EVERYDAY_SPEED) / COARSE
+
+
+def share_at(speed):
+    return column_at(speed) / SPEED_COLUMNS
+
+
+def speed_columns(speed_bars):
+    """The column of each of the helper's bars of 5 km/h. Of two that share one, only the second has it."""
+    return [None if start >= EVERYDAY_SPEED and (start - EVERYDAY_SPEED) % COARSE == 0 else int(column_at(start)) for start in range(0, FINE * speed_bars, FINE)]
+
+
+def speeds_written(step):
+    return *range(0, EVERYDAY_SPEED + 1, step), 200, MOST_SPEED
+
+
 def kilowatts_at(place):
     """Small powers get most of a scale. Its marks stand evenly at 20, 40, 60 and 80 on either side of 0, as on_power_scale in helper/extras.c has them."""
     return {0: 0, 20: 10, 40: 20, 60: 40, 80: 80}[abs(place)]

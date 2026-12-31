@@ -1,7 +1,7 @@
 """The look after a watch without a back: a milled frame on blue leather, with wheels that turn along with the hands for the speed and the power."""
 import math
 import sys
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 from assembly import FULL, PANEL, Wheels
 from drawing import arc, icon, kilowatts_at, light, placed, rect, shining, ticks, type_
@@ -50,9 +50,8 @@ GEARS = (Gear((0, -RUBY), 58, 40, BRASS_WHEEL, 5, 4, -46, 1, "PowerWheel1"), Gea
          Gear((0, RUBY), 56, 38, BRASS_WHEEL, 5, 20, -46, -1, "PowerWheel2"), Gear((-RUBY, 0), 48, 32, STEEL_WHEEL, 4, 0, -52, -1, "SpeedWheel2"),
          Gear((62, -72), 26, 18, BRASS_WHEEL, 3, 8, -60), Gear((-66, 74), 30, 20, STEEL_WHEEL, 3, 3, -58), Gear((70, 78), 24, 16, BRASS_WHEEL, 3, 0, -60), Gear((-62, -74), 28, 18, STEEL_WHEEL, 3, 14, -58))
 TURNING = [wheel for wheel in GEARS if wheel.part]
-# The wheels behind the clock and those between the small dials tick with the seconds. The latter are placed for a dial with the radius of LEFT.
-CLOCK_WORKS = [replace(wheel, part=f"TickingWheel{number}") for number, wheel in enumerate(TURNING, 1)]
-SMALL_WORKS = [Gear(at, radius, teeth, metal, 5, 11, -44, 1, f"TickingWheel{number}") for number, (at, radius, teeth, metal) in enumerate((((0, -100), 38, 30, BRASS_WHEEL), ((-98, 56), 36, 28, STEEL_WHEEL), ((98, 56), 36, 28, BRASS_WHEEL)), 5)]
+# The wheels between the small dials turn with the hand for the distance. They are placed for a dial with the radius of LEFT. Those behind the clock stand still.
+SMALL_WORKS = [Gear(at, radius, teeth, metal, 5, 11, -44, 1, f"DistanceWheel{number}") for number, (at, radius, teeth, metal) in enumerate((((0, -100), 38, 30, BRASS_WHEEL), ((-98, 56), 36, 28, STEEL_WHEEL), ((98, 56), 36, 28, BRASS_WHEEL)), 1)]
 WORKS, CLOCK, COVERED = .72 / 150, .60 / 150, .70
 f = lambda *v: ",".join(f"{x:.2f}" for x in v)
 
@@ -87,7 +86,7 @@ def scene_of(layout, opened=False, lifted=False):
     holes += [tuple((2 * middle - x, y) for x, y in reversed(h)) for h in holes]
     code = "const float LOW=-46.;\n"
     code += f"""
-{"".join(works_of(name, [] if lifted else [wheel for wheel in GEARS if not wheel.part], None if lifted else 70 if full else 46) for name in ("works", "right_works"))}
+{"".join(works_of(name, [] if lifted else [wheel for wheel in GEARS if name == "right_works" or not wheel.part], None if lifted else 70 if full else 46) for name in ("works", "right_works"))}
 vec2 cross_(vec3 p,float reach,float wide){{ vec2 q=turn(45.)*p.xy; q=abs(q); if(q.y>q.x) q=q.yx; float half_=wide*(.36+.16*q.x/reach); float d=max(q.y-half_,q.x-reach); d=max(d,-box(q-vec2(reach*.55,0.),vec2(reach*.22,wide*.07),wide*.06)); 
  vec2 h=vec2(ext(d,p.z,-28.,-17.,2.2)*.9,13.); h=U(h,vec2(ext(disc(q-vec2(reach*.90,0.),wide*.24),p.z,-20.,-13.5,1.2),14.)); vec2 e=q-vec2(reach*.90,0.); h.x=max(h.x,-ext(max(abs(e.x)*.866+abs(e.y)*.5,abs(e.y))-wide*.11,p.z,-16.,0.,.2)); 
  h=U(h,vec2(ext(disc(p.xy,wide*.60),p.z,-28.,-12.,3.),14.)); return h; }}
@@ -222,18 +221,20 @@ def sword(length, wide, hub, theme, open_, metal):
 
 def turn_of(wheel):
     """How far a wheel turns over the whole dial, for the part Dials."""
+    if wheel in SMALL_WORKS:
+        return f"{wheel.part.lower()} 1 7 {-wheel.way * 2 * HALF * GEARING / wheel.teeth:.1f}"
     span, degrees = (f"{-MOST_POWER} {MOST_POWER}", 2 * POWER) if wheel.metal == BRASS_WHEEL else (f"0 {MOST_SPEED}", 2 * SPEED)
     return f"{wheel.part.lower()} {span} {-wheel.way * degrees * GEARING / wheel.teeth:.1f}"
 
 
-def wheels_around(main, right, left):
+def wheels_around(main, left):
     """Every wheel that turns, with its middle and how much larger or smaller than drawn it is."""
-    return [(wheel, (round(x + wheel.at[0] * scale), round(y + wheel.at[1] * scale)), scale) for wheels, ((x, y), _), scale in ((TURNING, main, main[1] * WORKS), (CLOCK_WORKS, right, right[1] * CLOCK), (SMALL_WORKS, left, left[1] / LEFT[1])) for wheel in wheels]
+    return [(wheel, (round(x + wheel.at[0] * scale), round(y + wheel.at[1] * scale)), scale) for wheels, ((x, y), _), scale in ((TURNING, main, main[1] * WORKS), (SMALL_WORKS, left, left[1] / LEFT[1])) for wheel in wheels]
 
 
 def hands_around(main, right, left, split, battery):
     found = {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), (main[0], -SPEED)), "PowerNeedle": (main[0], -POWER), "BatteryNeedle": (battery[0], -BATTERY), "TemperatureNeedle": (split[0], -HALF), "HourHand": (right[0], 0), "MinuteHand": (right[0], 0)}
-    return found | {wheel.part: (middle, 0) for wheel, middle, _ in wheels_around(main, right, left)}
+    return found | {wheel.part: (middle, 0) for wheel, middle, _ in wheels_around(main, left)}
 
 
 class Skeleton(Real, DrawnLook):
@@ -241,7 +242,7 @@ class Skeleton(Real, DrawnLook):
     name, title, fonts, themes, wheels = "skeleton", "SKELETON", {"Saira": "saira.ttf"}, THEMES, WHEELS
     room_for_light, tile_view = 5, (560, 110, 480)
     dials = (f"speed 0 {MOST_SPEED} {2 * SPEED} power {-MOST_POWER} {MOST_POWER} {2 * POWER} distance 1 7 {2 * HALF} battery 0 100 {2 * BATTERY} temperature -20 40 {2 * HALF} "
-             + " ".join(turn_of(wheel) for wheel in TURNING))
+             + " ".join(turn_of(wheel) for wheel in (*TURNING, *SMALL_WORKS)))
     full = Layout("full", FULL, WHEELS.places(Speed=((800, 423), "speed"), Odometer=((124, 558), "window"), Outside=((258, 558), "window"), TripCounter=((1347, 558), "window"), RangeCounter=((1455, 558), "window"), Battery=((1545, 558), "window"), SpeedLimit=((800, 474), "limit")),
                   {**{name: (362 + 54 * at, 556) for at, name in enumerate(("low", "side", "high", "fog"))}, **{name: (1076 + 54 * at, 556) for at, name in enumerate(("hold", "wheel", "belt", "brake"))}}, 18, {"left": (78, 126), "right": (1522, 126)}, 24, (757, 455, 86, 38),
                   (676, 549, 62, 38), SPLIT_AT, DOORS_AT[0], hands_around(MAIN, RIGHT, LEFT, SPLIT_AT, BATTERY_AT))
@@ -271,7 +272,7 @@ class Skeleton(Real, DrawnLook):
         cover = f'<mask id="cover" style="mask-type:alpha">{lifted}</mask><g clip-path="url(#inside)"><g filter="url(#over)"><g mask="url(#cover)">{self.background(theme, layout)}</g></g></g>'
         shade = '<filter id="over" color-interpolation-filters="sRGB" x="-5%" y="-5%" width="110%" height="110%"><feDropShadow dx="3" dy="5" stdDeviation="4" flood-color="#000" flood-opacity=".55"/></filter>'
         places, drawn = [], {}
-        for ((x, y), r), share, name in zip((MAIN, RIGHT, LEFT) if layout.name == "full" else (PANEL_MAIN, PANEL_RIGHT, PANEL_LEFT), (COVERED, .62, .96), ("bridges", "clock_bridges", "small_dials")):
+        for ((x, y), r), share, name in zip((MAIN, LEFT) if layout.name == "full" else (PANEL_MAIN, PANEL_LEFT), (COVERED, .96), ("bridges", "small_dials")):
             half = round(r * share)
             places.append(((x - half, y - half, 2 * half, 2 * half), name))
             drawn[name] = f'<clipPath id="inside"><circle cx="{x}" cy="{y}" r="{half - 1}"/></clipPath>{shade}<g transform="translate({half - x} {half - y})">{cover}</g>'
@@ -311,7 +312,7 @@ class Skeleton(Real, DrawnLook):
         main, r, share = (MAIN[1], RIGHT[1], 1) if full else (PANEL_MAIN[1], PANEL_RIGHT[1], PANEL_BATTERY[1] / BATTERY_AT[1])
         brass = lambda name, *size: self.sword(f"{layout.name}-{name}", *size, theme, metal=BRASS)
         found = {"SpeedNeedle": self.sword(f"{layout.name}-speed", main * .885, main * .058, main * .055, theme), "PowerNeedle": brass("power", main * .57, main * .052, main * .046), "HourHand": brass("hour", r * .47, r * .105, r * .075), "MinuteHand": brass("minute", r * .70, r * .085, r * .07)}
-        return found | dict.fromkeys(("BatteryNeedle", "TemperatureNeedle"), self.small_hand(theme, share)) | stops(round(main * .985), self.light(theme)) | {wheel.part: self.turning_wheel(wheel, scale, theme) for wheel, _, scale in wheels_around(*((MAIN, RIGHT, LEFT) if full else (PANEL_MAIN, PANEL_RIGHT, PANEL_LEFT)))}
+        return found | dict.fromkeys(("BatteryNeedle", "TemperatureNeedle"), self.small_hand(theme, share)) | stops(round(main * .985), self.light(theme)) | {wheel.part: self.turning_wheel(wheel, scale, theme) for wheel, _, scale in wheels_around(*((MAIN, LEFT) if full else (PANEL_MAIN, PANEL_LEFT)))}
 
     def scene(self, theme):
         """The distance has only its hand, and each door is a shutter that has opened."""

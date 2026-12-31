@@ -13,7 +13,7 @@ LIMIT_LINES = range(5, HIGHEST_STOP + 1, 5)
 
 def stop_size(radius):
     """How far the stop reaches from the hub, and half its width."""
-    return round(radius * 1.08), round(radius * .1)
+    return round(radius * 1.08), round(radius * .145)
 
 
 def stop(radius, clamp, colour):

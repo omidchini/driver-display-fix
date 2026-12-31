@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from PIL import Image
 
 from layout import place
-from looks import COUNTERS, NEEDLES, WAIT_FOR_THE_HELPER, add, add_counter, add_slider, own_key
+from looks import COUNTERS, NEEDLES, WAIT_FOR_THE_HELPER, add, add_counter, add_slider, own_key, put_in_front
 from vintage_pictures import svg
 
 DOORS = "left_front", "right_front", "left_back", "right_back", "hood", "trunk"
@@ -54,6 +54,8 @@ class Scene:
     # What of each window is drawn: left, top, width and height around its middle. The doors have the same unless they are given their own.
     area: tuple = (-100, -100, 200, 200)
     doors_area: tuple = ()
+    # The car lies over the numbers of the speed and shows only while something is open. Its picture has to cover them.
+    doors_over_the_speed: bool = False
 
     def trimmed_later(self):
         for kind, drawn in (("mark", self.marks), ("echo", self.echoes)):
@@ -124,12 +126,16 @@ class RoundWindow:
         return tuple(math.ceil(size * self.glass[1] / 100) for size in reach)
 
     def add_doors(self, group, pattern, middle):
-        """The window of the doors lies around this middle. DoorsStay tells the helper that the car always shows there."""
+        """The window of the doors lies around this middle. DoorsStay tells the helper that the car always shows there, DoorsOverTheSpeed that it comes and goes."""
         left, top, width, height = self.box(*(self.scene.doors_area or self.scene.area))
         left, top = left + middle[0] - self.glass[0][0], top + middle[1] - self.glass[0][1]
-        add(group, "DoorsStay", pattern, (0, 0, 1, 1))
+        over = self.scene.doors_over_the_speed
+        add(group, "DoorsOverTheSpeed" if over else "DoorsStay", pattern, (0, 0, 1, 1))
         for name, picture in OWN_DOOR_PARTS.items():
-            add(group, name, pattern, (left, top, width, height), self.picture(picture))["visible"] = False
+            part = add(group, name, pattern, (left, top, width, height), self.picture(picture))
+            part["visible"] = False
+            if over:
+                put_in_front(group, part, over_the_numbers=True)
 
     def add_distance(self, group, pattern, needle_pattern, turns):
         scene = self.scene

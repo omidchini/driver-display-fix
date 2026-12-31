@@ -9,12 +9,16 @@
 #define ENDING ".cfg"
 #define TILE "theme.png"
 #define TILE_IN_USE "theme_in_use.png"
-#define TILE_FOR_MORE "more.png"
+#define MORE "more"
+#define BACK "back"
+#define GROUP "group"
 #define AT_RANDOM "/random/"
 #define DIALS "daymode.changes"
 
 enum { THEME_BUTTON = 20003, FIRST_TILE = 20011, TILE_THAT_TURNS = TILES - 1, LONGEST_SETTINGS = 4096, LONGEST_NAME = 64, MOST_FILES = 64 };
+enum { FULL_STRENGTH = 255, GREY = 90 };
 static const int MAKERS_OWN[MAKERS_BUTTONS] = {20001, 20002, 20004};
+static const char *const GROUP_NAMES[GROUPS] = {"cars", "vehicles", "fantasy"};
 
 bool read_setting(const char *settings, const char *name, char *value, size_t size) {
     char text[LONGEST_SETTINGS], quoted[LONGEST_NAME];
@@ -51,32 +55,43 @@ static size_t names_of_settings(const char *folder, char names[MOST_FILES][LONGE
     return count;
 }
 
-static bool find_theme(struct theme *theme, const char *folder, const char *name, const char *screens_in_use) {
+static int group_of(const char *settings) {
+    char name[LONGEST_NAME];
+    if (!read_setting(settings, GROUP, name, sizeof name)) return NO_GROUP;
+    for (int group = 0; group < GROUPS; group++)
+        if (!strcmp(name, GROUP_NAMES[group])) return group;
+    return NO_GROUP;
+}
+
+bool asks_for_random(const char *screens) { return ends_with(screens, AT_RANDOM); }
+
+static bool find_theme(struct theme *theme, const char *folder, const char *name, const char *screens_in_use, int group_in_use) {
     char screens[LONGEST_PATH];
     if (snprintf(theme->settings, sizeof theme->settings, "%s/%s", folder, name) >= (int)sizeof theme->settings) return false;
     if (!read_setting(theme->settings, OWN_SCREENS, screens, sizeof screens)) return false;
-    theme->in_use = !strcmp(screens, screens_in_use);
+    theme->group = group_of(theme->settings);
+    theme->at_random = asks_for_random(screens);
+    theme->in_use = !strcmp(screens, screens_in_use) && (!theme->at_random || theme->group == group_in_use);
     int length = snprintf(theme->picture, sizeof theme->picture, "%s%s", screens, theme->in_use ? TILE_IN_USE : TILE);
     return length < (int)sizeof theme->picture && !access(theme->picture, F_OK);
 }
 
-static void find_screens_in_use(const char *folder, char *screens, size_t size) {
+/* Answers the group in use. */
+static int find_screens_in_use(const char *folder, char *screens, size_t size) {
     char path[LONGEST_PATH];
     snprintf(path, sizeof path, "%s/" SETTINGS, folder);
     if (!read_setting(path, OWN_SCREENS, screens, size)) *screens = 0;
+    return group_of(path);
 }
 
 int find_themes(const char *folder, struct theme *themes) {
     char path[LONGEST_PATH], in_use[LONGEST_PATH], names[MOST_FILES][LONGEST_NAME];
-    int found = 0;
-    find_screens_in_use(folder, in_use, sizeof in_use);
+    int found = 0, group_in_use = find_screens_in_use(folder, in_use, sizeof in_use);
     snprintf(path, sizeof path, "%s/" LOOKS, folder);
     size_t count = names_of_settings(path, names);
-    for (size_t i = 0; i < count && found < MOST_THEMES; i++) found += find_theme(&themes[found], path, names[i], in_use);
+    for (size_t i = 0; i < count && found < MOST_THEMES; i++) found += find_theme(&themes[found], path, names[i], in_use, group_in_use);
     return found;
 }
-
-bool asks_for_random(const char *screens) { return ends_with(screens, AT_RANDOM); }
 
 static bool find_dials(const struct theme *theme, char *screens) {
     char dials[LONGEST_PATH + sizeof DIALS];
@@ -89,15 +104,16 @@ static uint32_t next_seed(uint32_t seed, uint32_t chance) { return (seed ^ chanc
 
 bool pick_at_random(const char *folder, const char *last, uint32_t chance, char *screens, size_t size) {
     static struct theme themes[MOST_THEMES];
-    char dials[MOST_THEMES][LONGEST_PATH], shown[LONGEST_PATH] = "";
+    char dials[MOST_THEMES][LONGEST_PATH], shown[LONGEST_PATH] = "", now[LONGEST_PATH];
     unsigned seed = 0;
-    int count = 0, before = -1;
+    int count = 0, before = -1, group = find_screens_in_use(folder, now, sizeof now);
     FILE *file = fopen(last, "r");
     if (file) {
         fscanf(file, "%u %511s", &seed, shown);
         fclose(file);
     }
     for (int i = 0, found = find_themes(folder, themes); i < found; i++) {
+        if (group != NO_GROUP && themes[i].group != group) continue;
         if (!find_dials(&themes[i], dials[count])) continue;
         if (!strcmp(dials[count], shown)) before = count;
         count++;
@@ -125,27 +141,67 @@ static void show_if_there(const struct maker *maker, void *part, bool visible) {
     if (part) maker->set_visible(part, visible);
 }
 
-static bool has_more(const struct theme_picker *picker) { return picker->count > TILES; }
+static bool inside_a_group(const struct theme_picker *picker) { return picker->group != NO_GROUP; }
 
-static int looks_on_a_page(const struct theme_picker *picker) { return has_more(picker) ? TILE_THAT_TURNS : TILES; }
+/* A group always needs a tile that leads out of it. */
+static bool last_tile_leads_on(const struct theme_picker *picker) { return inside_a_group(picker) || picker->listed_count > TILES; }
 
-static int first_on_the_page(const struct theme_picker *picker) { return picker->page * looks_on_a_page(picker); }
+static int entries_on_a_page(const struct theme_picker *picker) { return last_tile_leads_on(picker) ? TILE_THAT_TURNS : TILES; }
+
+static int first_on_the_page(const struct theme_picker *picker) { return picker->page * entries_on_a_page(picker); }
+
+static bool on_the_last_page(const struct theme_picker *picker) { return first_on_the_page(picker) + entries_on_a_page(picker) >= picker->listed_count; }
 
 static int shown_on_the_page(const struct theme_picker *picker) {
-    int left = picker->count - first_on_the_page(picker), most = looks_on_a_page(picker);
-    return left < most ? left : most;
+    return on_the_last_page(picker) ? picker->listed_count - first_on_the_page(picker) : entries_on_a_page(picker);
 }
 
-static void show_page(struct theme_picker *picker, const struct maker *maker) {
+static bool holds(const struct theme_picker *picker, int group, bool in_use) {
+    for (int i = 0; i < picker->count; i++) {
+        const struct theme *theme = &picker->themes[i];
+        if (theme->group == group && (in_use ? theme->in_use : !theme->at_random)) return true;
+    }
+    return false;
+}
+
+static void show_leading_tile(const struct theme_picker *picker, const struct maker *maker, void *tile, const char *name, bool in_use) {
+    char picture[LONGEST_PATH + LONGEST_NAME];
+    snprintf(picture, sizeof picture, "%s%s%s.png", picker->screens, name, in_use ? "_in_use" : "");
+    maker->set_picture(tile, picture);
+}
+
+static void show_page(const struct theme_picker *picker, const struct maker *maker) {
     int shown = shown_on_the_page(picker);
-    for (int i = 0; i < shown; i++) maker->set_picture(picker->tiles[i], picker->themes[first_on_the_page(picker) + i].picture);
-    if (has_more(picker)) maker->set_picture(picker->tiles[TILE_THAT_TURNS], picker->more);
-    for (int i = 0; i < TILES; i++) maker->set_visible(picker->tiles[i], i < shown || (has_more(picker) && i == TILE_THAT_TURNS));
+    for (int i = 0; i < shown; i++) {
+        const struct entry *entry = &picker->listed[first_on_the_page(picker) + i];
+        if (entry->theme) maker->set_picture(picker->tiles[i], entry->theme->picture);
+        else show_leading_tile(picker, maker, picker->tiles[i], GROUP_NAMES[entry->group], holds(picker, entry->group, true));
+    }
+    bool leads_on = last_tile_leads_on(picker);
+    if (leads_on) show_leading_tile(picker, maker, picker->tiles[TILE_THAT_TURNS], inside_a_group(picker) && on_the_last_page(picker) ? BACK : MORE, false);
+    for (int i = 0; i < TILES; i++) maker->set_visible(picker->tiles[i], i < shown || (leads_on && i == TILE_THAT_TURNS));
 }
 
-static void turn_page(struct theme_picker *picker, const struct maker *maker) {
-    picker->page++;
-    if (first_on_the_page(picker) >= picker->count) picker->page = 0;
+static void list_looks(struct theme_picker *picker, bool at_random) {
+    for (int i = 0; i < picker->count; i++)
+        if (picker->themes[i].group == picker->group && picker->themes[i].at_random == at_random)
+            picker->listed[picker->listed_count++] = (struct entry){&picker->themes[i], picker->group};
+}
+
+static void open_group(struct theme_picker *picker, const struct maker *maker, int group) {
+    picker->group = group;
+    picker->page = picker->listed_count = 0;
+    for (int i = 0; group == NO_GROUP && i < GROUPS; i++)
+        if (holds(picker, i, false)) picker->listed[picker->listed_count++] = (struct entry){NULL, i};
+    list_looks(picker, true);
+    list_looks(picker, false);
+    show_page(picker, maker);
+}
+
+static void lead_on(struct theme_picker *picker, const struct maker *maker) {
+    if (!on_the_last_page(picker)) picker->page++;
+    else if (inside_a_group(picker)) return open_group(picker, maker, NO_GROUP);
+    else picker->page = 0;
     show_page(picker, maker);
 }
 
@@ -153,19 +209,16 @@ static void open_picker(struct theme_picker *picker, const struct maker *maker, 
     if (picker->open == open) return;
     picker->open = open;
     for (int i = 0; i < MAKERS_BUTTONS; i++) show_if_there(maker, picker->makers[i], !open);
-    picker->page = 0;
-    if (open) show_page(picker, maker);
+    if (open) open_group(picker, maker, NO_GROUP);
     for (int i = 0; !open && i < TILES; i++) maker->set_visible(picker->tiles[i], false);
-    show_if_there(maker, picker->button, picker->offered && !open);
+    show_if_there(maker, picker->button, !open);
 }
 
 void find_theme_picker(struct theme_picker *picker, const struct maker *maker, void *sidebar, const char *folder) {
     memset(picker, 0, sizeof *picker);
     picker->count = find_themes(folder, picker->themes);
     for (int i = 0; i < MAKERS_BUTTONS; i++) picker->makers[i] = maker->find_part(sidebar, MAKERS_OWN[i]);
-    char screens[LONGEST_PATH];
-    find_screens_in_use(folder, screens, sizeof screens);
-    if (snprintf(picker->more, sizeof picker->more, "%s" TILE_FOR_MORE, screens) >= (int)sizeof picker->more) return;
+    find_screens_in_use(folder, picker->screens, sizeof picker->screens);
     for (int i = 0; i < TILES; i++)
         if (!(picker->tiles[i] = maker->find_part(sidebar, FIRST_TILE + i))) return;
     if (!any_other(picker) || !(picker->button = maker->find_part(sidebar, THEME_BUTTON))) return;
@@ -179,24 +232,29 @@ void show_theme_picker(struct theme_picker *picker, const struct maker *maker, c
     if (!offered || !sidebar_is_open) open_picker(picker, maker, false);
     if (picker->offered == offered) return;
     picker->offered = offered;
-    maker->set_visible(picker->button, offered);
+    maker->set_alpha(picker->button, offered ? FULL_STRENGTH : GREY);
 }
 
 bool press_theme_picker(struct theme_picker *picker, const struct maker *maker, const void *button, const char **chosen) {
     *chosen = NULL;
     if (!picker->button) return false;
     if (button == picker->button) {
-        open_picker(picker, maker, true);
+        if (picker->offered) open_picker(picker, maker, true);
         return true;
     }
     for (int i = 0; i < shown_on_the_page(picker); i++) {
         if (button != picker->tiles[i]) continue;
-        const struct theme *theme = &picker->themes[first_on_the_page(picker) + i];
+        const struct entry *entry = &picker->listed[first_on_the_page(picker) + i];
+        const struct theme *theme = entry->theme;
+        if (!theme) {
+            open_group(picker, maker, entry->group);
+            return true;
+        }
         open_picker(picker, maker, false);
         if (!theme->in_use) *chosen = theme->settings;
         return true;
     }
-    if (!has_more(picker) || button != picker->tiles[TILE_THAT_TURNS]) return false;
-    turn_page(picker, maker);
+    if (!last_tile_leads_on(picker) || button != picker->tiles[TILE_THAT_TURNS]) return false;
+    lead_on(picker, maker);
     return true;
 }
