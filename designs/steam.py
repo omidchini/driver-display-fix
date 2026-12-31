@@ -279,7 +279,7 @@ class Steam(Real, DrawnLook):
         """A brass-framed gauge for the distance, and six taps on copper pipes for the doors: a tap across its pipe is an open door."""
         light, night = self.light(theme), theme["shines"]
         car, opened = taps(light, night)
-        return Scene(self.shapes(theme), "", car, opened, hand=placed(hand(f"steam-ahead-{night}", 40, 6, 6, light, "#a81c12", "old brass", tail=.1).drawn, 0, 0, 1, 180), hand_rests_at=QUARTER, hand_reach=(9, 12, 46), hand_at=(0, 100 * LOWER))
+        return Scene(self.shapes(theme), "", car, opened, hand=placed(hand(f"steam-ahead-{night}", 40, 6, 6, light, "#a81c12", "old brass", tail=.1).drawn, 0, 0, 1, 180), hand_rests_at=QUARTER, hand_reach=(12, 13, 46), hand_at=(0, 100 * LOWER))
 
 
 if __name__ == "__main__":

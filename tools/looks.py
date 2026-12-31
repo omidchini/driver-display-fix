@@ -19,14 +19,14 @@ SHEET_WIDTH = 1600
 MIDDLE, CENTRE, RIGHT = 36, 37, 38
 FILLED_BY_THE_HELPER = {"Neon1": 50112, "Neon2": 50113, "Trip": 50101, "Time": 50102, "Temperature": 50103, "Power": 50104, "Charging": 50105, "Road": 50106,
                         "Horizon": 50107, "NightPictures": 50108, "DoorsStay": 50109, "DoorCar": 50110, "BrakeLight": 50111, "WheelBridge1": 50114, "WheelBridge2": 50119,
-                        "DistanceOnlyWhileSet": 50115, "MoreBrakeLight1": 50116, "MoreBrakeLight2": 50117, "TooFastSign1": 50118, "Dials": 50121, "DoorLeftFront": 50141, "DoorRightFront": 50142,
+                        "DistanceOnlyWhileSet": 50115, "DistanceOverTheSpeed": 50100, "Ready": 50120, "BatteryLow": 50134, "Frost": 50135, "MuchPower": 50136, "Neutral": 50149, "StandingInNeutral": 50150, "MoreBrakeLight1": 50116, "MoreBrakeLight2": 50117, "TooFastSign1": 50118, "Dials": 50121, "DoorLeftFront": 50141, "DoorRightFront": 50142,
                         "DoorLeftBack": 50143, "DoorRightBack": 50144, "DoorTrunk": 50145, "DoorHood": 50146, "Distance": 50147, "DoorsOverTheSpeed": 50148,
                         **{f"{name}{number + 1}": first + number for name, first in (("DistanceMark", 50151), ("DistanceEcho", 50191)) for number in range(7)}}
 BARS = {"SpeedBar": (50501, 48), "PowerBar": (50561, 16), "BatteryBar": (50581, 15), "SpeedLine": (50621, 49), "LimitLine": (50801, 31), "PowerLine": (50861, 33), "TemperatureBar": (50841, 16)}
 FILLED_BY_THE_HELPER |= {f"{name}{number + 1}": first + number for name, (first, count) in BARS.items() for number in range(count)}
 NIGHT_NEEDLES = 20
 NEEDLES = {"SpeedNeedle": 90101, "PowerNeedle": 90102, "BatteryNeedle": 90103, "TemperatureNeedle": 90104, "HourHand": 90105, "MinuteHand": 90106, "RadarBeam": 90107,
-           "LimitStop": 90108, "LitStop": 90109, "DistanceNeedle": 90110, "PowerWheel1": 90111, "PowerWheel2": 90112, "SpeedWheel1": 90113, "SpeedWheel2": 90114, "RangeNeedle": 90115} | {f"DistanceWheel{number}": 90140 + number for number in range(1, 4)}
+           "LimitStop": 90108, "LitStop": 90109, "DistanceNeedle": 90110, "PowerWheel1": 90111, "PowerWheel2": 90112, "SpeedWheel1": 90113, "SpeedWheel2": 90114, "RangeNeedle": 90115, "LightNeedle": 90116} | {f"DistanceWheel{number}": 90140 + number for number in range(1, 4)}
 NEEDLES |= {f"{name}Night": number + NIGHT_NEEDLES for name, number in NEEDLES.items()}
 SLIDERS = {"HorizonBall": 50122, "UsingColumn": 50123, "ChargingColumn": 50124, "BatteryColumn": 50125,
            "DistanceTape": 50126, "DistancePulse": 50127, "Phosphor": 50128, "BatteryPictures": 50129, "PowerBall": 50130, "RisingCharge": 50131, "PowerTape": 50132}
@@ -35,7 +35,7 @@ DIGITS = "01234567890"
 COUNTERS = {"Odometer": (50201, [DIGITS] * 7), "TripCounter": (50211, [DIGITS] * 5), "RangeCounter": (50221, [DIGITS] * 3),
             "Clock": (50231, ["0120", DIGITS, "0123450", DIGITS]), "Speed": (50241, [DIGITS] * 3),
             "Battery": (50251, [DIGITS] * 3), "Outside": (50261, ["+-", DIGITS, DIGITS]), "SpeedLimit": (50271, [DIGITS] * 3),
-            "PowerCounter": (50281, ["+-", DIGITS, DIGITS]), "DistanceNumber": (50291, [DIGITS]), "LitSpeed": (50601, [DIGITS] * 3)}
+            "PowerCounter": (50281, ["+-", DIGITS, DIGITS]), "DistanceNumber": (50291, [DIGITS]), "LitSpeed": (50601, [DIGITS] * 3), "LightCounter": (50294, [DIGITS] * 3)}
 WAIT_FOR_THE_HELPER = "SpeedLimit", "LitSpeed", "LimitStop", "LitStop", "DistanceNumber", "DistanceTape", "DistancePulse", "Phosphor", "RadarBeam", "DistanceNeedle"
 COUNTER_WINDOWS, SECOND_STRIPS = 110111, 100
 # Parts are drawn in this order, so the needles come after everything else, and every needle has its twin for the night beside it.
@@ -46,10 +46,11 @@ GEAR_PARTS = "TextViewGear", "TextView_gearDay", "TextView_gear"
 # The wheels of a watch lie under everything else, and its bridge over them.
 TURNING_WHEELS = [name for name in NEEDLES_IN_ORDER if "Wheel" in name]
 OVER_THE_WHEELS = "WheelBridge1", "WheelBridge2"
-# Doors that take the place of the speed lie over its numbers.
+# What takes the place of the speed lies over its numbers, the doors above the distance.
 OVER = "Over"
 DOOR_PARTS = "DoorCar", "DoorLeftFront", "DoorRightFront", "DoorLeftBack", "DoorRightBack", "DoorTrunk", "DoorHood"
-ORDER = *TURNING_WHEELS, *OVER_THE_WHEELS, *(name for name in FILLED_BY_THE_HELPER if name not in OVER_THE_WHEELS), *GEAR_PARTS, *SLIDERS, *COUNTERS, *(OVER + name for name in DOOR_PARTS), *(LOW + name for name in NEEDLES_IN_ORDER), *(name for name in NEEDLES_IN_ORDER if name not in TURNING_WHEELS)
+DISTANCE_PARTS = "Distance", *(f"DistanceMark{number}" for number in range(1, 8)), "DistanceNumber"
+ORDER = *TURNING_WHEELS, *OVER_THE_WHEELS, *(name for name in FILLED_BY_THE_HELPER if name not in OVER_THE_WHEELS), *GEAR_PARTS, *SLIDERS, *COUNTERS, *(OVER + name for name in (*DISTANCE_PARTS, *DOOR_PARTS)), *(LOW + name for name in NEEDLES_IN_ORDER), *(name for name in NEEDLES_IN_ORDER if name not in TURNING_WHEELS)
 FIXED_LAYER = 110105
 FIRST_OWN_NUMBER = 101
 COVERS = ("above", 0, 250), ("below", 544, 56), ("middle", 232, 312)
@@ -174,7 +175,7 @@ def own_key(kind, name, low=False):
 def put_in_front(group, part, over_the_numbers=False):
     """Our own bars and lines are drawn after the parts of the maker. The gears can stand over them, and still under every needle."""
     (key,) = (key for key, child in group.items() if child is part)
-    group[own_key("textview", OVER * over_the_numbers + part["caption"])] = group.pop(key)
+    group[own_key(key.split("__")[0], OVER * over_the_numbers + part["caption"])] = group.pop(key)
 
 
 def add_counter(group, name, pattern, box, wheels, front, still=(), seconds=(), flaps=1):

@@ -65,6 +65,8 @@ class Layout:
     needles: dict = field(default_factory=dict)
     brake: tuple = ()
     upright: bool = False
+    # Where READY and NEUTRAL shine, for a look that has these signs.
+    gear_sign: tuple = ()
 
     def all_gears(self):
         """The box around them, and the middle of each inside it."""
@@ -128,6 +130,8 @@ class DrawnLook:
     # The face the red numbers are drawn with.
     red_face = ""
     speed_stands_on_light = False
+    # The colour of the theme the numbers of the speed are drawn with. A look that names it shows an N in their place while the car stands in N.
+    speed_ink = ""
 
     def __init__(self):
         self.look = Look(self.name, {font: FONTS / file for font, file in self.fonts.items()})
@@ -148,6 +152,10 @@ class DrawnLook:
 
     def gear(self, letter, width, height, theme, chosen):
         """Around (0, 0)."""
+        raise NotImplementedError
+
+    def gear_sign(self, text, width, height, theme, colour):
+        """READY or NEUTRAL while it shines, around (0, 0)."""
         raise NotImplementedError
 
     def limit(self, width, height, theme, known):
@@ -258,7 +266,26 @@ class DrawnLook:
         style["back"] = svg(*SIZE, self.shapes(theme) + f'<clipPath id="room"><rect x="1" y="1" width="220" height="598" rx="24"/></clipPath><g clip-path="url(#room)">{style["back"]}</g>')
         yield from sidebar_drawings(self.name, style, (svg(106, 60, self.shapes(theme) + self.tile(theme)), self.title))
 
+    def shining_signs(self, layout, theme):
+        """What shines only at times: while the car stands in R or D, while N is in, and in place of the speed while it stands in N, as name: (box, drawn around its middle)."""
+        found, warning = {}, self.warning(theme)
+        if layout.gear_sign:
+            found |= {text.title(): (layout.gear_sign, self.gear_sign(text, *layout.gear_sign[2:], theme, colour)) for text, colour in (("READY", self.ready_colour(theme)), ("NEUTRAL", warning))}
+        if self.speed_ink:
+            box = layout.counters["Speed"][1]
+            found["StandingInNeutral"] = box, self.number("N", box[2] / 3, box[3], theme | {self.speed_ink: warning}, self.wheels.faces.get("Speed", {}).get(1, ""))
+        return found
+
+    def ready_colour(self, theme):
+        return GREEN
+
+    def warning(self, theme):
+        """A car that stands in N may roll away."""
+        return "#d8921f" if theme["shines"] else "#ffb02e"
+
     def pictures_of(self, layout, theme, file, draw, middle):
+        for name, (box, drawn) in self.shining_signs(layout, theme).items():
+            yield file(f"{layout.name}_{name}"), *middle(*box[2:], drawn)
         for places, radius in ((layout.lamps, layout.lamp_radius), (layout.turns, layout.turn_radius)):
             for name in places:
                 yield file(f"{layout.name}_{name}"), *middle(*self.lamp_size(radius), self.lamp(name, radius, theme, True))
@@ -296,7 +323,8 @@ class DrawnLook:
                     self.window(mode, layout.name), layout.doors, (file("brake"), layout.brake) if layout.brake else (), needles,
                     {name: Slider(file(name), column.box, column.length, file(f"{name}_front") if column.front else "") for name, column in self.columns(layout, theme).items()},
                     self.dials,
-                    {f"{name}{number}": (file(picture), box) for name, bars in self.bars(layout, theme).items() for number, place in enumerate(bars.places, 1) if place for box, picture in (place,)})
+                    {f"{name}{number}": (file(picture), box) for name, bars in self.bars(layout, theme).items() for number, place in enumerate(bars.places, 1) if place for box, picture in (place,)},
+                    {name: (file(name), box) for name, (box, _) in self.shining_signs(layout, theme).items()})
 
     def main(self, maker, chrome):
         build(self.look, self.name, maker, chrome, self.drawings, lambda mode: self.face(self.full, mode), lambda mode: self.face(self.panel, mode), fitted=True)

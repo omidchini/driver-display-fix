@@ -4,7 +4,7 @@ import dataclasses
 from assembly import FULL, PANEL, Wheels
 from drawing import arc, icon, kilowatts_at, linear, lines, path, rect, shining, ticks, wedge
 from drawn_look import DrawnLook, Hand, Layout
-from forge import Forge, KINDS, Real, SHADE, brighter, kind, medal, n, shown, stops, v2
+from forge import Forge, KINDS, Real, SHADE, brighter, kind, medal, n, stops, v2, with_shadow
 from looks import Look
 from scenes import HORIZON, SHAFTS, deco, feathers
 from too_fast import RED_NUMBERS
@@ -262,8 +262,7 @@ class Deco(Real, DrawnLook):
             s.poly([at(-.7, reach), at(.7, reach), at(foot, inner), at(-foot, inner)], -2, 4, "enamel", .3, 1.4)
             s.disc(*at(0, middle), half * .82, -2, 5, "enamel", 1.5)
             s.ring(*at(0, middle), half * .34, half * .66, 0, 7, "gilt", 1)
-            where = s.picture(f"hand-deco-{layout.name}-{name}-{night}", 70, cut=True)
-            found[f"{name.title()}Needle"] = Hand(f'<g filter="url(#hand_shadow)">{shown(where, -side, -reach - 2, 2 * side, reach + 4)}</g>', side, reach + 2, 2)
+            found[f"{name.title()}Needle"] = with_shadow(s.picture(f"hand-deco-{layout.name}-{name}-{night}", 70, cut=True), side, reach + 2, 2, reach + 4)
         return found | stops((FULL_FANS if layout.name == "full" else PANEL_FANS)["speed"][1], light, theme["needle"], "brass", "ruby")
 
     def scene(self, theme):

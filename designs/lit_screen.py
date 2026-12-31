@@ -47,6 +47,7 @@ class LitScreen(Real, DrawnLook):
     pane_size, gap_step = {"full": (38, 24), "panel": (40, 24)}, 19
     sign = {"full": (72, 34), "panel": (72, 34)}  # Half the place of the doors, and of the distance.
     weight, stretch = 600, 92
+    speed_ink = "light"
 
     def shapes(self, theme):
         return SHADE + glow("weak", 2.2)

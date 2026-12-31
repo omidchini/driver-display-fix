@@ -49,6 +49,7 @@ const struct counter BATTERY = {50251, 3, 110116, turn_all, {DIGITS, DIGITS, DIG
 const struct counter OUTSIDE = {50261, 3, 110117, turn_with_a_sign, {PLUS_AND_MINUS, DIGITS, DIGITS}, .roll_seconds = ROLL_SECONDS};
 const struct counter POWER_COUNTER = {50281, 3, 110119, turn_with_a_sign, {PLUS_AND_MINUS, DIGITS, DIGITS}, .roll_seconds = ROLL_SECONDS, .fall_seconds = QUICK_FALL_SECONDS};
 const struct counter DISTANCE_NUMBER = {50291, 1, 110120, turn_all, {DIGITS}, .roll_seconds = ROLL_SECONDS};
+const struct counter LIGHT_COUNTER = {50294, 3, 110122, turn_all, {DIGITS, DIGITS, DIGITS}, .roll_seconds = ROLL_SECONDS};
 const struct counter SPEED_LIMIT = {50271, 3, 110118, turn_all, {DIGITS, DIGITS, DIGITS}, .roll_seconds = ROLL_SECONDS};
 
 static bool find_strip(struct strip *strip, const struct maker *maker, void *screen, int id) {

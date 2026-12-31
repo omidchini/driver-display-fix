@@ -4,7 +4,7 @@ from assembly import FULL, PANEL, Wheels
 from door_windows import portholes
 from drawing import SHADOW, arc, circle, light, linear, path, placed, radial, rect, shining, ticks, wedge, written
 from drawn_look import DrawnLook, Hand, Layout, doors
-from forge import Forge, Real, SHADE, brighter, hand, kind, shown, stops, v2
+from forge import Forge, Real, SHADE, brighter, hand, kind, stops, v2, with_shadow
 from round_window import Scene
 from scope import beam, coast, echo, glass_of, noise, own_ship
 from vintage_pictures import point, walnut
@@ -280,8 +280,7 @@ class Bridge(Real, DrawnLook):
             s.code.append(f"{{ vec3 c={e}; float w=mix({r * .040:.2f},{r * .022:.2f},clamp(c.y/{r * .9:.1f},0.,1.)); h=U(h,vec2(max(length(c.xz)-w,max(c.y-{r * .86:.1f},-c.y))*.9,{s.of('brass')}.)); float t=clamp((c.y-{r * .82:.1f})/{r * .13:.1f},0.,1.); h=U(h,vec2(max(length(c.xz)-{r * .040:.2f}*(1.-t),max({r * .80:.1f}-c.y,c.y-{r * .95:.1f}))*.8,{s.of('steel')}.)); float g=(c.y-{r * .58:.1f})/{r * .13:.1f}; h=U(h,vec2((length(vec2(length(c.xz),0.))-{r * .062:.2f}*sqrt(max(0.,1.-g*g*g*g)))*.6+max(0.,abs(g)-1.)*{r * .1:.1f},{s.of('grip')}.)); }}")
             s.disc(half, above, r * .12, -2, 12, "brass", 4)
             s.screw(half, above, r * .05, 12, "old brass", 30)
-            where = s.picture(f"lever-{layout.name}-{night}", 80, cut=True)
-            return Hand(f'<g filter="url(#hand_shadow)">{shown(where, -half, -above, 2 * half, above + below)}</g>', half, above, below)
+            return with_shadow(s.picture(f"lever-{layout.name}-{night}", 80, cut=True), half, above, below)
         found = stops(speed, light, "#b3201c", "brass") | {"SpeedNeedle": one("speed", speed * .88, speed * .055, speed * .065, "#b3201c" if not night else "#6d0c0a"), "PowerNeedle": lever(power), "BatteryNeedle": one("battery", battery * .80, battery * .060, battery * .075, "#15202b" if not night else "#1a0d03")}
         blue = "#15202b" if not night else "#1a0d03"
         return found | ({"HourHand": one("hour", 30, 5.5, 4.5, blue), "MinuteHand": one("minute", 46, 4.5, 4.5, blue)} if layout.name == "full" else {})

@@ -26,6 +26,10 @@ SPEED_LINES, LIMIT_LINES, POWER_LINES = range(50621, 50670), range(50801, 50832)
 TOO_FAST = 50118
 DISTANCE_WHEELS = range(90141, 90144)
 SMALL_DIAL_BRIDGE = 50119
+READY, NEUTRAL_SIGN, STANDING_IN_NEUTRAL, SPEED_WINDOW = 50120, 50149, 50150, 110115
+BATTERY_LOW, FROST, MUCH_POWER = 50134, 50135, 50136
+LIGHT_NEEDLE, LIGHT_COUNTER, LIGHT_WINDOW = 90116, range(50294, 50297), 110122
+DISTANCE_OVER_THE_SPEED = 50100
 SPEED_BARS, POWER_BARS, BATTERY_BARS, TEMPERATURE_BARS = range(50501, 50549), range(50561, 50577), range(50581, 50596), range(50841, 50857)
 DISTANCE_NUMBER, NUMBER_WINDOW = 50291, 110120
 NIGHT_PICTURES, DOORS_STAY, DOORS_OVER_THE_SPEED, NIGHT_NEEDLES = 50108, 50109, 50148, 20
@@ -121,13 +125,14 @@ class Helper:
         self.angle[part] = round(angle, 1)
         self.turned.append(part)
 
-    def car(self, gear=DRIVE, power=0, trip=0, temperature=0, new=1, after=0.1, speed=0, battery=0, left=0, miles=0, doors=0, odometer=0, limit=0, distance=0, lamps=0):
+    def car(self, gear=DRIVE, power=0, trip=0, temperature=0, new=1, after=0.1, speed=0, battery=0, left=0, miles=0, doors=0, odometer=0, limit=0, distance=0, lamps=0, brightness=0):
         self.seconds += after
         car = bytearray(160)
         car[0] = new
         car[0x41] = battery
         car[0x30] = doors
         car[0x18] = lamps
+        car[0x31] = brightness
         for offset, number in ((0x08, speed), (0x14, power), (0x1C, gear), (0x24, left), (0x28, trip), (0x2C, odometer), (0x3C, miles), (0x34, limit), (0x48, distance)):
             struct.pack_into("<i", car, offset, number)
         struct.pack_into("<b", car, 0x5C, temperature)
@@ -845,6 +850,81 @@ class Extras(Helper, unittest.TestCase):
         text = ctypes.create_string_buffer(b"x" * 8, 8)
         self.library.as_the_car_writes(b"123456Bar", text, ctypes.c_size_t(8))
         self.assertEqual("123456 ", text.value.decode())
+
+    def test_the_lamp_for_the_battery_shines_below_15_percent(self):
+        self.open(BATTERY_LOW)
+        for battery, wanted in ((100, False), (15, False), (14, True), (0, True), (50, False)):
+            self.car(battery=battery)
+            self.assertEqual(wanted, self.visible[BATTERY_LOW], battery)
+
+    def test_the_lamp_for_frost_shines_from_3_degrees_down(self):
+        self.open(FROST)
+        for temperature, wanted in ((20, False), (4, False), (3, True), (0, True), (-12, True), (5, False)):
+            self.car(temperature=temperature)
+            self.assertEqual(wanted, self.visible[FROST], temperature)
+
+    def test_the_lamp_for_much_power_shines_from_70_kilowatts_and_does_not_flicker(self):
+        """One step of the dial is 1.7 kilowatts, and the interface keeps whole steps."""
+        self.open(MUCH_POWER)
+        for steps, wanted in ((0, False), (41, False), (42, True), (40, True), (38, False), (41, False), (84, True), (-84, False)):
+            self.car(power=steps)
+            self.assertEqual(wanted, self.visible[MUCH_POWER], steps)
+
+    def test_ready_shines_only_while_the_car_stands_in_reverse_or_drive(self):
+        self.open(READY)
+        for gear, speed, wanted in ((PARK, 0, False), (REVERSE, 0, True), (NEUTRAL, 0, False), (DRIVE, 0, True), (DRIVE, 1, False), (REVERSE, 3, False)):
+            self.car(gear=gear, speed=speed)
+            self.assertEqual(wanted, self.visible[READY], (gear, speed))
+
+    def test_the_sign_for_neutral_shines_whether_the_car_rolls_or_not(self):
+        self.open(NEUTRAL_SIGN)
+        for gear, speed, wanted in ((NEUTRAL, 0, True), (NEUTRAL, 30, True), (DRIVE, 0, False), (PARK, 0, False)):
+            self.car(gear=gear, speed=speed)
+            self.assertEqual(wanted, self.visible[NEUTRAL_SIGN], (gear, speed))
+
+    def test_an_n_takes_the_place_of_the_speed_only_while_the_car_stands(self):
+        self.open(STANDING_IN_NEUTRAL, SPEED_WINDOW)
+        for gear, speed, n_shows in ((NEUTRAL, 0, True), (NEUTRAL, 1, False), (NEUTRAL, 0, True), (DRIVE, 0, False), (PARK, 0, False)):
+            self.car(gear=gear, speed=speed)
+            self.assertEqual((n_shows, not n_shows), (self.visible[STANDING_IN_NEUTRAL], self.visible[SPEED_WINDOW]), (gear, speed))
+
+    def test_a_look_without_an_n_keeps_its_speed(self):
+        self.open(SPEED_WINDOW, TRIP)
+        self.visible[SPEED_WINDOW] = True
+        self.car(gear=NEUTRAL)
+        self.assertTrue(self.visible[SPEED_WINDOW])
+
+    def test_the_brightness_goes_from_nothing_to_a_hundred(self):
+        for light, wanted in ((0, 0), (11, 0), (34, 12), (55, 23), (200, 100), (255, 100)):
+            self.open(LIGHT_NEEDLE, DIALS)
+            self.written = MakerString(b"light 0 100 200", 15)
+            self.car(brightness=light)
+            self.assertAlmostEqual(2 * wanted, self.angle[LIGHT_NEEDLE], delta=1, msg=light)
+
+    def test_the_brightness_is_written_in_digits(self):
+        for part in LIGHT_COUNTER:
+            self.places[part] = Place(0, 0, 20, 440)
+        self.open(*LIGHT_COUNTER)
+        self.car(brightness=55)
+        self.assertEqual([0, -2 * 40, -3 * 40], [self.places[part].top for part in LIGHT_COUNTER])
+
+    def test_the_distance_covers_the_speed_only_for_a_moment_after_it_was_set(self):
+        self.open(DISTANCE_OVER_THE_SPEED, DISTANCE_ONLY_WHILE_SET, DISTANCE, DISTANCE_NUMBER, NUMBER_WINDOW, *DISTANCE_MARKS)
+        shown = lambda: (self.visible[DISTANCE], self.visible[NUMBER_WINDOW])
+        self.car(distance=3)
+        self.assertEqual((False, False), shown())
+        self.car(distance=4)
+        self.assertEqual((True, True), shown())
+        self.car(distance=4, after=3.5)
+        self.assertEqual((True, True), shown())
+        self.car(distance=4, after=1)
+        self.assertEqual((False, False), shown())
+
+    def test_an_open_door_goes_before_the_distance_over_the_speed(self):
+        self.open(DOORS_OVER_THE_SPEED, DISTANCE_OVER_THE_SPEED, DISTANCE_ONLY_WHILE_SET, DOOR_CAR, OWN_TRUNK, DISTANCE, *DISTANCE_MARKS)
+        self.car(distance=3)
+        self.car(distance=4, doors=TRUNK_IS_OPEN)
+        self.assertEqual((False, True), (self.visible[DISTANCE], self.visible[DOOR_CAR]))
 
     def test_nothing_happens_without_new_values(self):
         self.open(ROAD, TRIP)

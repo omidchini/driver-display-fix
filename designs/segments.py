@@ -1,7 +1,7 @@
 """What the looks with glowing displays share: numbers of seven bars, and the block of six panes that stands for the doors."""
 from drawing import path, rect, shining, type_
 
-SEGMENTS = {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg", "-": "g", "+": "gv"}
+SEGMENTS = {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg", "N": "ceg", "-": "g", "+": "gv"}
 DIGIT = .845  # Of the height of its place, so that its light has room.
 SLANT = -7
 DOOR_SIGNS = {"left_front": "FL", "hood": "F", "right_front": "FR", "left_back": "RL", "trunk": "T", "right_back": "RR"}

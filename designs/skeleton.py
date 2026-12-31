@@ -6,9 +6,10 @@ from dataclasses import dataclass
 from assembly import FULL, PANEL, Wheels
 from drawing import arc, icon, kilowatts_at, light, placed, rect, shining, ticks, type_
 from drawn_look import FONTS, Bars, DrawnLook, Hand, LAMP_COLOURS, Layout, two_rows
-from forge import SHADE, Forge, Real, brighter, kind, shown, stops
+from forge import SHADE, Forge, Real, brighter, kind, shown, stops, with_shadow
 from rays import calculated
 from round_window import Scene
+from segments import DOOR_SIGNS
 from vintage_pictures import point
 
 INK, RED, BLUE, AMBER, COLD = "#f4f4f0", "#e0261a", "#2f8fd8", "#e08a1c", "#58b7ff"
@@ -25,7 +26,8 @@ WHEELS = Wheels("skeleton", {"speed": (41, 64), "panel_speed": (29, 45), "window
 DAY = dict(light1="-.50,-.72,.62", size1=".50,.20", colour1="8.5,8.4,8.2", light2=".96,-.05,.55", size2=".09,.6", colour2="4.6,5.0,5.6", room=".045,.05,.06", ceiling=".95,.96,1.0", eye="820.")
 NIGHT = brighter(dict(light1="-.50,-.72,.62", size1=".50,.10", colour1="3.0,3.3,3.9", light2=".96,-.05,.55", size2=".06,.6", colour2="1.9,2.3,3.0", room=".010,.013,.018", ceiling=".16,.19,.24", eye="820."), 2.3)
 PASSES, LABEL = 150, 14
-DOOR_TURNS = {"left_front": 300, "right_front": 60, "right_back": 120, "left_back": 240, "hood": 0, "trunk": 180}
+# Where the needle of each door points to. Shut, all of them rest below the hub, one on top of the other.
+DOOR_TURNS, SHUT = {"left_back": -120, "left_front": -72, "hood": -24, "trunk": 24, "right_front": 72, "right_back": 120}, 180
 
 
 @dataclass(frozen=True)
@@ -72,8 +74,8 @@ def works_of(name, wheels, floor):
  return h; }}"""
 
 
-def scene_of(layout, opened=False, lifted=False):
-    """The shapes of a whole screen. opened leaves the doors open. lifted leaves out everything that lies below the wheels that turn, and those wheels."""
+def scene_of(layout, lifted=False):
+    """The shapes of a whole screen. lifted leaves out everything that lies below the wheels that turn, and those wheels."""
     full = layout.name == "full"
     dials = [MAIN, RIGHT, LEFT] if full else [PANEL_MAIN, PANEL_RIGHT, PANEL_LEFT]
     (mc, mr), (pc, pr), (oc, orad) = dials
@@ -81,7 +83,6 @@ def scene_of(layout, opened=False, lifted=False):
     V = lambda c: f"vec2({f(*c)})"
     small = [SPLIT_AT, BATTERY_AT, DOORS_AT] if full else [PANEL_SPLIT, PANEL_BATTERY, PANEL_DOORS]
     k, middle, rounding = orad / LEFT[1], layout.size[0] / 2, 13 if full else 8
-    door_c, door_r = small[-1]
     holes = [((440, 152), (556, 112), (508, 240)), ((474, 474), (586, 484), (518, 390))] if full else [((104, 213), (63, 301), (146, 301)), ((211, 353), (266, 378), (222, 424))]
     holes += [tuple((2 * middle - x, y) for x, y in reversed(h)) for h in holes]
     code = "const float LOW=-46.;\n"
@@ -119,12 +120,6 @@ vec2 map(vec3 p){{ vec2 q=p.xy; float hide=0.; if(p.z<LOW+4.) hide=cells(q*.17)*
     code += "".join(f"h=U(h,small(vec3(q-{V(c)},p.z),{r:.1f},-2.));" for c, r in small)
     c, r = small[0]
     code += f"{{ vec2 c=abs(q-{V(c)}); h=U(h,vec2(ext(max(c.y-{r * .05:.2f},c.x-{r * .95:.2f}),p.z,-14.,-3.6,{min(2.4, r * .04):.2f}),15.)); }}\n"
-    # Six shutters, one for each opening of the car.
-    up = "-2."
-    code += f"""{{ vec2 c=q-{V(door_c)}; float l=length(c),r={door_r:.1f}; if(l<r) {{ float a=atan(c.x,-c.y); float k=floor(a/1.0471976+.5); float o=a-k*1.0471976; float side=l*sin(.5235988-abs(o)); float ri={'r*.70' if opened else 'r*.27'}; float d=smax(max(l-r*.76,ri-l),1.6-side,1.5);
- h=U(h,vec2(ext(d,p.z,{up}-7.,{up}-1.5,1.3),20.+mod(k+6.,6.))); h=U(h,vec2(ext(max(smax(max(l-r*.73,r*.29-l),3.-side,1.5),0.-1e3),p.z,{up}-9.,{up}-5.4,.4),{'26.' if opened else '16.'}));
- h=U(h,vec2(ext(disc(c,r*.20),p.z,{up}-8.,{up}+1.,1.5),14.)); h=U(h,vec2(ball(vec3(c,p.z-({up})),r*.10),12.)); }} }}
-"""
     for name in ("Odometer", "Outside", "TripCounter", "RangeCounter", "Battery") if full else ("TripCounter", "Outside", "Battery", "RangeCounter"):
         x, y, w, h_ = layout.counters[name][1]
         code += f"h=U(h,slot(p,{slab((x, y - LABEL, w, h_ + LABEL), 4, 6)},-36.));"
@@ -142,10 +137,10 @@ def materials_of(theme, centres):
     paint = "{ vec4 t=F(p.xy); if(t.a>.01){ m.colour=mix(m.colour,t.rgb/max(t.a,.01),t.a); m.metal*=1.-t.a; m.rough=mix(m.rough,.55,t.a); } m.shine=texture(glow,p.xy/size).rgb*GLOW; }"
     return (centres + f"if(id<1.5){{ float n=cloud(p.xy*.02); m.colour=vec3({f(*leather)})*(.75+.35*n); m.rough=.62; }} if(id>1.5&&id<2.5){{ m.colour=vec3(.02,.05,.08); m.rough=.7; }}"
             + metal(3, 3, ".52,.53,.545", ".30", 4, .022) + metal(4, 4, ".115,.12,.125", ".36", 1, .10) + metal(18, 18, ".115,.12,.125", ".36", 1, .10) + metal(6, 6, ".20,.205,.215", ".30", 1, .12) + metal(7, 7, ".17,.175,.18", ".42", 4, .04)
-            + metal(9, 9, ".78,.55,.27", ".24", 1, .10) + metal(10, 10, ".55,.56,.58", ".22", 1, .12) + metal(11, 11, ".16,.165,.175", ".25", 3, .06) + metal(13, 13, ".52,.53,.545", ".26", 3, .10) + metal(14, 14, ".66,.67,.69", ".16", 1, .06) + metal(15, 15, ".62,.63,.65", ".13", 1, .03) + metal(20, 25, ".42,.43,.445", ".25", 2, .05)
+            + metal(9, 9, ".78,.55,.27", ".24", 1, .10) + metal(10, 10, ".55,.56,.58", ".22", 1, .12) + metal(11, 11, ".16,.165,.175", ".25", 3, .06) + metal(13, 13, ".52,.53,.545", ".26", 3, .10) + metal(14, 14, ".66,.67,.69", ".16", 1, .06) + metal(15, 15, ".62,.63,.65", ".13", 1, .03) 
             + "if(id>4.5&&id<5.5){ m.colour=vec3(.012); m.rough=.5; } if(id>7.5&&id<8.5){ m.colour=vec3(.02,.022,.025); m.rough=.45; } if(id>11.5&&id<12.5){ m.colour=vec3(.55,.004,.07); m.rough=.04; m.coat=1.; m.shine=vec3(.03,0.,.004); }"
-            + "if(id>15.5&&id<16.5){ m.colour=vec3(.004,.0045,.005); m.rough=.35; } if(id>16.5&&id<17.5){ m.colour=vec3(.05,.052,.056); m.metal=1.; m.rough=.30; m.grain=2; m.amount=.16; } if(id>25.5){ m.colour=vec3(.7,.01,.005); m.rough=.2; m.coat=1.; m.shine=vec3(RED,RED*.035,RED*.02); }"
-            + "if((id>3.5&&id<6.5)||(id>16.5&&id<18.5)||(id>14.5&&id<16.5)||id<1.5)" + paint).replace("GLOW", "2.6" if theme["shines"] else "0.").replace("RED", "1.6" if theme["shines"] else "1.1")
+            + "if(id>15.5&&id<16.5){ m.colour=vec3(.004,.0045,.005); m.rough=.35; } if(id>16.5&&id<17.5){ m.colour=vec3(.05,.052,.056); m.metal=1.; m.rough=.30; m.grain=2; m.amount=.16; }"
+            + "if((id>3.5&&id<6.5)||(id>16.5&&id<18.5)||(id>14.5&&id<16.5)||id<1.5)" + paint).replace("GLOW", "2.6" if theme["shines"] else "0.")
 
 
 def written(text, at, size, colour, weight=600):
@@ -185,6 +180,12 @@ def battery_dial(at, radius, figure, full):
     return drawn + (type_("BATTERY", (at[0], at[1] + radius * .775), radius * .125, INK, 500, 92, .5) if full else "")
 
 
+def doors_dial(at, radius, figure, full):
+    drawn = ticks(at, radius * .86, radius * .79, range(-120, 121, 12), radius * .012, INK) + ticks(at, radius * .86, radius * .77, DOOR_TURNS.values(), radius * .030, INK)
+    drawn += "".join(written(DOOR_SIGNS[door], point(at, radius * .585, turned), radius * .175 * figure, INK, 550) for door, turned in DOOR_TURNS.items())
+    return drawn + (type_("DOORS", (at[0], at[1] + radius * .775), radius * .125, INK, 500, 92, .5) if full else "")
+
+
 def printed_on(layout):
     """The lines and numbers, and then only the numbers that stand up from their ring."""
     full = layout.name == "full"
@@ -199,9 +200,7 @@ def printed_on(layout):
             left, top, width, _ = layout.counters[key][1]
             flat += type_(name, (left + width / 2, top - 5), 11.5 if full else 10.2, "#d6dde0", 600, 92, .5 if full else .3)
     flat += battery_dial(*battery, figure, full)
-    if full:
-        (x, y), radius = DOORS_AT
-        flat += type_("DOORS", (x, y + radius * .845), radius * .108, INK, 500, 92, .6)
+    flat += doors_dial(*(DOORS_AT if full else PANEL_DOORS), figure, full)
     return flat, raised + hours
 
 
@@ -302,10 +301,12 @@ class Skeleton(Real, DrawnLook):
     def sword(self, name, length, wide, hub, theme, open_=True, metal=STEEL):
         size, (side, above, below), scene, materials = sword(length, wide, hub, theme, open_, metal)
         picture = calculated(f"hand-skeleton-{name}-{'Night' if theme['shines'] else 'Day'}", size, scene, materials, light=self.light(theme) | {"eye": "500."}, passes=60, tile=300, exposure=1.1, cut=True)
-        return Hand(f'<g filter="url(#hand_shadow)">{shown(picture, -side, -above, 2 * side, above + below)}</g>', side, above, below)
+        return with_shadow(picture, side, above, below)
 
     def small_hand(self, theme, share):
         return self.sword(f"small{share:.2f}", 54 * share, 7.4 * share, 5 * share, theme, open_=False)
+
+    speed_ink = "ink"
 
     def hands(self, layout, theme):
         full = layout.name == "full"
@@ -315,15 +316,12 @@ class Skeleton(Real, DrawnLook):
         return found | dict.fromkeys(("BatteryNeedle", "TemperatureNeedle"), self.small_hand(theme, share)) | stops(round(main * .985), self.light(theme)) | {wheel.part: self.turning_wheel(wheel, scale, theme) for wheel, _, scale in wheels_around(*((MAIN, LEFT) if full else (PANEL_MAIN, PANEL_LEFT)))}
 
     def scene(self, theme):
-        """The distance has only its hand, and each door is a shutter that has opened."""
-        (x, y), r = DOORS_AT
-        size = 100 / r
-        opened = shown(self.picture("opened", theme, self.full, opened=True), -x * size, -y * size, FULL[0] * size, FULL[1] * size)
-        def shutter(at):
-            corners = "L".join("{:.1f} {:.1f}".format(*point((0, 0), 78, at - 30 + step * 5)) for step in range(13))
-            return f'<clipPath id="part{at}"><path d="M0 0L{corners}Z"/></clipPath><g clip-path="url(#part{at})">{opened}</g>'
+        """The distance has only its hand. Each door has one too, a little shorter, so that its letters stay free."""
+        size = 100 / DOORS_AT[1]
+        door = self.sword("door", 28, 7.4, 5, theme, open_=False)
+        turned = lambda angle: placed(door.drawn, 0, 0, size, angle)
         hand = self.small_hand(theme, 1)
-        return Scene(self.shapes(theme), "", "", {name: shutter(at) for name, at in DOOR_TURNS.items()}, hand=placed(hand.drawn, 0, 0, size, 180), hand_rests_at=-HALF, hand_reach=(hand.side * size + 6, hand.below * size + 4, hand.above * size + 4))
+        return Scene(self.shapes(theme), "", turned(SHUT), {name: turned(angle) for name, angle in DOOR_TURNS.items()}, hand=placed(hand.drawn, 0, 0, size, 180), hand_rests_at=-HALF, hand_reach=(hand.side * size, hand.below * size, hand.above * size))
 
     def bare_sidebar(self, theme, size):
         """Leather, as around the dials."""

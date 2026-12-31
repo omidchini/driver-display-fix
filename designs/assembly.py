@@ -68,7 +68,7 @@ class Counter:
 
 @dataclass
 class Face:
-    """One screen. Lamps, the speed limit, the gears and the brake light are each a picture and its box. Without a box of its own, the brake light is one of the lamps.
+    """One screen. Lamps, the speed limit, the gears, the brake light and what shines with a gear are each a picture and its box. Without a box of its own, the brake light is one of the lamps.
     doors gives the middle of the window for the open doors, which is as large as the one for the distance."""
     counters: dict
     lamps: dict
@@ -81,6 +81,7 @@ class Face:
     sliders: dict = field(default_factory=dict)
     dials: str = ""
     bars: dict = field(default_factory=dict)
+    shining_signs: dict = field(default_factory=dict)
 
     def __post_init__(self):
         self.brake = self.brake or self.lamps["brake"]
@@ -182,6 +183,8 @@ def fill_the_same(found, group, face, pattern, needle_pattern, own):
     show(found["TextView_LimitSpeed"], *face.limit)
     for name, (picture, box) in face.bars.items():
         add(group, name, pattern, box, picture, visible=name in OVER_THE_WHEELS)
+    for name, (picture, box) in face.shining_signs.items():
+        add(group, name, pattern, box, picture)
     for name, slider in face.sliders.items():
         add_slider(group, name, pattern, slider.box, slider.picture, slider.length, slider.front)
     for name, counter in face.counters.items():

@@ -123,11 +123,11 @@ class Amber(Real, DrawnLook):
     full = Layout("full", FULL, WHEELS.places(Speed=((754, 178), "speed"), SpeedLimit=((990, 119), "limit"), Odometer=((667, 334), "small"), TripCounter=((949, 334), "small"), RangeCounter=((611, 406), "small"), Clock=((937, 406), "small"),
                                               Battery=((410, 74), "value"), PowerCounter=((410, 171), "value"), Outside=((410, 268), "value")),
                   {name: (800 + side * (430 + 66 * at), 533) for side, group in ((-1, ("low", "side", "high", "fog")), (1, ("hold", "wheel", "belt", "brake"))) for at, name in enumerate(group)}, 25, {"left": (88, 533), "right": (1512, 533)}, 25, (945, 88, 90, 62),
-                  (526, 508, 56, 50), ((260, 392), 100), (966, 533))
+                  (526, 508, 56, 50), ((260, 392), 100), (966, 533), gear_sign=(938, 173, 104, 36))
     panel = Layout("panel", PANEL, WHEELS.places(Speed=((147, 166), "panel_speed"), SpeedLimit=((287, 144), "panel_limit"), TripCounter=((97, 251), "panel_small"), RangeCounter=((232, 251), "panel_small"),
                                                  Battery=((258, 329), "value"), PowerCounter=((507, 329), "value"), Outside=((258, 423), "value")),
                    {name: (113 + 50 * at, 39) for at, name in enumerate(("low", "side", "high", "fog", "hold", "wheel", "belt", "brake"))}, 20, {"left": (52, 39), "right": (524, 39)}, 20, (256, 122, 62, 44),
-                   (40, 538, 56, 46), ((412, 450), 100), (456, 561))
+                   (40, 538, 56, 46), ((412, 450), 100), (456, 561), gear_sign=(247, 178, 80, 26))
 
     def light(self, theme):
         return NIGHT if theme["shines"] else DAY
@@ -182,6 +182,16 @@ class Amber(Real, DrawnLook):
     def limit(self, width, height, theme, known):
         frame = f'<g transform="skewX({SLANT})">{rect(-width * .43, -height * .41, width * .86, height * .82, fill=theme["pane"], stroke=theme["red"], stroke_width=height * .06, rx=height * .11)}</g>'
         return shining(frame) if known else f'<g opacity=".25">{frame}</g>'
+
+    speed_ink = "lit"
+
+    def ready_colour(self, theme):
+        return theme["lit"]
+
+    def gear_sign(self, text, width, height, theme, colour):
+        size = height * .42
+        wide = size * (1 + .74 * len(text))
+        return shining(rect(-wide / 2, -size * .8, wide, size * 1.6, fill=colour, rx=size * .3)) + type_(text, (0, 1), size, theme["dark"], 700, 104, size * .05)
 
     def number(self, sign, width, height, theme, face):
         return digit(sign, height * DIGIT, theme["lit"], 0 if height > 100 else .08)

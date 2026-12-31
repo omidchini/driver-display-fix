@@ -274,7 +274,14 @@ def shown(where, x, y, width, height):
     return f'<image href="{where.as_uri()}" x="{x}" y="{y}" width="{width}" height="{height}"/>'
 
 
-SHADE = '<filter id="hand_shadow" x="-60%" y="-10%" width="260%" height="130%"><feDropShadow dx="3" dy="5" stdDeviation="2.4" flood-color="#000" flood-opacity=".6"/></filter>'
+SHADE = "".join(f'<filter id="{name}" x="-60%" y="-10%" width="260%" height="150%"><feDropShadow dx="{3 * k}" dy="{5 * k}" stdDeviation="{2.4 * k}" flood-color="#000" flood-opacity=".6"/></filter>' for name, k in (("hand_shadow", 1), ("small_hand_shadow", .5)))
+
+
+def with_shadow(where, side, above, below, tall=None):
+    """A hand from its calculated picture, with its shadow. The shadow falls to the right and down, so the hand needs more room than its picture. One that ends above its hub, after `tall` points, has that room already below it."""
+    drawn, small = shown(where, -side, -above, 2 * side, tall or above + below), above < 50
+    beside, over, under = (2, 1, 2) if small else (6, 2, 7)
+    return Hand(f'<g filter="url(#{"small_" if small else ""}hand_shadow)">{drawn}</g>', side + beside, above + over, below + (0 if tall else under))
 
 
 def hand(name, length, wide, hub, light, colour=None, hub_kind="steel", glow=None, tail=.22, tip=.3, passes=60, cone=False, cap=False):
@@ -292,16 +299,14 @@ def hand(name, length, wide, hub, light, colour=None, hub_kind="steel", glow=Non
         forge.add(f"(length(vec3({a},(p.z+{hub * .55:.1f})*1.15))-{hub * 1.12:.2f})*.8", hub_kind, (side, above)); forge.ring(side, above, hub * .30, hub * .42, 0, 6 + hub * .42, hub_kind, .9)
     elif cone: forge.code.append(f"{{ float l=length({a}); h=U(h,vec2(max(max(l-({hub:.2f}-max(p.z-3.,0.)*.42),p.z-{3 + hub * 1.15:.2f}),-p.z-2.)*.85,{forge.of(hub_kind, (side, above))}.)); }}")
     else: forge.disc(side, above, hub, -2, 7, hub_kind, 2); forge.screw(side, above, hub * .5, 7, hub_kind, 30)
-    where = forge.picture(f"hand-{name}", passes, cut=True)
-    return Hand(f'<g filter="url(#hand_shadow)">{shown(where, -side, -above, 2 * side, above + below)}</g>', side, above, below)
+    return with_shadow(forge.picture(f"hand-{name}", passes, cut=True), side, above, below)
 
 
 def made_hand(name, light, side, above, below, kinds, build, passes=60, exposure=1.05):
     """A hand put together by the look: build(forge, hub) draws it upright around its hub."""
     forge = Forge((2 * side, above + below), dict(light, eye="500."), kinds, exposure=exposure)
     build(forge, (side, above))
-    where = forge.picture(f"hand-{name}", passes, cut=True)
-    return Hand(f'<g filter="url(#hand_shadow)">{shown(where, -side, -above, 2 * side, above + below)}</g>', side, above, below)
+    return with_shadow(forge.picture(f"hand-{name}", passes, cut=True), side, above, below)
 
 
 CAST = "float w=cloud(p.xy*.012); float v=cloud(p.xy*.05+5.); m.colour*=.70+.55*w; m.rough=mix(.30,.50,smoothstep(.3,.7,v)); float wet=smoothstep(.15,.85,WET(p.xy))*smoothstep(.25,.62,cloud(p.xy*.22+2.)); m.colour=mix(m.colour,mix(vec3(.045,.022,.013),vec3(.105,.045,.021),v),wet*.62); m.metal*=1.-wet; m.coat*=1.-wet; m.rough+=.25*wet;"
@@ -336,7 +341,7 @@ def stops(radius, light, colour="#c22418", metal="steel", stone="ruby"):
     x, y = at(3, -189)
     s.ring(x, y, 4.6 * k, 7.4 * k, 5, 10.5 * k, metal, 1); s.disc(x, y, 4.8 * k, 0, 9.5 * k, stone, 2.4 * k)
     name = f"stop-{radius}"
-    return {"LimitStop": Hand(f'<g filter="url(#hand_shadow)">{shown(s.picture(name, 90, cut=True), -side, -above, 2 * side, tall)}</g>', side, above, 2), "LitStop": Hand(shining_stop(radius), side, above, 2)}
+    return {"LimitStop": with_shadow(s.picture(name, 90, cut=True), side, above, 2, tall), "LitStop": Hand(shining_stop(radius), side, above, 2)}
 
 
 class Real:

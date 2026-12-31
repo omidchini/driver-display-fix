@@ -9,7 +9,7 @@ import sys
 from assembly import FULL, Wheels
 from drawing import SHADOW, arc, circle, kilowatts_at, light, linear, path, placed, point, radial, rect, scattered, ticks, written
 from drawn_look import Column, DrawnLook, Hand, Layout, two_rows
-from forge import SHADE, Forge, Real, brighter, kind, shown, v2
+from forge import SHADE, Forge, Real, brighter, kind, shown, v2, with_shadow
 from moon import phase
 from round_window import Scene
 
@@ -322,7 +322,7 @@ class Atlas(Real, DrawnLook):
     def pointer(self, name, corners, theme, side, above, below):
         s = Forge((2 * side, above + below), dict(self.light(theme), eye="500."), materials((1600, 600), theme), exposure=1.05)
         s.poly([(side + x, above + y) for x, y in corners], -2, 5, "pointer", .2, 1.6)
-        return Hand(f'<g filter="url(#hand_shadow)">{shown(s.picture(f"atlas-{name}-{theme['shines']}", 80, cut=True), -side, -above, 2 * side, above + below)}</g>', side, above, below)
+        return with_shadow(s.picture(f"atlas-{name}-{theme['shines']}", 80, cut=True), side, above, below)
 
     def hands(self, layout, theme):
         (_, speed), (_, power), (_, battery) = self.instruments[layout.name][:3]

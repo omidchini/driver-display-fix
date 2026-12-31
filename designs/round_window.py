@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from PIL import Image
 
 from layout import place
-from looks import COUNTERS, NEEDLES, WAIT_FOR_THE_HELPER, add, add_counter, add_slider, own_key, put_in_front
+from looks import COUNTERS, DISTANCE_PARTS, NEEDLES, WAIT_FOR_THE_HELPER, add, add_counter, add_slider, own_key, put_in_front
 from vintage_pictures import svg
 
 DOORS = "left_front", "right_front", "left_back", "right_back", "hood", "trunk"
@@ -56,6 +56,8 @@ class Scene:
     doors_area: tuple = ()
     # The car lies over the numbers of the speed and shows only while something is open. Its picture has to cover them.
     doors_over_the_speed: bool = False
+    # The same for the distance, for a moment after it was set.
+    distance_over_the_speed: bool = False
 
     def trimmed_later(self):
         for kind, drawn in (("mark", self.marks), ("echo", self.echoes)):
@@ -149,6 +151,10 @@ class RoundWindow:
         if scene.number:
             box = self.number_box()
             add_counter(group, "DistanceNumber", pattern, box, strip := [(self.picture("numbers"), 0, box[2])], "", seconds=strip if scene.number.fades else ())
+        if scene.distance_over_the_speed:
+            add(group, "DistanceOverTheSpeed", pattern, (0, 0, 1, 1))
+            for part in [part for part in group.values() if isinstance(part, dict) and part.get("caption") in DISTANCE_PARTS]:
+                put_in_front(group, part, over_the_numbers=True)
         left, top, width, height = self.box()
         for name, picture, content, rests_at in (("RadarBeam", "beam", scene.beam, 0), ("DistanceNeedle", "hand", scene.hand, scene.hand_rests_at)):
             if content and not (name == "DistanceNeedle" and scene.hand_reach):

@@ -2,7 +2,7 @@
 
 It runs the helper itself on the screen's real parts. What the maker's program shows by itself, such as the lamps, comes from shown.
 
-Usage: python tools/fill.py <ui folder> <screen name> <font file> <picture to write> [speed=87 power=24 battery=72 time=17:42 shown=TextView_nearLight,TextView_turnRight hidden=WindowSafeInterval light=night ...]
+Usage: python tools/fill.py <ui folder> <screen name> <font file> <picture to write> [speed=87 power=24 battery=72 time=17:42 shown=TextView_nearLight,TextView_turnRight hidden=WindowSafeInterval light=night distance_set_to=5 ...]
 """
 import ctypes
 import functools
@@ -15,7 +15,7 @@ from layout import parts, unpack
 from preview import Preview
 from tests.test_extras import Helper, LIBRARY, MakerString, Place, TIME, build
 
-EXAMPLE = {"speed": 87, "power": 24, "trip": 12_340, "temperature": -12, "battery": 72, "left": 148, "odometer": 48_199_500, "limit": 130, "gear": 4, "doors": 0, "distance": 3}
+EXAMPLE = {"speed": 87, "power": 24, "trip": 12_340, "temperature": -12, "battery": 72, "left": 148, "odometer": 48_199_500, "limit": 130, "gear": 4, "doors": 0, "distance": 3, "brightness": 55}
 LIMIT_SIGN = "TextView_LimitSpeed"
 MAKERS_NIGHT = {"Window_driving": ("DayMode/P3.png", "NightMode/P3.png"), "TextView_Road": ("DayMode/adas/adas_road.png", "NightMode/adas/road.png"),
                 "TextView_remainMileageIcon": ("DayMode/remain_iconicon.png", "NightMode/remainmileage_icon.png")}
@@ -74,6 +74,7 @@ def main(ui, name, font, output, *given):
     values = dict(value.split("=", 1) for value in given)
     night = values.pop("light", "day") == "night" and name == "phonelink"
     time, shown = values.pop("time", "17:42"), values.pop("shown", "TextView_nearLight,TextView_seatBelts,TextView_turnRight," + LIMIT_SIGN).split(",")
+    just_set = values.pop("distance_set_to", None)
     hidden = values.pop("hidden", "WindowSafeInterval,TextView_Breaklight").split(",")
     gear = "xPRND"[int(values.get("gear", EXAMPLE["gear"]))]
     screen = Screen(ui, name)
@@ -82,6 +83,8 @@ def main(ui, name, font, output, *given):
     if night:
         screen.light(True)
         filled = screen.drive(1, **car)
+    if just_set:
+        filled = screen.drive(2, **car | {"distance": int(just_set)})
     for caption in ("TextViewGear", GEAR_AT_NIGHT if night else GEAR_BY_DAY):
         filled.setdefault(caption, {"visible": True})["text"] = gear
     Preview(ui, font, filled).draw(screen.screen).save(output)

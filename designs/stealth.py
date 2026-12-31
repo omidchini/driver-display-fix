@@ -7,7 +7,7 @@ from assembly import FULL, PANEL, Wheels
 from drawing import SHADOW, arc, circle, icon, kilowatts_at, light, linear, path, placed, rect, shining, ticks, type_
 from drawn_look import Bars, Column, DrawnLook, Hand, Layout, moved
 from forge import Forge, Real, SHADE, brighter, kind
-from round_window import Scene
+from round_window import Number, Scene
 from too_fast import LIMIT_LINES
 from vintage_pictures import point
 from wire_car import Camera, drawn_ground, drawn_open, drawn_shut
@@ -89,18 +89,18 @@ CARS = {"full": InPlaceOfTheSpeed((800, 126), 212, 97, -7, 49, 1.9), "panel": In
 
 # Small signs drawn around (0, 0), 20 points high.
 SIGNS = {"Battery": "M-12 -6H12V8H-12ZM-8 -6V-10H-4V-6M4 -6V-10H8V-6M-8 1H-3M3 1H8M5.5 -1.5V3.5", "Temperature": "M-3 2V-7A3 3 0 0 1 3 -7V2A5 5 0 1 1 -3 2ZM0 -4V5M6 -7H10M6 -2.5H9",
-         "Range": "M-9 9L-3 -9M9 9L3 -9M0 -9V-6M0 -2V2M0 6V9", "Distance": "M-9 9L0 1L9 9M-9 0L0 -8L9 0"}
-# The numbers of each quarter circle, which share of it is red, and what is measured.
-QUARTERS = {"Battery": ((0, 50, 100), (0, .15), "%"), "Range": ((0, 300, 600), (0, .12), ""), "Temperature": ((-20, 10, 40), (.85, 1), "\u00b0C"), "Distance": ((1, 4, 7), (0, .16), "")}
+         "Range": "M-9 9L-3 -9M9 9L3 -9M0 -9V-6M0 -2V2M0 6V9",
+         "Light": "M3.6 0A3.6 3.6 0 1 1 -3.6 0A3.6 3.6 0 1 1 3.6 0Z" + "".join("M{:.1f} {:.1f}L{:.1f} {:.1f}".format(*point((0, 0), 6, angle), *point((0, 0), 9.5, angle)) for angle in range(0, 360, 45))}
+# The numbers of each quarter circle, which share of it is red, if any, and what is measured.
+QUARTERS = {"Battery": ((0, 50, 100), (0, .15), "%"), "Range": ((0, 300, 600), (0, .12), ""), "Temperature": ((-20, 10, 40), (.85, 1), "\u00b0C"), "Light": ((0, 50, 100), (), "%")}
 ON_THE_LEFT = "Battery", "Range"
 STARTS, TURNS = 84, 78
-WINDOW = 100
-PLACES = {"full": {"Battery": ((436, 344), 88), "Range": ((566, 532), 96), "Temperature": ((1164, 344), 88), "Distance": ((1034, 532), 96)},
-          "panel": {"Battery": ((164, 350), 48), "Range": ((186, 530), 58), "Temperature": ((412, 350), 48), "Distance": ((390, 530), 58)}}
-TITLES = {"full": {"KM/H": ((800, 44), 14), "KM/H ": ((230, 224), 11), "DRIVE": ((1370, 224), 11), "GAIN": ((1370, 530), 11), "TRIP KM": ((954, 242), 10), "TIME": ((646, 242), 10),
-                   "BATTERY": ((466, 340), 11), "OUTSIDE": ((1134, 340), 11), "RANGE KM": ((598, 528), 11), "GAP": ((1002, 528), 11)},
-          "panel": {"KM/H": ((288, 32), 9), "KM/H ": ((82, 194), 9), "DRIVE": ((494, 194), 9), "GAIN": ((494, 487), 9), "TIME": ((199, 193), 8.5), "TRIP KM": ((377, 193), 8.5),
-                    "BATTERY": ((180, 355), 7.5), "OUTSIDE": ((396, 355), 7.5), "RANGE KM": ((204, 534), 8), "GAP": ((372, 534), 8)}}
+PLACES = {"full": {"Battery": ((436, 344), 88), "Range": ((566, 532), 96), "Temperature": ((1164, 344), 88), "Light": ((1034, 532), 96)},
+          "panel": {"Battery": ((164, 350), 48), "Range": ((186, 530), 58), "Temperature": ((412, 350), 48), "Light": ((390, 530), 58)}}
+TITLES = {"full": {"KM/H": ((230, 224), 11), "DRIVE": ((1370, 224), 11), "GAIN": ((1370, 530), 11), "TRIP KM": ((954, 242), 10), "TIME": ((646, 242), 10),
+                   "BATTERY": ((466, 340), 11), "OUTSIDE": ((1134, 340), 11), "RANGE KM": ((598, 528), 11), "BRIGHTNESS": ((1002, 528), 11)},
+          "panel": {"KM/H": ((82, 194), 9), "DRIVE": ((494, 194), 9), "GAIN": ((494, 487), 9), "TIME": ((199, 193), 8.5), "TRIP KM": ((377, 193), 8.5),
+                    "BATTERY": ((180, 355), 7.5), "OUTSIDE": ((396, 355), 7.5), "RANGE KM": ((204, 534), 8), "BRIGHTNESS": ((372, 534), 7.2)}}
 # Beside the tower of the power, as (what it says, how far from the middle, height, size). On the narrow screen the last one stands below the foot, where there is room.
 SHARES = {"full": (("100%", 94, 234, 14), ("0", 131, 374, 16), ("100%", 183, 502, 14)), "panel": (("100%", 44, 212, 9.5), ("0", 47, 343, 11), ("100%", 42, 487, 9.5))}
 UNIT_IN_THE_RING = {"full": (34, 13), "panel": (17, 7)}
@@ -133,10 +133,11 @@ def inside(corners, share):
 
 def quarter(which, hub, radius, theme, size):
     """A quarter circle in thin lines, its numbers outside. The ones on the right are those on the left in a mirror."""
-    numbers, (first, last), unit = QUARTERS[which]
+    numbers, red, unit = QUARTERS[which]
+    first, last = red or (2, 2)
     side = 1 if which in ON_THE_LEFT else -1
     on = lambda share: side * (STARTS - TURNS * share)
-    drawn = arc(hub, radius, on(0), on(1), 3, theme["green"]) + arc(hub, radius, on(first), on(last), 4.5, theme["red"])
+    drawn = arc(hub, radius, on(0), on(1), 3, theme["green"]) + (arc(hub, radius, on(first), on(last), 4.5, theme["red"]) if red else "")
     for at, value in enumerate(numbers):
         share = at / (len(numbers) - 1)
         drawn += ticks(hub, radius + 7, radius - 2, [on(share)], 2, theme["red"] if first <= share <= last else theme["green"])
@@ -148,24 +149,25 @@ def quarter(which, hub, radius, theme, size):
 def ring_mark(radius, theme, size):
     """A small ring on a quarter circle, with two short lines."""
     drawn = circle(0, 0, size, fill=theme["screen"][0], stroke=theme["white"], stroke_width=2.6) + path(f"M{-size * 2.4} 0H{-size - .5}M{size + .5} 0H{size * 2.4}", stroke=theme["white"], stroke_width=2.4)
-    return Hand(moved(drawn, (0, -radius)), round(size * 2.5), radius + 9, 0)
+    return Hand(moved(drawn, (0, -radius)), math.ceil(size * 2.5) + 1, radius + 9, 0)
 
 
 class Stealth(Real, DrawnLook):
     sidebar_trim = "milled"
     name, title, fonts, themes, wheels = "stealth", "STEALTH", {"Saira": "saira.ttf"}, THEMES, WHEELS
     room_for_light = 5
+    speed_ink = "white"
     front, quiet, mark, tile_view = "#f4f7ff", "#aeb6c4", "#ff8a5c", (560, 14, 480)
-    dials = f"battery 0 100 {-TURNS} range 0 600 {-TURNS} temperature -20 40 {TURNS} distance 1 7 {TURNS}"
-    needles = lambda places: {f"{which}Needle": (hub, STARTS if which in ON_THE_LEFT else -STARTS) for which, (hub, _) in places.items() if which != "Distance"}
-    full = Layout("full", FULL, WHEELS.places(Speed=((800, 140), "speed"), Battery=((466, 310), "row"), RangeCounter=((598, 496), "row"), Outside=((1134, 310), "row"), DistanceNumber=((1002, 496), "row"), PowerCounter=((1370, 372), "ring"),
+    dials = f"battery 0 100 {-TURNS} range 0 600 {-TURNS} temperature -20 40 {TURNS} light 0 100 {TURNS}"
+    needles = lambda places: {f"{which}Needle": (hub, STARTS if which in ON_THE_LEFT else -STARTS) for which, (hub, _) in places.items()}
+    full = Layout("full", FULL, WHEELS.places(Speed=((800, 140), "speed"), Battery=((466, 310), "row"), RangeCounter=((598, 496), "row"), Outside=((1134, 310), "row"), LightCounter=((1002, 496), "row"), PowerCounter=((1370, 372), "ring"),
                                               TripCounter=((954, 270), "small"), Clock=((646, 270), "small"), SpeedLimit=((800, 262), "limit")),
                   {**{name: (322 + 58 * at, 134) for at, name in enumerate(("low", "side", "high", "fog"))}, **{name: (1104 + 58 * at, 134) for at, name in enumerate(("hold", "wheel", "belt", "brake"))}}, 13,
-                  {"left": (408, 82), "right": (1192, 82)}, 17, (736, 229, 128, 66), (207, 230, 46, 72), (PLACES["full"]["Distance"][0], WINDOW), CARS["full"].middle, needles(PLACES["full"]), upright=True)
-    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 104), "panel_large"), Battery=((177, 335), "panel_little"), RangeCounter=((203, 512), "panel_little"), Outside=((399, 335), "panel_little"), DistanceNumber=((372, 512), "panel_little"),
+                  {"left": (408, 82), "right": (1192, 82)}, 17, (736, 229, 128, 66), (207, 230, 46, 72), (CARS["full"].middle, 100), CARS["full"].middle, needles(PLACES["full"]), upright=True, gear_sign=(725, 29, 150, 36))
+    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 104), "panel_large"), Battery=((177, 335), "panel_little"), RangeCounter=((203, 512), "panel_little"), Outside=((399, 335), "panel_little"), LightCounter=((372, 512), "panel_little"),
                                                  PowerCounter=((494, 342), "panel_ring"), TripCounter=((377, 214), "panel_little"), Clock=((199, 214), "panel_little"), SpeedLimit=((288, 206), "panel_sign")),
                    {"low": (62, 93), "side": (104, 93), "high": (44, 125), "fog": (86, 125), "hold": (472, 93), "wheel": (514, 93), "belt": (490, 125), "brake": (532, 125)}, 11,
-                   {"left": (112, 56), "right": (464, 56)}, 14, (244, 183, 88, 46), (65, 200, 34, 71), (PLACES["panel"]["Distance"][0], WINDOW), CARS["panel"].middle, needles(PLACES["panel"]), upright=True)
+                   {"left": (112, 56), "right": (464, 56)}, 14, (244, 183, 88, 46), (65, 200, 34, 71), (CARS["panel"].middle, 100), CARS["panel"].middle, needles(PLACES["panel"]), upright=True, gear_sign=(243, 21, 90, 24))
 
     def light(self, theme):
         return NIGHT if theme["shines"] else DAY
@@ -191,7 +193,7 @@ class Stealth(Real, DrawnLook):
         size = 15 if layout.name == "full" else 10.5
         paint = {"DRIVE": theme["orange"], "GAIN": theme["cyan"]}
         return (super().background(theme, layout) + self.speed_tower(theme, layout) + self.power_tower(theme, layout) + "".join(quarter(which, *place, theme, size) for which, place in PLACES[layout.name].items())
-                + "".join(type_(name.strip(), at, size, paint.get(name, theme["quiet"]), 600, 112, 1 if layout.name == "full" else .6) for name, (at, size) in TITLES[layout.name].items()) + self.sights(layout, theme["green"])[1])
+                + "".join(type_(name, at, size, paint.get(name, theme["quiet"]), 600, 112, 1 if layout.name == "full" else .6) for name, (at, size) in TITLES[layout.name].items()) + self.sights(layout, theme["green"])[1])
 
     def tower_lines(self, tower, theme):
         return "".join(path(f"M{tower.middle + side * (tower.wide + 5)} {tower.foot + 3}L{tower.middle + side * (tower.narrow + 5)} {tower.top - 5}", stroke=theme["orange"], stroke_width=2.4) for side in (-1, 1))
@@ -287,6 +289,14 @@ class Stealth(Real, DrawnLook):
         mark = icon(name, (0, 1), radius * 1.9, theme[LAMP_COLOURS.get(name, "green")] if on else theme["quiet"], 3.4 if on else 3)
         return shining(mark) if on else f'<g opacity=".7">{mark}</g>'
 
+    def ready_colour(self, theme):
+        return theme["green"]
+
+    def gear_sign(self, text, width, height, theme, colour):
+        size = height * .47
+        wide, tall = size * (1.4 + .94 * len(text)), size * 1.65
+        return shining(path(shape(cut_box(-wide / 2, -tall / 2, wide, tall, tall * .28)), fill="none", stroke=colour, stroke_width=size * .12) + type_(text, (0, .5), size, colour, 700, 112, size * .11))
+
     def limit(self, width, height, theme, known):
         return path(shape(cut_box(3 - width / 2, 3 - height / 2, width - 6, height - 6, height * .20)), fill="none", stroke=theme["red"] if known else theme["quiet"], stroke_width=3)
 
@@ -302,17 +312,37 @@ class Stealth(Real, DrawnLook):
     def hands(self, layout, theme):
         return {f"{which}Needle": ring_mark(radius, theme, 6.5 if layout.name == "full" else 5) for which, (_, radius) in PLACES[layout.name].items()}
 
+    def road_ahead(self, theme):
+        """A net of lines over the ground. The frame around the car ahead is reached step by step."""
+        far = -30
+        behind = '<clipPath id="room"><circle r="97"/></clipPath><g clip-path="url(#room)">' + "".join(path(f"M{x * .16:.1f} {far}L{x * 1.5:.1f} 100", stroke=theme["grid"], stroke_width=1.2) for x in range(-160, 161, 32)) + "".join(path(f"M-100 {far + 130 * (step / 8) ** 1.9:.1f}H100", stroke=theme["grid"], stroke_width=1.2) for step in range(9))
+        behind += "</g>" + "".join(arc((0, 0), 93, a, b, 2.4, theme["orange"]) + arc((0, 0), 82, a, b, 2.4, theme["orange"]) + path("M{:.1f} {:.1f}L{:.1f} {:.1f}M{:.1f} {:.1f}L{:.1f} {:.1f}".format(*point((0, 0), 93, a), *point((0, 0), 82, a), *point((0, 0), 93, b), *point((0, 0), 82, b)), stroke=theme["orange"], stroke_width=2.4) for a, b in ((-122, -52), (-46, 46), (52, 122))) + circle(0, -46, 9, fill="none", stroke=theme["green"], stroke_width=2.6) + path("M-30 -46H-12M12 -46H30M0 -76V-58", stroke=theme["green"], stroke_width=2.4)
+        marks = []
+        for step in range(7):
+            low, high = 1 - step / 7, 1 - (step + .62) / 7
+            y, u = far + 108 * low ** 1.7, far + 108 * high ** 1.7
+            a, b = 9 + 40 * low ** 1.7, 9 + 40 * high ** 1.7
+            marks.append(shining(path(f"M{-a:.1f} {y:.1f}L{-b:.1f} {u:.1f}H{b:.1f}L{a:.1f} {y:.1f}Z", fill=theme["green"], opacity=.92)))
+        behind += "".join(mark.replace("weak", "none").replace(theme["green"], theme["grid"]).replace('opacity="0.92"', 'opacity=".35"') for mark in marks).replace('filter="url(#none)"', "")
+        return behind, marks
+
     def scene_for(self, layout, theme):
-        """The distance is a quarter circle like the others. The car lies over the speed, on a piece of the same glass."""
+        """The car lies over the speed, on a piece of the same glass, and so does the distance for a moment after it was set."""
         car = CARS[layout.name]
-        mark, (x, y) = self.hands(layout, theme)["DistanceNeedle"], car.middle
-        far, near = mark.above + 4, mark.side + 3
+        x, y = car.middle
         camera, thin, lines = Camera(36, 13, car.metre), car.line * .6, theme["screen"][1]
-        glass = f"<clipPath id='glass'>{path(shape([(a - x, b - y) for a, b in inside(MIDDLE[layout.name], .975)]))}</clipPath>"
-        shut = moved(super().background(theme, layout), (-x, -y)) + glass + f"<g clip-path='url(#glass)'>{moved(drawn_ground(camera, theme['grid'], theme['orange'], thin) + drawn_shut(camera, theme['white'], lines, theme['red'], car.line), (0, -car.above))}</g>"
+        glass = moved(super().background(theme, layout), (-x, -y)) + f"<clipPath id='glass'>{path(shape([(a - x, b - y) for a, b in inside(MIDDLE[layout.name], .975)]))}</clipPath>"
+        on_glass = lambda drawn: glass + f"<g clip-path='url(#glass)'>{drawn}</g>"
+        shut = on_glass(moved(drawn_ground(camera, theme['grid'], theme['orange'], thin) + drawn_shut(camera, theme['white'], lines, theme['red'], car.line), (0, -car.above)))
         doors = {name: moved(drawn, (0, -car.above)) for name, drawn in drawn_open(camera, lines, theme["red"], car.line).items()}
-        return Scene(self.shapes(theme), "", shut, doors, hand=mark.drawn, hand_rests_at=-STARTS, hand_reach=(mark.side, mark.above, mark.below),
-                     area=(-far, -far, far + near, far + near), doors_area=(-car.side, -car.reach, 2 * car.side, 2 * car.reach), doors_over_the_speed=True)
+        road, marks = self.road_ahead(theme)
+        size = car.reach / 100
+        placed_ahead = lambda drawn: placed(drawn, 0, 4 * size, size)
+        beside, tall = car.side * .78, 64 * size
+        number = Number((beside, 0), (tall * .62, tall), lambda sign: type_(sign, (0, tall * .035), tall * .98, theme["white"], 500, 88), True)
+        whole = -car.side, -car.reach, 2 * car.side, 2 * car.reach
+        return Scene(self.shapes(theme), on_glass(placed_ahead(road) + type_("GAP", (-beside, 0), 18 * size, theme["quiet"], 600, 112, 1)), shut, doors, [placed_ahead(mark) for mark in marks],
+                     only_while_set=True, number=number, area=whole, doors_area=whole, doors_over_the_speed=True, distance_over_the_speed=True)
 
 
 if __name__ == "__main__":

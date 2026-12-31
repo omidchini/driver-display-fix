@@ -42,7 +42,7 @@ struct counter {
     double fall_seconds;
 };
 
-extern const struct counter ODOMETER, TRIP_COUNTER, RANGE_COUNTER, CLOCK, SPEED, LIT_SPEED, BATTERY, OUTSIDE, SPEED_LIMIT, POWER_COUNTER, DISTANCE_NUMBER;
+extern const struct counter ODOMETER, TRIP_COUNTER, RANGE_COUNTER, CLOCK, SPEED, LIT_SPEED, BATTERY, OUTSIDE, SPEED_LIMIT, POWER_COUNTER, DISTANCE_NUMBER, LIGHT_COUNTER;
 
 /* Goes part of the way from shown to target, and all of it once they are close. */
 double nearer(double shown, double target, double close, double gap, double seconds);

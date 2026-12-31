@@ -179,6 +179,8 @@ class Digital(Real, DrawnLook):
         ring = f'<circle r="{width * .4375}" fill="#030504" stroke="{theme["red"]}" stroke-width="{width * .07}"/>'
         return shining(ring) if known else f'<g opacity="{theme["ghost"] * 3}">{ring}</g>'
 
+    speed_ink = "main"
+
     def number(self, sign, width, height, theme, face):
         if face in ("drum", "tenth"):
             return type_(sign, (0, 1), height * .73, "#141414" if face == "tenth" else theme["ink"], 600, 100)

@@ -136,7 +136,7 @@ class Jukebox(Real, DrawnLook):
     passes = 150
     full = Layout('full', FULL,
                   counters=WHEELS.places(Speed=((800, 441), 'speed'), PowerCounter=((395, 556), 'small'), Battery=((1197, 556), 'small'), Odometer=((173.5, 104), 'card'), TripCounter=((173.5, 228), 'card'), Clock=((1426.5, 104), 'clock'), Outside=((1360, 228), 'card'), RangeCounter=((1490, 228), 'card'), SpeedLimit=((959.5, 477), 'limit')),
-                  lamps={'low': (75, 552), 'side': (141, 552), 'high': (207, 552), 'fog': (273, 552), 'hold': (1360, 552), 'wheel': (1426, 552), 'belt': (1492, 552)},
+                  lamps={'low': (75, 552), 'side': (141, 552), 'high': (207, 552), 'fog': (273, 552), 'hold': (1327, 552), 'wheel': (1393, 552), 'belt': (1459, 552), 'brake': (1525, 552)},
                   lamp_radius=21,
                   turns={'left': (590, 548), 'right': (1010, 548)},
                   turn_radius=24,
@@ -145,7 +145,7 @@ class Jukebox(Real, DrawnLook):
                   window=((1426, 396), 104),
                   doors=(174, 396),
                   needles={'SpeedNeedle': ((800, 332), -104), 'LimitStop': ((800, 332), -104), 'LitStop': ((800, 332), -104)},
-                  brake=(596, 458, 88, 36))
+                  gear_sign=(590, 458, 100, 36))
     panel = Layout('panel', PANEL,
                   counters=WHEELS.places(Speed=((288, 290), 'panel_speed'), PowerCounter=((165, 477), 'panel'), Battery=((411, 477), 'panel'), TripCounter=((288.5, 477), 'panel'), Outside=((180, 361), 'panel'), RangeCounter=((396, 361), 'panel'), SpeedLimit=((288.5, 354.5), 'panel_limit')),
                   lamps={'low': (213, 522), 'side': (263, 522), 'high': (313, 522), 'fog': (363, 522), 'hold': (213, 566), 'wheel': (263, 566), 'belt': (313, 566), 'brake': (363, 566)},
@@ -215,7 +215,7 @@ class Jukebox(Real, DrawnLook):
             s.print(paper, shines=night)
         if full:
             s.print(marks(columns["power"], {0: "0", 2: "10", 4: "20", 6: "40", 8: "80"}, -1, theme) + marks(columns["battery"], {0: "0", 2: "25", 4: "50", 6: "75", 8: "100"}, 1, theme), shines=night)
-        s.print("".join(circle(*at, r + 1, fill="#0b0a0a") for places, r in ((layout.lamps, layout.lamp_radius), (layout.turns, layout.turn_radius)) for at in places.values()) + (rect(*layout.brake, fill="#0b0a0a") if full else ""))
+        s.print("".join(circle(*at, r + 1, fill="#0b0a0a") for places, r in ((layout.lamps, layout.lamp_radius), (layout.turns, layout.turn_radius)) for at in places.values()) + (rect(*layout.gear_sign, fill="#0b0a0a") if full else ""))
         if full:
             s.print("".join(geometric({"battery": "BATTERY %"}.get(name, name.upper()), (columns[name][0] + columns[name][3] / 2, 528), 13, theme["writing"], .4) for name in ("power", "battery")), shines=night)
         left, top, wide, tall = layout.limit
@@ -235,7 +235,7 @@ class Jukebox(Real, DrawnLook):
         for (x_, y_) in layout.turns.values():
             s.well(x_, y_, layout.turn_radius - 1, "chrome", 8, 6 if full else 3.5)
         if full:
-            s.slot(layout.brake, "chrome", 5, 8, 5)
+            s.slot(layout.gear_sign, "chrome", 5, 8, 5)
         return s
     wheels, red_face, speed_stands_on_light = WHEELS, "flap", True
 
@@ -282,9 +282,8 @@ class Jukebox(Real, DrawnLook):
     def lamp(self, name, radius, theme, on):
         return Real.lamp(self, name, radius, theme | {"lamp_off": "#6b5a56"}, on)
 
-    def brake(self, width, height, theme, on):
-        word = geometric("BRAKE", (0, 0), height * .52, "#ff3a26" if on else "#7a6660", 1.5)
-        return shining(word) if on else word
+    def gear_sign(self, text, width, height, theme, colour):
+        return shining(geometric(text, (0, 0), height * (.50 if text == "READY" else .42), colour, 1.2))
 
     def gear(self, letter, width, height, theme, chosen):
         lit = shining(rect(5 - width / 2, 3 - height / 2, width - 10, height - 6, fill="#ff5a26", rx=5, opacity=.92)) if chosen else ""

@@ -1,14 +1,17 @@
 #pragma once
 #include "wheels.h"
 
-enum { SPEED_NEEDLE = 90101, POWER_NEEDLE, BATTERY_NEEDLE, TEMPERATURE_NEEDLE, HOUR_HAND, MINUTE_HAND, RADAR_BEAM, LIMIT_STOP, LIT_STOP, DISTANCE_NEEDLE, FIRST_POWER_WHEEL, FIRST_SPEED_WHEEL = 90113, RANGE_NEEDLE = 90115, FIRST_DISTANCE_WHEEL = 90141 };
+enum { SPEED_NEEDLE = 90101, POWER_NEEDLE, BATTERY_NEEDLE, TEMPERATURE_NEEDLE, HOUR_HAND, MINUTE_HAND, RADAR_BEAM, LIMIT_STOP, LIT_STOP, DISTANCE_NEEDLE, FIRST_POWER_WHEEL, FIRST_SPEED_WHEEL = 90113, RANGE_NEEDLE = 90115, LIGHT_NEEDLE, FIRST_DISTANCE_WHEEL = 90141 };
 
 enum { MOST_BARS = 49, MORE_COLOURS = 2, BRAKE_LIGHTS = 3, MOST_DISTANCE_STEPS = 7, TURNING_WHEELS = 2, DISTANCE_WHEELS = 3 };
 
 struct extras {
     void *trip, *time, *temperature;
     void *power, *charging, *road, *horizon;
-    struct wheels odometer, trip_counter, range_counter, clock, speed, lit_speed, battery, outside, speed_limit, power_counter, distance_number;
+    struct wheels odometer, trip_counter, range_counter, clock, speed, lit_speed, battery, outside, speed_limit, power_counter, distance_number, light_counter;
+    void *battery_low, *frost, *much_power;
+    bool needs_much_power;
+    void *ready, *neutral_sign, *standing_in_neutral, *speed_window;
     void *makers_limit_sign, *limit_window, *lit_speed_window;
     int limit;
     bool too_fast;
@@ -39,7 +42,7 @@ struct extras {
         struct dial {
             double lowest, rest, highest, down, up;
         } dial;
-    } speed_needle, power_needle, battery_needle, temperature_needle, hour_hand, minute_hand, limit_stop, lit_stop, distance_needle, range_needle, power_wheels[TURNING_WHEELS], speed_wheels[TURNING_WHEELS], distance_wheels[DISTANCE_WHEELS];
+    } speed_needle, power_needle, battery_needle, temperature_needle, hour_hand, minute_hand, limit_stop, lit_stop, distance_needle, range_needle, light_needle, power_wheels[TURNING_WHEELS], speed_wheels[TURNING_WHEELS], distance_wheels[DISTANCE_WHEELS];
     struct slider {
         void *part, *window;
         struct place place;
@@ -51,7 +54,7 @@ struct extras {
     int power_width, charging_width;
     double road_share, doors_share, distance_steps;
     /* Some looks show the distance only for a moment after it was set. */
-    bool distance_only_while_set;
+    bool distance_only_while_set, distance_over_the_speed;
     int distance_seen;
     double distance_goes;
     bool window_is_free, distance_is_shown;

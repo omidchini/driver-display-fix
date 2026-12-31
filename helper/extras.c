@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
-enum { TRIP = 50101, TIME, TEMPERATURE, POWER, CHARGING, ROAD, HORIZON, DOORS_STAY = 50109, DOOR_CAR, BRAKE_LIGHT, SECOND_COLOUR, DISTANCE_ONLY_WHILE_SET = 50115, SECOND_BRAKE_LIGHT, THIRD_BRAKE_LIGHT, TOO_FAST_SIGN, DISTANCE = 50147, DOORS_OVER_THE_SPEED, FIRST_DISTANCE_MARK = 50151, FIRST_DISTANCE_ECHO = 50191, LIMIT_WINDOW = 110118, NUMBER_WINDOW = 110120, LIT_SPEED_WINDOW };
+enum { DISTANCE_OVER_THE_SPEED = 50100, TRIP, TIME, TEMPERATURE, POWER, CHARGING, ROAD, HORIZON, DOORS_STAY = 50109, DOOR_CAR, BRAKE_LIGHT, SECOND_COLOUR, DISTANCE_ONLY_WHILE_SET = 50115, SECOND_BRAKE_LIGHT, THIRD_BRAKE_LIGHT, TOO_FAST_SIGN, READY = 50120, BATTERY_LOW = 50134, FROST, MUCH_POWER, DISTANCE = 50147, DOORS_OVER_THE_SPEED, NEUTRAL_SIGN, STANDING_IN_NEUTRAL, FIRST_DISTANCE_MARK = 50151, FIRST_DISTANCE_ECHO = 50191, SPEED_WINDOW = 110115, LIMIT_WINDOW = 110118, NUMBER_WINDOW = 110120, LIT_SPEED_WINDOW };
 enum { DIALS = 50121, HORIZON_BALL, USING_COLUMN, CHARGING_COLUMN, BATTERY_COLUMN, DISTANCE_TAPE, DISTANCE_PULSE, PHOSPHOR, BATTERY_PICTURES, POWER_BALL, RISING_CHARGE, POWER_TAPE, SLIDER_WINDOW_OF_ITS_PART = 110131 - HORIZON_BALL };
 
 enum {
@@ -17,6 +17,7 @@ enum {
     CAR_TRIP = 0x28,
     CAR_ODOMETER = 0x2C,
     CAR_DOORS = 0x30,
+    CAR_LIGHT = 0x31,
     CAR_SPEED_LIMIT = 0x34,
     CAR_UNIT = 0x3C,
     CAR_BATTERY = 0x41,
@@ -25,7 +26,7 @@ enum {
 };
 enum { VALUES_TEMPERATURE = 0x28, VALUES_TRIP = 0x34, VALUES_UNIT = 0x54 };
 enum { BRAKING = 0x04 };
-enum { REVERSE = 2, DRIVE = 4 };
+enum { REVERSE = 2, NEUTRAL, DRIVE };
 enum { MILES = 1 };
 
 enum { MAKERS_LIMIT_SIGN = 50038 };
@@ -37,6 +38,8 @@ enum { DOOR_COUNT = sizeof DOORS / sizeof *DOORS };
 static const char TRIP_NAME[] = "\xE5\x8D\x95\xE7\xA8\x8B";
 static const double POWER_LIMIT = 84, CHARGING_LIMIT = 84, HIGHEST_POWER_NUMBER = 80;
 enum { HIGHEST_IN_TWO_DIGITS = 99 };
+/* The controller answers the brightness around the car in steps from 11 to 200. */
+static const double DARKEST = 11, BRIGHTEST = 200;
 static const double FULL_ROUND = 360;
 static const double METRES_IN_A_MILE = 1609.344;
 static const double FADE_SECONDS = 0.6, SECONDS_BETWEEN_TEXTS = 1;
@@ -47,11 +50,14 @@ static const double SECONDS_FOR_ALL_COLOURS = 24;
 static const int STEPS_TO_A_COLOUR = 16;
 /* The display shows about 1 km/h more than the car. Once lit, the warning stays a little longer, so that it does not flicker. */
 static const int TOO_FAST_FROM = 5, TOO_FAST_UNTIL = 4;
+static const int LOWEST_BATTERY_WITHOUT_WARNING = 15, WARMEST_FROST = 3;
+/* In kilowatts. Once lit, the lamp stays a little longer, so that it does not flicker. */
+static const double MUCH_POWER_FROM = 70, MUCH_POWER_UNTIL = 65;
 /* No road has a higher one. For a road without a limit the car has a value above this. */
 static const int HIGHEST_LIMIT = 150;
 static const double GLIDE_SECONDS = 0.15, GLIDE_SECONDS_FOR_A_LIMIT = 0.35, CLOSE_IN_DEGREES = 0.1, CLOSE_IN_POINTS = 0.5;
 static const struct dial SPEED_DIAL = {0, 0, 240, 0, 240}, POWER_DIAL = {-84, 0, 84, -70, 170}, BATTERY_DIAL = {0, 0, 100, 0, -110},
-                         TEMPERATURE_DIAL = {-20, -20, 40, 0, -110}, DISTANCE_DIAL = {1, 1, 7, 0, 240}, RANGE_DIAL = {0, 0, 500, 0, 240};
+                         TEMPERATURE_DIAL = {-20, -20, 40, 0, -110}, DISTANCE_DIAL = {1, 1, 7, 0, 240}, RANGE_DIAL = {0, 0, 500, 0, 240}, LIGHT_DIAL = {0, 0, 100, 0, 240};
 
 /* A row of bars that shine one after another. Bars below zero shine for negative values, beginning in the middle. */
 static const struct row {
@@ -111,7 +117,7 @@ static void read_dials(struct extras *extras, const struct maker *maker, const v
         const char *name;
         struct dial *dial;
     } dials[] = {{"speed", &extras->speed_needle.dial}, {"power", &extras->power_needle.dial},
-                 {"battery", &extras->battery_needle.dial}, {"temperature", &extras->temperature_needle.dial}, {"distance", &extras->distance_needle.dial}, {"range", &extras->range_needle.dial},
+                 {"battery", &extras->battery_needle.dial}, {"temperature", &extras->temperature_needle.dial}, {"distance", &extras->distance_needle.dial}, {"range", &extras->range_needle.dial}, {"light", &extras->light_needle.dial},
                  {"powerwheel1", &extras->power_wheels[0].dial}, {"powerwheel2", &extras->power_wheels[1].dial},
                  {"speedwheel1", &extras->speed_wheels[0].dial}, {"speedwheel2", &extras->speed_wheels[1].dial},
                  {"distancewheel1", &extras->distance_wheels[0].dial}, {"distancewheel2", &extras->distance_wheels[1].dial}, {"distancewheel3", &extras->distance_wheels[2].dial}};
@@ -156,7 +162,8 @@ bool find_extras(struct extras *extras, const struct maker *maker, void *screen)
                   {&extras->battery_needle.part, BATTERY_NEEDLE}, {&extras->temperature_needle.part, TEMPERATURE_NEEDLE},
                   {&extras->hour_hand.part, HOUR_HAND}, {&extras->minute_hand.part, MINUTE_HAND},
                   {&extras->limit_stop.part, LIMIT_STOP}, {&extras->lit_stop.part, LIT_STOP},
-                  {&extras->distance_needle.part, DISTANCE_NEEDLE}, {&extras->range_needle.part, RANGE_NEEDLE},
+                  {&extras->distance_needle.part, DISTANCE_NEEDLE}, {&extras->range_needle.part, RANGE_NEEDLE}, {&extras->light_needle.part, LIGHT_NEEDLE},
+                  {&extras->ready, READY}, {&extras->battery_low, BATTERY_LOW}, {&extras->frost, FROST}, {&extras->much_power, MUCH_POWER}, {&extras->neutral_sign, NEUTRAL_SIGN}, {&extras->standing_in_neutral, STANDING_IN_NEUTRAL},
                   {&extras->power_wheels[0].part, FIRST_POWER_WHEEL}, {&extras->power_wheels[1].part, FIRST_POWER_WHEEL + 1},
                   {&extras->speed_wheels[0].part, FIRST_SPEED_WHEEL}, {&extras->speed_wheels[1].part, FIRST_SPEED_WHEEL + 1},
                   {&extras->neon[0].part, SECOND_COLOUR}, {&extras->neon[1].part, SECOND_COLOUR + 1}};
@@ -173,6 +180,7 @@ bool find_extras(struct extras *extras, const struct maker *maker, void *screen)
     any |= find_wheels(&extras->battery, &BATTERY, maker, screen);
     any |= find_wheels(&extras->outside, &OUTSIDE, maker, screen);
     any |= find_wheels(&extras->power_counter, &POWER_COUNTER, maker, screen);
+    any |= find_wheels(&extras->light_counter, &LIGHT_COUNTER, maker, screen);
     any |= find_wheels(&extras->speed_limit, &SPEED_LIMIT, maker, screen);
     any |= find_wheels(&extras->distance_number, &DISTANCE_NUMBER, maker, screen);
     any |= find_slider(&extras->horizon_ball, maker, screen, HORIZON_BALL);
@@ -204,6 +212,7 @@ bool find_extras(struct extras *extras, const struct maker *maker, void *screen)
     extras->temperature_needle.dial = TEMPERATURE_DIAL;
     extras->distance_needle.dial = DISTANCE_DIAL;
     extras->range_needle.dial = RANGE_DIAL;
+    extras->light_needle.dial = LIGHT_DIAL;
     for (int i = 0; i < TURNING_WHEELS; i++) {
         extras->power_wheels[i].dial = POWER_DIAL;
         extras->speed_wheels[i].dial = SPEED_DIAL;
@@ -212,11 +221,13 @@ bool find_extras(struct extras *extras, const struct maker *maker, void *screen)
     read_dials(extras, maker, maker->find_part(screen, DIALS));
     extras->limit_stop.dial = extras->lit_stop.dial = extras->speed_needle.dial;
     extras->makers_limit_sign = maker->find_part(screen, MAKERS_LIMIT_SIGN);
+    extras->speed_window = maker->find_part(screen, SPEED_WINDOW);
     extras->limit_window = maker->find_part(screen, LIMIT_WINDOW);
     extras->number_window = maker->find_part(screen, NUMBER_WINDOW);
     extras->lit_speed_window = maker->find_part(screen, LIT_SPEED_WINDOW);
     extras->doors_stay = maker->find_part(screen, DOORS_STAY) != NULL;
-    extras->doors_leave_the_distance = extras->doors_stay || maker->find_part(screen, DOORS_OVER_THE_SPEED);
+    extras->doors_leave_the_distance = extras->doors_stay || (maker->find_part(screen, DOORS_OVER_THE_SPEED) && !maker->find_part(screen, DISTANCE_OVER_THE_SPEED));
+    extras->distance_over_the_speed = maker->find_part(screen, DISTANCE_OVER_THE_SPEED) != NULL;
     extras->distance_only_while_set = maker->find_part(screen, DISTANCE_ONLY_WHILE_SET) != NULL;
     if (extras->power) extras->power_rail = *maker->get_place(extras->power);
     if (extras->charging) extras->charging_rail = *maker->get_place(extras->charging);
@@ -264,6 +275,8 @@ static void show_hand(const struct maker *maker, struct needle *hand, double ang
     turn(maker, hand, next >= FULL_ROUND ? next - FULL_ROUND : next);
 }
 
+static double brightness(const uint8_t *car) { return 100 * share_of(car[CAR_LIGHT], DARKEST, BRIGHTEST); }
+
 static double range_of(const uint8_t *car) { return read_int(car + CAR_RANGE_IN_MILES) * (read_int(car + CAR_UNIT) == MILES ? 1 : METRES_IN_A_MILE / 1000); }
 
 static void show_needles(struct extras *extras, const struct maker *maker, const uint8_t *car, double gap) {
@@ -278,6 +291,7 @@ static void show_needles(struct extras *extras, const struct maker *maker, const
     show_needle(maker, &extras->battery_needle, car[CAR_BATTERY], gap, extras->running);
     show_needle(maker, &extras->temperature_needle, (int8_t)car[CAR_TEMPERATURE], gap, extras->running);
     show_needle(maker, &extras->range_needle, range_of(car), gap, extras->running);
+    show_needle(maker, &extras->light_needle, brightness(car), gap, extras->running);
     show_hand(maker, &extras->hour_hand, extras->minutes % (12 * 60) * (FULL_ROUND / (12 * 60)), gap, extras->running);
     show_hand(maker, &extras->minute_hand, extras->minutes % 60 * (FULL_ROUND / 60), gap, extras->running);
 }
@@ -397,9 +411,10 @@ static void show_together(const struct maker *maker, void *const *parts, size_t 
         if (parts[i]) maker->set_visible(parts[i], visible);
 }
 
-/* Unless the doors have a place of their own or cover the speed, the distance shares it with them. It is gone at once when one opens, and back when the car has faded out. */
-static bool make_room(struct extras *extras, const struct maker *maker, bool known) {
-    bool is_free = extras->doors_leave_the_distance || !extras->doors_share, shown = is_free && known;
+/* Unless the doors have a place of their own or cover the speed, the distance shares it with them. It is gone at once when one opens, and back when the car has faded out.
+ * A distance that covers the speed too is there only for a moment. */
+static bool make_room(struct extras *extras, const struct maker *maker, bool known, bool just_set) {
+    bool is_free = (extras->doors_leave_the_distance || !extras->doors_share) && (just_set || !extras->distance_over_the_speed), shown = is_free && known;
     void *const always[] = {extras->distance, extras->radar_beam, extras->phosphor.window};
     void *const only_known[] = {extras->distance_tape.window, extras->distance_pulse.window, extras->number_window, extras->distance_needle.part};
     if (!extras->running || is_free != extras->window_is_free) show_together(maker, always, sizeof always / sizeof *always, is_free);
@@ -464,8 +479,9 @@ static void change_neon(struct extras *extras, const struct maker *maker, double
 static void show_distance(struct extras *extras, const struct maker *maker, const uint8_t *car, double seconds, double gap) {
     int steps = read_int(car + CAR_DISTANCE);
     if (steps < 0 || steps > MOST_DISTANCE_STEPS) steps = 0;
-    bool is_free = make_room(extras, maker, steps);
-    show_marks(extras, maker, steps_to_show(extras, steps, seconds), gap);
+    int marks = steps_to_show(extras, steps, seconds);
+    bool is_free = make_room(extras, maker, steps, marks);
+    show_marks(extras, maker, marks, gap);
     double echo = is_free ? turn_beam(extras, maker, seconds) : 0;
     for (int i = 0; i < MOST_DISTANCE_STEPS; i++) light_mark(extras, maker, &extras->distance_echoes[i], i + 1 == steps ? echo : 0);
     if (!is_free) return;
@@ -526,6 +542,24 @@ static void show_speed(struct extras *extras, const struct maker *maker, int spe
     if (extras->lamp_share > 0) turn_alike(lit, &LIT_SPEED, maker, &extras->speed);
 }
 
+/* The interface's own sign shines in N and D, which says little, so ours follow the gear and the speed. */
+static void show_gear_signs(const struct extras *extras, const struct maker *maker, const uint8_t *car) {
+    int gear = read_int(car + CAR_GEAR);
+    bool stands = !read_int(car + CAR_SPEED), stands_in_neutral = stands && gear == NEUTRAL;
+    set_shown(maker, extras->ready, stands && (gear == REVERSE || gear == DRIVE));
+    set_shown(maker, extras->neutral_sign, gear == NEUTRAL);
+    if (!extras->standing_in_neutral) return;
+    set_shown(maker, extras->standing_in_neutral, stands_in_neutral);
+    set_shown(maker, extras->speed_window, !stands_in_neutral);
+}
+
+static void show_warnings(struct extras *extras, const struct maker *maker, const uint8_t *car) {
+    set_shown(maker, extras->battery_low, car[CAR_BATTERY] < LOWEST_BATTERY_WITHOUT_WARNING);
+    set_shown(maker, extras->frost, (int8_t)car[CAR_TEMPERATURE] <= WARMEST_FROST);
+    extras->needs_much_power = kilowatts(car) >= (extras->needs_much_power ? MUCH_POWER_UNTIL : MUCH_POWER_FROM);
+    set_shown(maker, extras->much_power, extras->needs_much_power);
+}
+
 static void show_counters(struct extras *extras, const struct maker *maker, const uint8_t *car, double gap) {
     bool miles = read_int(car + CAR_UNIT) == MILES;
     double metres = miles ? METRES_IN_A_MILE : 1000;
@@ -537,6 +571,7 @@ static void show_counters(struct extras *extras, const struct maker *maker, cons
     roll(&extras->battery, &BATTERY, maker, car[CAR_BATTERY], gap);
     roll(&extras->outside, &OUTSIDE, maker, (int8_t)car[CAR_TEMPERATURE], gap);
     roll(&extras->power_counter, &POWER_COUNTER, maker, power_in_digits(kilowatts(car)), gap);
+    roll(&extras->light_counter, &LIGHT_COUNTER, maker, (int)(brightness(car) + 0.5), gap);
     show_speed_limit(extras, maker, read_int(car + CAR_SPEED_LIMIT), read_int(car + CAR_SPEED), gap);
     show_speed(extras, maker, read_int(car + CAR_SPEED), gap);
 }
@@ -591,6 +626,8 @@ void show_extras(struct extras *extras, const struct maker *maker, const uint8_t
     show_bars(extras, maker, &extras->battery_bars, &BATTERY_BARS, car[CAR_BATTERY], gap);
     show_bars(extras, maker, &extras->temperature_bars, &TEMPERATURE_BARS, (int8_t)car[CAR_TEMPERATURE], gap);
     show_counters(extras, maker, car, gap);
+    show_gear_signs(extras, maker, car);
+    show_warnings(extras, maker, car);
     extras->last_seconds = seconds;
     extras->running = true;
 }

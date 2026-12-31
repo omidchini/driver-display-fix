@@ -5,7 +5,7 @@ Usage: python designs/turbine.py <the display's own ui folder> <Chrome program>
 import sys
 
 from assembly import FULL, PANEL, Wheels
-from drawing import ticks, type_
+from drawing import rect, shining, ticks, type_
 from drawn_look import Layout
 from forge import Forge, brighter, kind, made_hand, stops, v2
 from lit_screen import POWER_MARKS, SPEED_MARKS, LitScreen, evenly, pieces_of_an_arc, studio
@@ -34,10 +34,10 @@ class Turbine(LitScreen):
     dials = f"speed 0 240 {SPEED_TURN} power -80 80 {SIDE_TURN} battery 0 100 {SIDE_TURN}"
     full = Layout("full", FULL, WHEELS.places(Speed=((800, 238), "speed"), SpeedLimit=((800, 318), "limit"), PowerCounter=((408, 366), "side"), Battery=((1192, 366), "side"), Odometer=((188, 523), "text"), TripCounter=((203, 558), "text"), RangeCounter=((1512, 523), "text"), Outside=((1512, 558), "text"), Clock=((880, 550), "clock")),
                   {name: (170 + side * 1260 + round((at - 1.5) * 62), 56) for side, group in ((0, ("fog", "high", "side", "low")), (1, ("hold", "wheel", "belt", "brake"))) for at, name in enumerate(group)}, 22, {"left": (500, 110), "right": (1100, 110)}, 26, (773, 291, 54, 54),
-                  (674, 529, 34, 42), ((1012, 546), 100), (588, 549), {"PowerNeedle": ((408, 366), side_on(0)), "BatteryNeedle": ((1192, 366), side_on(0)), **dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), ((800, 256), speed_on(0)))})
+                  (674, 529, 34, 42), ((1012, 546), 100), (588, 549), gear_sign=(738, 164, 124, 38), needles={"PowerNeedle": ((408, 366), side_on(0)), "BatteryNeedle": ((1192, 366), side_on(0)), **dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), ((800, 256), speed_on(0)))})
     panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 152), "panel_speed"), SpeedLimit=((288, 214), "panel_limit"), PowerCounter=((96, 338), "panel_side"), Battery=((480, 338), "panel_side"), TripCounter=((322, 366), "panel_text"), RangeCounter=((338, 393), "panel_text"), Outside=((338, 420), "panel_text")),
                    {name: (57 + 66 * at, 565) for at, name in enumerate(("low", "side", "high", "fog", "hold", "wheel", "belt", "brake"))}, 21, {"left": (52, 52), "right": (524, 52)}, 26, (264, 190, 48, 48),
-                   (206, 466, 41, 42), ((466, 484), 100), (110, 487), {"PowerNeedle": ((96, 338), side_on(0)), "BatteryNeedle": ((480, 338), side_on(0)), **dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), ((288, 176), speed_on(0)))})
+                   (206, 466, 41, 42), ((466, 484), 100), (110, 487), gear_sign=(247, 102, 82, 22), needles={"PowerNeedle": ((96, 338), side_on(0)), "BatteryNeedle": ((480, 338), side_on(0)), **dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), ((288, 176), speed_on(0)))})
 
     def light(self, theme):
         return NIGHT if theme["shines"] else DAY
@@ -94,6 +94,11 @@ class Turbine(LitScreen):
         else:
             drawn = word("TRIP", (210, 367)) + word("RANGE", (210, 394)) + word("OUT \u00b0C", (210, 421)) + word("GAP", (466, 518), 11, "middle")
         return super().background(theme, layout) + drawn + self.closed_doors(theme, layout) + self.closed_gap(theme, layout)
+
+    def gear_sign(self, text, width, height, theme, colour):
+        size = height * .42
+        wide, tall = size * (1.4 + .78 * len(text)), size * 1.65
+        return shining(rect(-wide / 2, -tall / 2, wide, tall, fill="none", stroke=colour, stroke_width=size * .12, rx=tall / 2) + type_(text, (0, size * .04), size, colour, 700, 105, size * .07))
 
     def hands(self, layout, theme):
         ((_, large), _, small), light, full = TUBES[layout.name], self.light(theme), layout is self.full

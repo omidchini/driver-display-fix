@@ -3,12 +3,13 @@ import sys
 import dataclasses
 import math
 from assembly import FULL, PANEL, Wheels
-from drawing import circle, kilowatts_at, path, rect, shining
-from drawn_look import DrawnLook, Layout
-from forge import Forge, Real, SHADE, brighter, hand, kind, medal, shown, stops, v2
+from drawing import circle, kilowatts_at, path, placed, rect, shining
+from drawn_look import DrawnLook, Layout, moved
+from forge import Forge, Real, SHADE, brighter, hand, kind, made_hand, medal, shown, stops, v2
 from looks import Look
 from round_window import Strip
 from scenes import COMPASS, MOST, STEP_OF_THE_COMPASS, compass_tape, vintage
+from segments import DOOR_SIGNS, door_places
 from vintage_lettering import written
 from vintage_pictures import GREEN, RED, SMALL_TITLE_ARC, SYMBOLS, THEMES, arc, point, roundness, scale, shared_shapes, walnut, words
 
@@ -37,9 +38,11 @@ FULL_TURNS, PANEL_TURNS = {"left": (752, 62), "right": (848, 62)}, {"left": (44,
 MIDDLE, PANEL_MIDDLE = 800, 288
 GEARS = {"large": 56, "small": 46}
 FULL_GEARS, PANEL_GEARS = (MIDDLE - 2 * GEARS["large"], 420), (PANEL_MIDDLE - 2 * GEARS["small"], 430)
-FULL_WINDOW, PANEL_WINDOW, FULL_DOORS, PANEL_DOORS = ((MIDDLE, 350), 52), ((531, 132), 32), (MIDDLE, 182), (45, 132)
+FULL_WINDOW, PANEL_WINDOW, FULL_DOORS, PANEL_DOORS = ((MIDDLE, 350), 52), ((531, 132), 32), (MIDDLE, 202), (45, 132)
 PANEL_DIALS = {"speed": ((288, 214), 172), "power": ((488, 430), 68), "battery": ((88, 430), 68)}
 AT = {"full": {name: FULL_DIALS[name] for name in ("speed", "power", "temperature", "battery")}, "panel": {name: PANEL_DIALS[name] for name in ("speed", "power", "battery")}}
+# How far the gold edge of a small window reaches, in radii of the window.
+RIM = 1.12
 BRAKE = (86, 30)
 BRAKE_BOX = (MIDDLE - BRAKE[0] // 2, 251, *BRAKE)
 PANEL_COUNTERS = WHEELS.places(Speed=(on_dial(PANEL_DIALS["speed"], LOWER), "large"), TripCounter=(on_dial(PANEL_DIALS["speed"], UPPER), "drum"),
@@ -81,12 +84,8 @@ def needle_size(radius):
     return round(radius * (.90 if radius > 100 else .74)), round(radius * (.135 if radius > 100 else .19))
 
 
-JEWELS = {door: point((0, 0), 61, turned) for door, turned in (("hood", 0), ("right_front", 60), ("right_back", 120), ("trunk", 180), ("left_back", 240), ("left_front", 300))}
-JEWEL = 19
-
-
-def drawn_before_radial():
-    return '<radialGradient id="burning" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#ffe0d2"/><stop offset=".3" stop-color="#ff5a40"/><stop offset="1" stop-color="#a01208"/></radialGradient>'
+# Six lamps in one chrome frame, by layout: the width and height of a lamp, and the gap between two.
+PLATE, FRAME = {"full": (46, 32, 3), "panel": (21, 19, 2)}, 4
 
 
 class Vintage(Real, DrawnLook):
@@ -102,7 +101,7 @@ class Vintage(Real, DrawnLook):
     themes = {mode: theme | {"shines": bool(theme["glow"])} for mode, theme in THEMES.items()}
     needles_at = lambda dials: {f"{name.title()}Needle": (dials[name][0], NO_POWER if name == "power" else RESTS[name]) for name in dials} | dict.fromkeys(("LimitStop", "LitStop"), (dials["speed"][0], FIRST_ANGLE))
     full = Layout("full", FULL, FULL_COUNTERS, FULL_LAMPS, 23, FULL_TURNS, 25, (), (*FULL_GEARS, GEARS["large"], GEARS["large"]), FULL_WINDOW, FULL_DOORS, needles_at(AT["full"]), BRAKE_BOX)
-    panel = Layout("panel", PANEL, PANEL_COUNTERS, PANEL_LAMPS, 16, PANEL_TURNS, 25, (), (*PANEL_GEARS, GEARS["small"], GEARS["small"]), ((528, 143), 36), (48, 143), needles_at(AT["panel"]))
+    panel = Layout("panel", PANEL, PANEL_COUNTERS, PANEL_LAMPS, 16, PANEL_TURNS, 25, (), (*PANEL_GEARS, GEARS["small"], GEARS["small"]), ((528, 143), 36), (47, 136), needles_at(AT["panel"]))
 
     def light(self, theme):
         return NIGHT if theme["shines"] else DAY
@@ -185,10 +184,9 @@ class Vintage(Real, DrawnLook):
         s.print(rect(x - 1, y - 1, w + 2, h + 2, fill="#0a0a0b"))
         if night:
             s.glow += rect(x - 1, y - 1, w + 2, h + 2, fill="#000")
-        for at in (layout.window[0], layout.doors):
-            s.gauge(*at, layout.window[1], "gold", "face", .15, 0, 7, lip="chrome")
+        s.gauge(*layout.window[0], layout.window[1], "gold", "face", .15, 0, 7, lip="chrome")
         if night:
-            s.glow += "".join(circle(*at, layout.window[1], fill="#000") for at in (layout.window[0], layout.doors))
+            s.glow += circle(*layout.window[0], layout.window[1], fill="#000")
         a, t, step, tall = layout.gears
         s.slot((a, t, 4 * step, tall), "chrome", 5, 10, 6, "drum", 7)
         s.print(rect(a, t, 4 * step, tall, fill="#0a0a0b"))
@@ -201,6 +199,25 @@ class Vintage(Real, DrawnLook):
                 s.well(*at, r - 1, "chrome", 11, 4.5 if r > 20 else 3)
                 s.print(circle(*at, r, fill="#0b0c0d"))
         return s
+
+    def door_plate(self, layout, theme, lit):
+        """The lamps of the doors around the middle of their frame, all dark or all lit."""
+        wide, high, gap = PLATE[layout.name]
+        half = (3 * wide + 2 * gap) / 2 + FRAME, (2 * high + gap) / 2 + FRAME
+        places = door_places(wide + gap, high + gap)
+
+        def plate(s, hub):
+            box = lambda x, y, across, down, *more: s.box(hub[0] + x - across, hub[1] + y - down, 2 * across, 2 * down, -6, *more)
+            box(0, 0, *half, 8, "frame", 6, 3)
+            for x, y in places.values():
+                box(x, y, wide / 2, high / 2, 9.5, "lamp", 2.5, 1)
+        glass = kind("#c81a10", 0, .15, .8, more="m.shine=vec3(.75,.05,.02);") if lit else kind("#14100e", 0, .08, .9)
+        side, up = (math.ceil(size) + 8 for size in half)
+        drawn = made_hand(f"vintage-plate-{layout.name}-{lit}-{theme['shines']}", self.light(theme), side, up, up, {"frame": kind("#dfe1e4", 1, .08), "lamp": glass}, plate).drawn
+        return drawn + "".join(words((x, y + 1), DOOR_SIGNS[name], high * .62, "#fff" if lit else "#8f857a", spacing=.6) for name, (x, y) in places.items())
+
+    def background(self, theme, layout):
+        return super().background(theme, layout) + moved(self.door_plate(layout, theme, False), layout.doors)
 
     def symbol(self, name, size, colour):
         return f'<g transform="translate({-size * .3} {-size * .2}) scale({size / 80})" fill="none" stroke="{colour}" color="{colour}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">{SYMBOLS[name][0]}</g>'
@@ -256,21 +273,17 @@ class Vintage(Real, DrawnLook):
                  + rect(left, top, width, height, fill="url(#turned)") + path("M0 -40V-17M0 33V45", stroke="#ff4a1c", stroke_width=3) + "</g>" + rim)
         return Strip(COMPASS, (width + (MOST - 1) * STEP_OF_THE_COMPASS, height), compass_tape(theme).replace("#46484c", "#2f3134", 1), front), rim
 
-    def scene(self, theme):
+    def scene_for(self, layout, theme):
         found, light, night = vintage("", theme, ), self.light(theme), theme["shines"]
         name = "Night" if night else "Day"
         title = words((0, -62), "DISTANCE", 18, theme["ink"], spacing=1)
         behind = medal(f"vintage-distance-{name}", light, ground="black dial", printed=title, glows=1.1 if night else False)
         drum, rim = self.compass(theme, behind)
-        def jewels(s):
-            s.kinds |= {"jewel": kind("#8a1410", 0, .03, 1)}
-            for x, y in JEWELS.values():
-                s.ring(100 + x, 100 + y, JEWEL, JEWEL + 5, -5, 9, "chrome", 2)
-                s.add(f"(length(vec3(q-{v2(100 + x, 100 + y)},(p.z+6.)*1.3))-{JEWEL + 1:.1f}-.6*cos(atan(q.y-{100 + y:.1f},q.x-{100 + x:.1f})*8.))*.7", "jewel")
-        car = medal(f"vintage-car-{name}", light, ground="black dial", more=jewels, printed=words((0, 0), "DOORS", 16, theme["ink"], spacing=1), glows=1.1 if night else False)
-        shapes = "<defs>" + drawn_before_radial() + "</defs>"
-        lit = lambda at: shining(circle(*at, JEWEL, fill="#ff3a24")) + circle(*at, JEWEL, fill="url(#burning)") + "".join(path("M{} {}L{:.1f} {:.1f}".format(*at, *point(at, JEWEL * .92, turn)), stroke="#fff", stroke_width=.8, opacity=.35) for turn in range(0, 360, 45))
-        return dataclasses.replace(found, shapes=self.shapes(theme) + shapes, behind=behind + rim, car=shapes + car, doors={door: lit(JEWELS[door]) for door in found.doors}, strips={"DistanceTape": drum})
+        wide, high, gap = PLATE[layout.name]
+        size, lit = 100 / layout.window[1], self.door_plate(layout, theme, True)
+        door = lambda name, x, y: placed(f'<clipPath id="lamp_{name}">{rect(x - (wide + gap) / 2, y - (high + gap) / 2, wide + gap, high + gap)}</clipPath><g clip-path="url(#lamp_{name})">{lit}</g>', 0, 0, size)
+        half = ((3 * wide + 2 * gap) / 2 + FRAME) * size, ((2 * high + gap) / 2 + FRAME) * size
+        return dataclasses.replace(found, shapes=self.shapes(theme), behind=behind + rim, car="", doors={name: door(name, *at) for name, at in door_places(wide + gap, high + gap).items()}, strips={"DistanceTape": drum}, doors_area=(-half[0], -half[1], 2 * half[0], 2 * half[1]))
 
 
 if __name__ == "__main__":

@@ -20,6 +20,9 @@ class Vintage(test_instruments.Instruments, unittest.TestCase):
     ours = ROOT / "build/vintage/ui"
     added = test_instruments.added({"BatteryNeedle", "SpeedNeedle", "PowerNeedle", "Dials"} | test_instruments.STOPS, {"DistanceTape"}, full=test_instruments.CLOCK | {"TemperatureNeedle"}, beside_the_phone=test_instruments.at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle", "LimitStop"))
 
+    # The doors are a plate of lamps, the distance is a round window.
+    test_the_doors_stand_beside_the_distance = None
+
     def test_the_needle_never_covers_the_speed(self):
         """It rests at 120 degrees to the left and ends 120 degrees to the right, so below the hub there is room."""
         for name in test_look.SCREENS:
@@ -28,14 +31,17 @@ class Vintage(test_instruments.Instruments, unittest.TestCase):
             self.assertGreater(digits["top"], dial["top"] + dial["height"] / 2, name)
 
     def test_the_brake_light_and_the_limit_stand_in_line(self):
-        """The brake light halfway between doors and distance, the limit at the height of the gears and below the middle of its dial."""
+        """The brake light with the same gap to the doors above as to the rim of the distance below, the limit at the height of the gears and below the middle of its dial."""
         for name in ("daymode", "nightmode"):
             everything = test_look.screen(self.ours, name)
             middle = lambda caption: [at + size / 2 for at, size in itertools.batched((test_instruments.place_on_screen(everything, caption)[index] for index in (0, 2, 1, 3)), 2)]
             doors, brake, distance = map(middle, ("DoorCar", "TextView_Breaklight", "Distance"))
             for part in doors, distance:
                 self.assertAlmostEqual(brake[0], part[0], delta=.5, msg=name)
-            self.assertEqual(brake[1], (doors[1] + distance[1]) / 2, name)
+            edges = lambda caption: (lambda place: (place[1], place[1] + place[3]))(test_instruments.place_on_screen(everything, caption))
+            above = edges("TextView_Breaklight")[0] - edges("DoorCar")[1]
+            below = vintage.FULL_WINDOW[0][1] - vintage.FULL_WINDOW[1] * vintage.RIM - edges("TextView_Breaklight")[1]
+            self.assertAlmostEqual(above, below, delta=1.5, msg=name)
             limit, gears, needle = map(middle, ("TextView_LimitSpeed", "TextViewGear", "SpeedNeedle"))
             for wanted, found in zip((needle[0], gears[1]), limit):
                 self.assertAlmostEqual(wanted, found, delta=.5, msg=name)

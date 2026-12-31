@@ -6,7 +6,7 @@ import pathlib
 from assembly import FULL, PANEL, Wheels
 from drawing import kilowatts_at, arc, circle, icon, linear, path, radial, rect, shining, ticks, type_
 from drawn_look import Column, DrawnLook, Hand, Layout
-from forge import Forge, Real, SHADE, brighter, hand, kind, medal, shown, v2
+from forge import Forge, Real, SHADE, brighter, hand, kind, medal, shown, v2, with_shadow
 from looks import Look
 from scenes import RADAR_GREEN, cockpit
 from scope import beam, echo, glass_of, noise, own_ship
@@ -310,7 +310,7 @@ class Cockpit(Real, DrawnLook):
             above, side, k = round(r * .90) + 3, 12, r / 198
             s = Forge((2 * side, above + 14), dict(DAY if lit else light, eye="500."), {"stripes": kind("#f3efe4", 0, .35, .4, more="float t=fract((p.x+p.y*1.6)/22.); if(t>.5) m.colour=vec3(.70,.02,.008);" + shine)}, exposure=1.05)
             s.poly([(side - 5.6 * k, above - 150 * k), (side, above - 176 * k), (side + 5.6 * k, above - 150 * k), (side + 3.4 * k, above), (side - 3.4 * k, above)], -2, 4, "stripes", 0, 1.4)
-            return Hand(f'<g filter="url(#hand_shadow)">{shown(s.picture(f"barber-{layout.name}-{'lit' if lit else night}", 90, cut=True), -side, -above, 2 * side, above + 14)}</g>', side, above, 14)
+            return with_shadow(s.picture(f"barber-{layout.name}-{'lit' if lit else night}", 90, cut=True), side, above, 14)
         r = speed[1]
         found = {"LimitStop": striped(r), "LitStop": striped(r, lit=True), "SpeedNeedle": one("speed", r * .88, r * .075, r * .085), "BatteryNeedle": one("battery", battery[1] * .84, battery[1] * .075, battery[1] * .09)}
         return found | ({"TemperatureNeedle": one("outside", outside[1] * .84, 7, 7.5), "HourHand": one("hour", 44, 8, 6), "MinuteHand": one("minute", 66, 6, 6)} if layout.name == "full" else {})
