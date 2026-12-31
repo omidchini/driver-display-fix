@@ -61,6 +61,9 @@ class FullRange(unittest.TestCase):
 
 
 def setUpModule():
+    """Windows does not let a library be written again while an earlier test still holds it."""
+    if LIBRARY.exists() and LIBRARY.stat().st_mtime > max(source.stat().st_mtime for source in (ROOT / "helper").iterdir()):
+        return
     LIBRARY.parent.mkdir(exist_ok=True)
     subprocess.run([sys.executable, "-m", "ziglang", "cc", "-O2", "-Wall", "-Wextra", "-Werror", "-shared",
                     "-o", str(LIBRARY), *(str(ROOT / "helper" / source) for source in ("correct.c", "message.c"))], check=True)

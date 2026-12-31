@@ -38,6 +38,8 @@
 #define NOTE "not_changed.txt"
 #define NEW_SETTINGS SETTINGS ".new"
 #define REMEMBERED "/data/odometer"
+#define LAST_LOOK "/data/last_look"
+#define CHANCE "/dev/urandom"
 #define PHONE_ADDRESSES "/data/udhcpd.conf"
 #define LOOK_FONT "font.ttf"
 #define FONT "/tmp/look.ttf"
@@ -162,14 +164,24 @@ static int make_folders(const char *path) {
     return mkdir(part, 0755);
 }
 
+static uint32_t some_chance(void) {
+    uint32_t chance = 0;
+    int source = open(CHANCE, O_RDONLY);
+    if (source < 0) return chance;
+    read(source, &chance, sizeof chance);
+    close(source);
+    return chance;
+}
+
 /* Without our own screens this leaves the maker's in the folder the interface reads. */
 static bool gather_the_look(bool with_ours) {
-    char settings[256], ours[256];
+    char settings[256], ours[256], folder[256];
     struct platform platform = {.link = symlink, .make_folder = make_folders};
     void *packer = dlopen(PACKER, RTLD_LAZY);
     const struct wanted wanted[] = {{&platform.unpack, "uncompress"}, {&platform.pack, "compress"}};
     if (!next_to_this_library(SETTINGS, settings, sizeof settings)) return true;
     if (!read_setting(settings, OWN_SCREENS, ours, sizeof ours)) return true;
+    if (with_ours && asks_for_random(ours) && folder_of_this_library(folder, sizeof folder)) pick_at_random(folder, LAST_LOOK, some_chance(), ours, sizeof ours);
     bool ready = with_ours && packer && find_all(packer, wanted, sizeof wanted / sizeof *wanted);
     return gather_screens(&platform, MAKERS_SCREENS, ready ? ours : NULL, SCREENS_IN_USE);
 }

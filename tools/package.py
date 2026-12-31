@@ -8,11 +8,12 @@ import zipfile
 
 import ziglang
 
-from build_helper import BUILD, LOOKS, ROOT, SCREENS, STICK, settings_starting_from
+from build_helper import BUILD, LOOKS, ROOT, SCREENS, STICK, settings_of, settings_starting_from
 
 TARGET = BUILD / "driver-display-fix.zip"
 STARTS_WITH = "cockpit"
-INCLUDED = STARTS_WITH, "atlas", "bridge", "chronograph", "deco", "digital", "jukebox", "original", "tubes", "vintage"
+INCLUDED = (STARTS_WITH, "atlas", "bridge", "bullet", "carbon", "chronograph", "deco", "digital", "jukebox", "original", "random", "skeleton", "station", "stealth", "steam", "submarine",
+            "tubes", "vintage")
 PROGRAMS = "starter.so", "relay", "colours"
 RANGE_OF_THE_CAR_THIS_WAS_MADE_WITH = "100 % 541 km\r\n"
 STEPS = """DRIVER DISPLAY FIX
@@ -32,7 +33,8 @@ STEPS = """DRIVER DISPLAY FIX
 5. Compare battery, range, speed and mileage with the car's own screen.
    The car's screen is what counts. Never rely on this display.
 
-To change the look: swipe the sidebar in from the right and press THEME (in P).
+To change the look: swipe the sidebar in from the right and press THEME (in P),
+then a group and a look. RANDOM shows another look at every start.
 To undo everything: pull out the stick and restart the display.
 
 If nothing changes, look for the file not_changed.txt on the stick. It says why.
@@ -58,8 +60,9 @@ def contents():
     yield "EasyUI.cfg", settings_starting_from(STICK, STARTS_WITH)
     for program in PROGRAMS:
         yield program, stick / program
+    for name, settings in settings_of(INCLUDED, STICK):
+        yield f"{LOOKS}/{name}.cfg", settings
     for look in INCLUDED:
-        yield f"{LOOKS}/{look}.cfg", settings_starting_from(STICK, look)
         folder = stick / SCREENS / look
         files = sorted(path for path in folder.rglob("*") if path.is_file())
         if not files:

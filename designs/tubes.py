@@ -1,4 +1,4 @@
-"""Builds the tubes look, glowing number tubes behind glass after laboratory instruments of the 1970s, into build/tubes/ui from the maker's own screens.
+"""Builds the tubes look, glowing number tubes of real glass after laboratory instruments of the 1970s, into build/tubes/ui from the maker's own screens.
 
 Usage: python designs/tubes.py <the display's own ui folder> <Chrome program>
 """
@@ -6,31 +6,37 @@ import functools
 import pathlib
 import sys
 
+import rays
 from assembly import FULL, PANEL, Face, Slider, Wheels, build, nothing_of
-from drawing import LETTERS, icon, linear, radial, type_
+from bulb import ORANGE, RED, bulbs, neon_column, width_of_signs
+from drawing import icon, kilowatts_at, path, radial, shining, sidebar_board, type_
+from drawn_look import LAMP_COLOURS
+from forge import Forge, brighter, kind, medal, shown
 from looks import MAKER, Look
 from round_window import RoundWindow
 from scenes import tubes as scene
 from sidebar import SIZE, sidebar_drawings
 from too_fast import RED_NUMBERS
-from vintage_pictures import AMBER, BLUE, svg, walnut
+from vintage import LACQUERED
+from vintage_pictures import svg, walnut
 
 LOOK, OWN = Look("tubes", {"Saira": pathlib.Path(__file__).resolve().parent.parent / "fonts/saira.ttf"}), "tubes"
-GREEN, RED, SCALE_INK = "#3fd77f", "#ff3b2f", "#e8b98c"
-THEMES = {
-    "Day": dict(metal=("#d8d3c8", "#b9b3a7", "#a29c90"), brush=.5, grain=(1, 1, 1), ink="#2a2723", wood=(128, 82, 48), edge="#fff", panel="#100c0a",
-                lip=("#3a3733", "#0c0b0a", "#8e887d"), lens="#6c645a", mark="#a89c8c"),
-    "Night": dict(metal=("#2a2826", "#1f1d1b", "#161412"), brush=.22, grain=(.8, .75, .7), ink="#c98a4e", wood=(46, 27, 14), edge="#6b6258", panel="#070504",
-                  lip=("#1c1a18", "#060505", "#3d3833"), lens="#3b332c", mark="#7a6856"),
-}
+SCALE_INK = "#e8b98c"
+NIGHT = brighter(dict(light1="-.45,-.74,.62", size1=".50,.12", colour1="1.7,1.45,1.2", light2=".94,-.05,.55", size2=".08,.5", colour2=".8,.85,1.0", room=".010,.009,.009", ceiling=".095,.082,.070", eye="900."), 1.7)
+DAY = dict(light1="-.45,-.74,.62", size1=".60,.20", colour1="5.6,5.5,5.2", light2=".94,-.05,.55", size2=".10,.6", colour2="2.4,2.6,2.8", room=".055,.056,.057", ceiling=".62,.63,.62", eye="900.")
+# The front shines the same on both sides.
+FROM_THE_MIDDLE = dict(light1="0.,-.80,.60", light2="0.,.88,.48", size1=".62,.12", size2=".62,.06", eye="900.")
+# What the glass mirrors. It is the same by day and by night, because the numbers are.
+GLASS_LIGHT = dict(light1="-.45,-.74,.62", size1=".50,.16", colour1="4.2,4.1,3.9", light2=".94,-.05,.58", size2=".08,.5", colour2="1.5,1.6,1.7", room=".030,.029,.028", ceiling=".26,.26,.26", eye=".5")
+THEMES = {"Day": dict(ink="#11100e", shines=False, wood=(112, 70, 42), mark="#d9cdbd"), "Night": dict(ink="#ffb268", shines=True, wood=(112, 70, 42), mark="#a8967f")}
+BRUSHED = "float w=noise(p.xy*vec2(.010,2.3))*.55+noise(p.xy*vec2(.045,1.1)+7.)*.45; m.colour*=.74+.50*w; m.rough+=.10*w;"
+EXTRA = {"front": kind("#c2c1bc", 1, .24, grain=3, amount=.26, more=BRUSHED), "bezel": kind("#1c1b1a", .5, .36, .25, grain=4, amount=.04), "bay": kind("#100b08", 0, .30, .35, painted=True), "cheek": kind("#7a5236", 0, .30, .85, painted=True, worn=LACQUERED)}
 # Every kind of tube with its width, its height and the room it takes in a row. The numbers stand in the middle of it.
-TUBES = {"speed": (158, 286, 176), "panel_speed": (102, 190, 114), "narrow": (25, 78, 28), "wide": (34, 78, 38), "medium": (30, 66, 33), "slim": (23, 58, 25), "limit": (23, 58, 27), "low": (18, 40, 19)}
+TUBES = {"speed": (158, 286, 176), "panel_speed": (102, 190, 114), "narrow": (27, 78, 28), "wide": (34, 78, 38), "medium": (30, 66, 33), "slim": (23, 58, 25), "limit": (23, 58, 27), "low": (18, 40, 19)}
 NUMBER, ROOM_FOR_GLOW, NARROW, BELOW_MIDDLE = .56, 1.36, .78, .02
 ANY_LIGHT = "any_light"
 WHEELS = Wheels(OWN, {kind: (step, round(height * NUMBER * ROOM_FOR_GLOW)) for kind, (_, height, step) in TUBES.items()}, fades=True,
                 between={"Clock": (2, "colon", .42), "Odometer": (6, "dot", .42), "TripCounter": (4, "dot", .42)})
-# The colours of a tube that shines: its halo, its glow, its line and its hot middle.
-ORANGE, RED_LIGHT = ("#ff5210", "#ff7a26", "#ff9a4a", "#ffe0b0"), ("#ff1200", "#ff1e0a", "#ff3420", "#ff9a86")
 SIGNS = {"colon": ":", "dot": "."}
 FULL_BAYS = {"speed": (520, 74, 560, 318), "power": (300, 74, 176, 318), "battery": (1124, 74, 176, 318), "odometer": (52, 74, 220, 102), "trip": (52, 252, 220, 102),
              "clock": (1328, 74, 220, 102), "outside": (1328, 252, 220, 102), "gear": (526, 432, 196, 72), "limit": (747, 432, 106, 72), "range": (878, 432, 196, 72)}
@@ -68,94 +74,80 @@ FULL_TURNS, PANEL_TURNS = {"left": (497, 38), "right": (1103, 38)}, {"left": (50
 FULL_WINDOW, PANEL_WINDOW, FULL_DOORS, PANEL_DOORS = ((1438, 468), 67), ((526, 92), 41), (162, 468), (50, 92)
 GEAR = {"full": (47, 58), "panel": (48, 42)}
 FULL_GEARS, PANEL_GEARS = (530, 439), (192, 360)
-COLOURS = {"low": GREEN, "side": GREEN, "high": BLUE, "fog": AMBER, "hold": GREEN, "wheel": BLUE, "belt": RED, "brake": RED, "left": GREEN, "right": GREEN}
 
 
-def shapes(theme):
-    red, green, blue = theme["grain"]
-    glass = "".join(f"<stop offset='{at}' stop-color='#fff' stop-opacity='{share}'/>" for at, share in ((0, .30), (.07, .07), (.2, .02), (.8, .02), (.93, .09), (1, .26)))
-    return ("<defs>" + linear("metal", *theme["metal"]) + linear("bay", "#020101", theme["panel"], "#1b120c") + linear("lip", *theme["lip"])
-            + f"<linearGradient id='tube' x1='0' y1='0' x2='1' y2='0'>{glass}</linearGradient>" + radial("warm", (0, "#ff6a1a", .62), (.5, "#ff4d08", .22), (1, "#ff3b00", 0))
-            + linear("socket", "#4b4640", "#15120f", "#050404")
-            + '<pattern id="mesh" width="7" height="6" patternUnits="userSpaceOnUse"><path d="M0 0L3.500 2L7 0M3.500 2V5L0 7M3.500 5L7 7" fill="none" stroke="#d6a27c" stroke-width=".55" opacity=".32"/></pattern>'
-            f'<filter id="brushed" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".004 .9" numOctaves="3" seed="3"/>'
-            f'<feColorMatrix values="0 0 0 0 {red}  0 0 0 0 {green}  0 0 0 0 {blue}  1.5 0 0 0 -.55"/></filter>'
-            '<linearGradient id="cheek"><stop offset="0" stop-opacity=".35"/><stop offset=".4" stop-opacity="0"/><stop offset="1" stop-opacity=".3"/></linearGradient>'
-            '<filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#000" flood-opacity=".55"/></filter></defs>')
+def narrow(kind_):
+    width, height, _ = TUBES[kind_]
+    return width_of_signs(width, height, NUMBER, NARROW)
 
 
-def metal(width, height, theme):
-    return f'<rect width="{width}" height="{height}" fill="url(#metal)"/><rect width="{width}" height="{height}" filter="url(#brushed)" opacity="{theme["brush"]}"/>'
+def bulb_strip(kind_, letters, colours=ORANGE):
+    """The calculated bulbs of these signs below each other, a dark one at the end."""
+    width, height, step = TUBES[kind_]
+    return bulbs(f"bulb-{kind_}", width, height, step, letters, colours, GLASS_LIGHT, NUMBER, narrow(kind_), .5 + BELOW_MIDDLE)
 
 
-def bay(box, theme):
-    """A window in the metal. Everything that glows sits in one."""
-    left, top, width, height = box
-    return (f'<rect x="{left - 7}" y="{top - 7}" width="{width + 14}" height="{height + 14}" rx="16" fill="url(#lip)"/><rect x="{left}" y="{top}" width="{width}" height="{height}" rx="10" fill="url(#bay)"/>'
-            f'<path d="M{left + 10} {top + height + 7.5}H{left + width - 10}" stroke="{theme["edge"]}" stroke-width="1.5" opacity=".6"/>')
+ALL_SIGNS = "0123456789", "+-"
+signs_with = lambda sign: next(signs for signs in ALL_SIGNS if sign in signs)
 
 
-def round_glass(dial):
-    (x, y), radius = dial
-    outer = f'<circle cx="{x}" cy="{y}" r="{radius + 5}" fill="url(#lip)" filter="url(#shadow)"/>'
-    return outer + f'<circle cx="{x}" cy="{y}" r="{radius}" fill="#0a0605"/>'
+def one_of(file, at, width, height, whole, left=0, top=0, first=0, tall=0):
+    """One field of a picture that holds `whole` of them below each other, or only the rows from `first` on."""
+    tall = tall or height
+    return (f'<svg x="{left}" y="{top}" width="{width}" height="{tall}" viewBox="0 {at * height + first} {width} {tall}">{shown(file, 0, 0, width, height * whole)}</svg>')
 
 
-def glowing(shape, wide, room, colours=ORANGE):
-    """The same line four times: a halo, the orange glow, the bright line and its hot middle. room is how far the glow may reach."""
-    (width, height, reach), (halo, glow, line, middle) = room, colours
-    region = f'filterUnits="userSpaceOnUse" x="0" y="0" width="{width}" height="{height}"'
-    return (f'<defs><filter id="far" {region}><feGaussianBlur stdDeviation="{reach / 3:.2f}"/></filter><filter id="near" {region}><feGaussianBlur stdDeviation="{reach / 11:.2f}"/></filter></defs>'
-            f'<g fill="none" stroke-linecap="round" stroke-linejoin="round"><g filter="url(#far)"><g stroke="{halo}" stroke-width="{wide * 2.2:.2f}" opacity=".85">{shape}</g></g>'
-            f'<g filter="url(#near)"><g stroke="{glow}" stroke-width="{wide * 1.3:.2f}">{shape}</g></g><g stroke="{line}" stroke-width="{wide:.2f}">{shape}</g><g stroke="{middle}" stroke-width="{wide * .42:.2f}">{shape}</g></g>')
+def above_the_strip(kind_):
+    """How much of a bulb shows above the part that changes with the number."""
+    height, cell = TUBES[kind_][1], WHEELS.sizes[kind_][1]
+    return round(height * (.5 + BELOW_MIDDLE) - cell / 2)
 
 
-def sign_line(sign, x, y, height, narrow=NARROW):
-    width, line = LETTERS[sign]
-    part = height / 100
-    return f'<g transform="translate({x - width * part * narrow / 2:.1f} {y - height / 2:.1f}) scale({part * narrow:.4f} {part:.4f})"><path d="{line}"/></g>'
+def standing(name, kind_, box):
+    """The bulbs of one counter without their numbers. Where one always shines, its dome and its foot are lit."""
+    width, height, step = TUBES[kind_]
+    gap, before = WHEELS.gap(name, kind_), WHEELS.between.get(name, (99,))[0]
+    drawn, top, cell = "", box[1] - above_the_strip(kind_), WHEELS.sizes[kind_][1]
+    for at, (_, numbers, _) in enumerate(WHEELS.strips(name, kind_)):
+        letters = signs_with(numbers.strip()[0])
+        file, left, whole = bulb_strip(kind_, letters), box[0] + at * step + (gap if at >= before else 0), len(letters) + 1
+        drawn += one_of(file, len(letters), step, height, whole, left, top)
+        if " " not in numbers:
+            first = above_the_strip(kind_) + SOFT_EDGE // 2
+            drawn += one_of(file, len(letters) // 2, step, height, whole, left, top, 0, first) + one_of(file, len(letters) // 2, step, height, whole, left, box[1] + cell - SOFT_EDGE // 2, first + cell - SOFT_EDGE, height - first - cell + SOFT_EDGE)
+    return drawn
 
 
-def tube(x, y, width, height, may_be_dark):
-    """The glass with everything in it that does not shine: the grid, the wires of the other numbers and the socket."""
-    left, top, long, middle = x - width / 2, y - height / 2, height * NUMBER, y + height * BELOW_MIDDLE
-    body = f'M{left} {top + height}V{top + width * .5}A{width / 2} {width * .46} 0 0 1 {left + width} {top + width * .5}V{top + height}Z'
-    grid = f'cx="{x}" cy="{middle}" rx="{width * .41}" ry="{height * .35}"'
-    warm = "" if may_be_dark else f'<ellipse cx="{x}" cy="{middle}" rx="{width * .72}" ry="{height * .48}" fill="url(#warm)"/>'
-    wires = "".join(f'<g fill="none" stroke="#c98f68" stroke-width="2.2" opacity=".17">{sign_line(sign, x + (at - 1.5) * width * .012, middle, long)}</g>' for at, sign in enumerate("3850"))
-    foot = height * .085
-    return (f'<path d="M{x - 3} {top + 5}L{x} {top - height * .035}L{x + 3} {top + 5}Z" fill="#c9b8a6" opacity=".35"/><path d="{body}" fill="#0c0706"/>{warm}<ellipse {grid} fill="#000" opacity=".25"/>'
-            f'<ellipse {grid} fill="url(#mesh)" stroke="#a88a72" stroke-width="{max(.8, width * .012)}" stroke-opacity=".4"/>{wires}'
-            f'<path d="{body}" fill="url(#tube)" stroke="#fff" stroke-opacity=".16"/><path d="M{left + width * .13} {top + width * .62}V{top + height * .8}" stroke="#fff" stroke-width="{width * .035}" stroke-linecap="round" opacity=".22"/>'
-            f'<path d="M{left + width * .2} {top + width * .34}Q{x - width * .1} {top + width * .1} {x + width * .12} {top + width * .13}" stroke="#fff" stroke-width="{width * .03}" stroke-linecap="round" fill="none" opacity=".32"/>'
-            f'<rect x="{left - width * .05}" y="{top + height - foot}" width="{width * 1.1}" height="{foot + 3}" rx="{foot * .25}" fill="url(#socket)"/>'
-            f'<rect x="{left - width * .05}" y="{top + height - foot}" width="{width * 1.1}" height="1.2" fill="#ffb27a" opacity=".5"/>')
-
-
-def row(name, kind, box, middle):
-    """The tubes of one counter, each behind the numbers the helper shows there."""
-    width, height, step = TUBES[kind]
-    gap, before = WHEELS.gap(name, kind), WHEELS.between.get(name, (99,))[0]
-    return "".join(tube(box[0] + (at + .5) * step + (gap if at >= before else 0), middle[1], width, height, " " in numbers) for at, (_, numbers, _) in enumerate(WHEELS.strips(name, kind)))
+SOFT_EDGE = 4
 
 
 def rows(tubes, counters):
-    return "".join(row(name, kind, counters[name][1], middle) for name, (middle, kind) in tubes.items())
+    return "".join(standing(name, kind_, counters[name][1]) for name, (_, kind_) in tubes.items())
 
 
-def column(place, marks, sides=1):
-    """The glass of a neon column with its scale. With two sides it starts in the middle."""
+def column_glass(half):
+    return neon_column(f"column-{half}", COLUMN - 4, 2 * half + 2 * PAST_THE_SCALE, COLUMN, GLASS_LIGHT, ORANGE)
+
+
+PAST_THE_SCALE = 17
+
+
+def column(place):
+    """The dark glass of a neon column."""
     x, middle, half = place
-    top, long = middle - half - 13, 2 * half + 26
-    return (f'<rect x="{x - COLUMN / 2}" y="{top}" width="{COLUMN}" height="{long}" rx="{COLUMN / 2}" fill="#0c0706"/><path d="M{x} {top + 13}V{top + long - 13}" stroke="#a88a72" stroke-width="2" opacity=".45"/>'
-            f'<rect x="{x - COLUMN / 2}" y="{top}" width="{COLUMN}" height="{long}" rx="{COLUMN / 2}" fill="url(#tube)" stroke="#fff" stroke-opacity=".18"/>'
-            + "".join(f'<path d="M{x + COLUMN / 2 + 4} {y:.1f}h{10 if written else 6}" stroke="{SCALE_INK}" stroke-width="{2 if written else 1.2}" opacity=".8"/>'
-                      + (type_(written, (x + COLUMN / 2 + 17, y + 1), 14, SCALE_INK, 600, 80, anchor="start") if written else "")
-                      for share, written in marks for y in (middle + half * (1 - 2 * share),)))
+    tall = 2 * half + 2 * PAST_THE_SCALE
+    return one_of(column_glass(half), 1, COLUMN, tall, 2, x - COLUMN // 2, middle - half - PAST_THE_SCALE)
+
+
+def scale(place, marks):
+    x, middle, half = place
+    return "".join(path(f"M{x + COLUMN / 2 + 4} {y:.1f}h{10 if written else 6}", stroke=SCALE_INK, stroke_width=2 if written else 1.2)
+                   + (type_(written, (x + COLUMN / 2 + 17, y + 1), 14, SCALE_INK, 600, 80, anchor="start") if written else "")
+                   for share, written in marks for y in (middle + half * (1 - 2 * share),))
 
 
 def power_marks(written):
-    return [(.5 + value / (2 * MOST_POWER), str(abs(value)) if written and value % 40 == 0 else "") for value in range(-80, 81, 20)]
+    return [(.5 + value / (2 * MOST_POWER), str(kilowatts_at(value)) if written else "") for value in range(-80, 81, 20)]
 
 
 def battery_marks(written):
@@ -163,59 +155,95 @@ def battery_marks(written):
 
 
 def labels(places, theme):
-    return "".join(type_(written, (x, y), size, theme["ink"], 600, 100, size * .16) for written, (x, y, size) in places.items())
+    return "".join(type_(written, (x, y), size, theme["ink"], 700, 100, size * .16) for written, (x, y, size) in places.items())
+
+
+
+DARK_LENS = "#5d554c"
 
 
 def lens(name, radius, theme, burning):
-    middle, colour = radius + 5, COLOURS[name] if burning else theme["lens"]
-    ink = theme["mark"] if not burning else "#fff" if colour == RED else "#1b0a04"
-    return (f'<circle cx="{middle}" cy="{middle}" r="{middle}" fill="url(#lip)"/><circle cx="{middle}" cy="{middle}" r="{radius}" fill="{colour}"/>'
-            f'<circle cx="{middle}" cy="{middle}" r="{radius}" fill="#000" opacity="{0 if burning else .45}"/><ellipse cx="{middle - radius * .2}" cy="{middle - radius * .45}" rx="{radius * .55}" ry="{radius * .28}" fill="#fff" opacity="{.4 if burning else .13}"/>'
-            + icon(name, (middle, middle), radius * 1.25, ink, 3.4))
+    """A pilot lamp: a domed lens of coloured plastic in a steel ring."""
+    middle, colour = radius + 5, LAMP_COLOURS[name] if burning else DARK_LENS
+    def dome(s):
+        shine = "vec3 to=vec3(p.xy-100.,0.)/80.; m.shine=m.colour*(1.15-.85*dot(to.xy,to.xy));" if burning else ""
+        s.kinds["lens"] = kind(colour, 0, .12, .5, more=shine)
+        s.ring(100, 100, 80, 99, -4, 12, "satin", 5)
+        s.add("max(length(vec3(q-vec2(100.,100.),p.z+110.))-138.,length(q-vec2(100.,100.))-81.)*.9", "lens")
+    ink = theme["mark"] if not burning else "#fff" if name in ("belt", "brake", "high", "wheel") else "#1b0a04"
+    glass = medal(f"lens-{colour[1:]}-{'on' if burning else 'off'}", (NIGHT if theme["shines"] else DAY) | {"soft": "true"}, ground="black", more=dome, passes=70)
+    return f'<g transform="translate({middle} {middle}) scale({middle / 100:.4f})">{glass}</g>' + icon(name, (middle, middle), radius * 1.2, ink, 3.6)
 
 
 def dark_lenses(places, radius, theme):
     return "".join(f'<g transform="translate({x - radius - 5} {y - radius - 5})">{lens(name, radius, theme, False)}</g>' for name, (x, y) in places.items())
 
 
+def front(name, theme, size, bays, scopes, printed, scales, lit, screws, cheeks=0):
+    """The empty front: brushed metal between wooden cheeks, with a deep bay for everything that glows. lit names the places the numbers shine on, as (x, y, across, down)."""
+    night, (width, height) = theme["shines"], size
+    s = Forge(size, (brighter(NIGHT, .65) if night else DAY) | FROM_THE_MIDDLE, EXTRA, 1.0)
+    s.board("front")
+    if cheeks:
+        wood = lambda x: f'<g transform="translate({x + cheeks} 0) rotate(90)">{walnut(theme["wood"], height, cheeks)}</g>'
+        s.print(wood(0) + wood(width - cheeks))
+        s.add(f"ext({cheeks - 1}.-min(q.x,{width}.-q.x),p.z,-20.,-19.,1.)", "bezel")
+        s.add(f"ext(abs(q.x-{width / 2:.1f})*-1.+{width / 2 - cheeks:.1f},p.z,-20.,10.,5.)", "cheek")
+    for box in bays:
+        s.slot(box, "bezel", *((8, 7, 12) if cheeks else (6, 6, 5)), "bay", 26)
+    for (x, y), radius in scopes:
+        s.well(x, y, radius, "bezel", 9, 7)
+    for x, y in screws:
+        s.screw(x, y, 7, 0, "satin", (x * 7 + y) % 180)
+    s.print(scales, shines=True)
+    glow = radial("warm", (0, "#ff5a10", .55), (.45, "#ff4400", .24), (1, "#ff3000", 0))
+    s.glow += glow + "".join(f'<ellipse cx="{x}" cy="{y}" rx="{across}" ry="{down}" fill="url(#warm)"/>' for x, y, across, down in lit)
+    written = labels(printed, theme)
+    return shown(s.picture(f"tubes-{name}-{'Night' if night else 'Day'}", 110), 0, 0, *size) + (shining(written) if night else written)
+
+
+BEHIND_GLASS = '<filter id="behind" x="-5%" y="-5%" width="110%" height="115%"><feDropShadow dx="5" dy="7" stdDeviation="4" flood-color="#000" flood-opacity=".7"/></filter>'
+
+
+def lit_places(tubes, counters):
+    """Where the light of the numbers falls on the wall behind them."""
+    for name, (_, kind_) in tubes.items():
+        left, top, width, height = counters[name][1]
+        yield left + width / 2, top + height / 2, width * .5 + TUBES[kind_][0] * .9, TUBES[kind_][1] * .72
+
+
+FULL_SCREWS, PANEL_SCREWS = [(x, y) for x in (62, 1538) for y in (24, 576)], [(x, y) for x in (17, 559) for y in (17, 583)]
+
+
 def full_background(theme):
-    drawn = shapes(theme) + metal(*FULL, theme)
-    for x in (0, 1562):
-        drawn += f'<g transform="translate({x + 38} 0) rotate(90)">{walnut(theme["wood"], 600, 38)}</g><rect x="{x}" width="38" height="600" fill="url(#cheek)"/>'
-    drawn += f'<path d="M38 0V600M1562 0V600" stroke="#000" stroke-width="4" opacity=".6"/><path d="M41 0V600M1559 0V600" stroke="{theme["edge"]}" opacity=".35"/>'
-    drawn += "".join(bay(box, theme) for box in FULL_BAYS.values()) + round_glass(FULL_WINDOW) + round_glass((FULL_DOORS, FULL_WINDOW[1]))
-    drawn += column(FULL_COLUMNS["power"], power_marks(True)) + column(FULL_COLUMNS["battery"], battery_marks(True))
-    drawn += type_("USE", (440, 104), 11, SCALE_INK, 600, 90, 1) + type_("CHARGE", (440, 364), 11, SCALE_INK, 600, 90, 1)
-    drawn += rows(FULL_TUBES, FULL_COUNTERS) + labels(FULL_LABELS, theme) + dark_lenses(FULL_LAMPS, LENS, theme) + dark_lenses(FULL_TURNS, TURN, theme)
-    left, top, width, height = FULL_BAYS["speed"]
-    drawn += ("<defs><linearGradient id='sheen' x1='0' y1='0' x2='1' y2='.35'><stop offset='.1' stop-color='#fff' stop-opacity='0'/><stop offset='.3' stop-color='#fff' stop-opacity='.07'/>"
-              f"<stop offset='.42' stop-color='#fff' stop-opacity='0'/></linearGradient></defs><rect x='{left}' y='{top}' width='{width}' height='{height}' rx='10' fill='url(#sheen)'/>")
-    return svg(*FULL, drawn)
+    scales = scale(FULL_COLUMNS["power"], power_marks(True)) + scale(FULL_COLUMNS["battery"], battery_marks(True)) + type_("USE", (440, 104), 11, SCALE_INK, 600, 90, 1) + type_("CHARGE", (440, 364), 11, SCALE_INK, 600, 90, 1)
+    drawn = front("full", theme, FULL, FULL_BAYS.values(), (FULL_WINDOW, (FULL_DOORS, FULL_WINDOW[1])), FULL_LABELS, scales, lit_places(FULL_TUBES, FULL_COUNTERS), FULL_SCREWS, 38)
+    return svg(*FULL, BEHIND_GLASS + drawn + f'<g filter="url(#behind)">{rows(FULL_TUBES, FULL_COUNTERS)}{column(FULL_COLUMNS["power"])}{column(FULL_COLUMNS["battery"])}</g>' + dark_lenses(FULL_LAMPS, LENS, theme) + dark_lenses(FULL_TURNS, TURN, theme))
 
 
 def panel_background(theme):
-    drawn = shapes(theme) + metal(*PANEL, theme) + "".join(bay(box, theme) for box in PANEL_BAYS.values()) + round_glass(PANEL_WINDOW) + round_glass((PANEL_DOORS, PANEL_WINDOW[1]))
-    drawn += column(PANEL_COLUMNS["power"], power_marks(False)) + column(PANEL_COLUMNS["battery"], battery_marks(False))
-    return svg(*PANEL, drawn + rows(PANEL_TUBES, PANEL_COUNTERS) + labels(PANEL_LABELS, theme) + dark_lenses(PANEL_LAMPS, SMALL_LENS, theme) + dark_lenses(PANEL_TURNS, TURN, theme))
+    drawn = front("panel", theme, PANEL, PANEL_BAYS.values(), (PANEL_WINDOW, (PANEL_DOORS, PANEL_WINDOW[1])), PANEL_LABELS, scale(PANEL_COLUMNS["power"], power_marks(False)) + scale(PANEL_COLUMNS["battery"], battery_marks(False)),
+                  lit_places(PANEL_TUBES, PANEL_COUNTERS), PANEL_SCREWS)
+    return svg(*PANEL, BEHIND_GLASS + drawn + f'<g filter="url(#behind)">{rows(PANEL_TUBES, PANEL_COUNTERS)}{column(PANEL_COLUMNS["power"])}{column(PANEL_COLUMNS["battery"])}</g>' + dark_lenses(PANEL_LAMPS, SMALL_LENS, theme) + dark_lenses(PANEL_TURNS, TURN, theme))
 
 
-def numbers(signs, kind, colours):
-    """The lit numbers below each other, each with room for its glow."""
-    height, (step, cell) = TUBES[kind][1], WHEELS.sizes[kind]
-    long = height * NUMBER
-    wide = long * (.052 if height > 100 else .075)
-    cells = "".join(f'<g transform="translate(0 {at * cell})">{lit_sign(sign, step, cell, long, wide, colours)}</g>' for at, sign in enumerate(signs) if sign != " ")
-    return svg(step, cell * len(signs), cells)
+def soft_ends(width, height, content, top=SOFT_EDGE, bottom=SOFT_EDGE):
+    """The picture fades out at its upper and lower end, so that nobody sees where it stops."""
+    stops = "".join(f'<stop offset="{at / height:.4f}" stop-color="#fff" stop-opacity="{seen}"/>' for at, seen in ((0, 0 if top else 1), (top, 1), (height - bottom, 1), (height, 0 if bottom else 1)))
+    return f'<defs><linearGradient id="ends" x1="0" y1="0" x2="0" y2="1">{stops}</linearGradient><mask id="soft"><rect width="{width}" height="{height}" fill="url(#ends)"/></mask></defs><g mask="url(#soft)">{content}</g>'
 
 
-def lit_sign(sign, width, height, long, wide, colours):
-    """Every number has a glow of its own, which must not reach into the next one."""
-    return svg(width, height, glowing(sign_line(sign, width / 2, height / 2, long), wide, (width, height, (height - long) / 2), colours))
+def numbers(signs, kind_, colours):
+    """The lit bulbs below each other, as much of each as changes with the number."""
+    height, (step, cell) = TUBES[kind_][1], WHEELS.sizes[kind_]
+    letters = signs_with(signs.strip()[0])
+    lit = lambda sign: soft_ends(step, cell, one_of(bulb_strip(kind_, letters, colours), letters.index(sign), step, height, len(letters) + 1, 0, 0, above_the_strip(kind_), cell))
+    return svg(step, cell * len(signs), "".join(f'<g transform="translate(0 {at * cell})">{svg(step, cell, lit(sign))}</g>' for at, sign in enumerate(signs) if sign != " "))
 
 
-def dots(sign, width, kind):
-    height, cell = TUBES[kind][1], WHEELS.sizes[kind][1]
-    middle, radius = cell / 2 - height * BELOW_MIDDLE, max(1.8, TUBES[kind][0] * .055 + 1)
+def dots(sign, width, kind_):
+    height, cell = TUBES[kind_][1], WHEELS.sizes[kind_][1]
+    middle, radius = cell / 2 - height * BELOW_MIDDLE, max(1.8, TUBES[kind_][0] * .055 + 1)
     places = (middle + height * .27,) if sign == "." else (middle - height * .1, middle + height * .14)
     places = [min(y, cell - 3) for y in places]
     return svg(width, cell, "".join(f'<circle cx="{width / 2}" cy="{y:.1f}" r="{radius * 1.9:.1f}" fill="#ff5a12" opacity=".5"/><circle cx="{width / 2}" cy="{y:.1f}" r="{radius:.1f}" fill="#ffd9a0"/>' for y in places))
@@ -224,38 +252,34 @@ def dots(sign, width, kind):
 def lit_column(half, glows_below, share=1):
     """A strip twice as long as its window. One half is dark and the other glows, so sliding it lets the column grow."""
     long = round(half * share)
-    start, end = (long + 5, 2 * long + 20) if glows_below else (-20, long - 5)
-    glow = glowing(f'<path d="M{COLUMN / 2} {start}V{end}"/>', COLUMN * .3, (COLUMN, 2 * long, COLUMN * .5))
-    return svg(COLUMN, 2 * long, glow), long
+    file, tall = column_glass(half), 2 * half + 2 * PAST_THE_SCALE
+    glow = soft_ends(COLUMN, long, one_of(file, 0, COLUMN, tall, 2, 0, 0, PAST_THE_SCALE, long), *((SOFT_EDGE, 0) if glows_below else (0, SOFT_EDGE)))
+    return svg(COLUMN, 2 * long, f'<g transform="translate(0 {long if glows_below else 0})">{svg(COLUMN, long, glow)}</g>'), long
 
 
 def gears(chosen, size):
-    (width, height), drawn = size, ""
-    for at, letter in enumerate("PRND"):
-        x = width * (at + .5)
-        drawn += f'<rect x="{x - width * .42}" y="1" width="{width * .84}" height="{height - 2}" rx="5" fill="#0b0706" stroke="#fff" stroke-opacity=".12"/>'
-        if letter == chosen:
-            drawn += glowing(sign_line(letter, x, height / 2, height * .60, .8), height * .068, (4 * width, height, height * .3))
-        else:
-            drawn += f'<g fill="none" stroke="#c98f68" stroke-width="5" opacity=".32">{sign_line(letter, x, height / 2, height * .48, .8)}</g>'
-    return svg(4 * width, height, drawn)
+    """A bulb for each gear, each with only one wire in it."""
+    width, height = size
+    bulb = lambda at, letter: one_of(bulbs(f"gear-{letter}", round(width * .74), height, width, letter, ORANGE, GLASS_LIGHT, .50, .84, .5 + BELOW_MIDDLE), 0 if letter == chosen else 1, width, height, 2, at * width)
+    return svg(4 * width, height, "".join(bulb(at, letter) for at, letter in enumerate("PRND")))
 
 
 @functools.cache
 def window(folder, glass):
-    return RoundWindow(LOOK, f"{OWN}/{folder}", glass, scene(shapes(THEMES["Day"])))
+    return RoundWindow(LOOK, f"{OWN}/{folder}", glass, scene(""))
+
+
+def board(width, height):
+    s = Forge((width, height), DAY, EXTRA)
+    s.board("front")
+    return shown(s.picture("tubes-board", 110), 0, 0, width, height)
 
 
 def tubes_in_metal():
-    """Three small tubes for the choice of looks."""
-    theme = THEMES["Day"]
-    lit = "".join(f'<rect x="{x - 13}" y="9" width="26" height="42" rx="10" fill="#0c0706" stroke="#fff" stroke-opacity=".25"/>' + svg_at(x - 14, 8, glowing(sign_line(sign, 14, 23, 26), 2.8, (28, 46, 8)), 28, 46)
-                  for x, sign in ((25, "0"), (53, "8"), (81, "7")))
-    return svg(106, 60, shapes(theme) + metal(106, 60, theme) + f'<rect x="6" y="5" width="94" height="50" rx="8" fill="#0a0605" stroke="#3a3733" stroke-width="2"/>{lit}'), "TUBES"
-
-
-def svg_at(left, top, content, width, height):
-    return f'<g transform="translate({left} {top})">{svg(width, height, content)}</g>'
+    """Three tubes for the choice of looks."""
+    file, (_, height, step) = bulb_strip("medium", ALL_SIGNS[0]), TUBES["medium"]
+    lit = "".join(f'<g transform="translate({x} 7) scale(.72)">{one_of(file, int(sign), step, height, 11)}</g>' for x, sign in ((14, "0"), (41, "8"), (68, "7")))
+    return svg(106, 60, f'<g transform="translate(0 0)">{board(178, 600)}</g><rect x="6" y="5" width="94" height="50" rx="8" fill="#0a0605" stroke="#26231f" stroke-width="2"/>{lit}'), "TUBES"
 
 
 def drawings():
@@ -266,10 +290,10 @@ def drawings():
         for radius, places in ((LENS, FULL_LAMPS), (SMALL_LENS, PANEL_LAMPS), (TURN, FULL_TURNS)):
             for name in places:
                 box = 2 * radius + 10
-                yield f"{OWN}/{mode}/lens{radius}_{name}.png", box, box, svg(box, box, shapes(theme) + lens(name, radius, theme, True))
+                yield f"{OWN}/{mode}/lens{radius}_{name}.png", box, box, svg(box, box, lens(name, radius, theme, True))
     strips, between = WHEELS.used(FULL_COUNTERS, PANEL_COUNTERS)
     for kind, signs, face in strips:
-        yield WHEELS.picture(ANY_LIGHT, kind, signs, face), WHEELS.sizes[kind][0], WHEELS.sizes[kind][1] * len(signs), numbers(signs, kind, RED_LIGHT if face == RED_NUMBERS else ORANGE)
+        yield WHEELS.picture(ANY_LIGHT, kind, signs, face), WHEELS.sizes[kind][0], WHEELS.sizes[kind][1] * len(signs), numbers(signs, kind, RED if face == RED_NUMBERS else ORANGE)
     for kind, sign, width in between:
         yield WHEELS.picture(ANY_LIGHT, kind, sign), width, WHEELS.sizes[kind][1], dots(SIGNS[sign], width, kind)
     for half in (FULL_COLUMNS["power"][2], PANEL_COLUMNS["power"][2]):
@@ -286,10 +310,8 @@ def drawings():
 
 
 def sidebar_style():
-    theme = THEMES["Day"]
-    back = svg(*SIZE, shapes(theme) + f'<clipPath id="room"><rect x="1" y="1" width="220" height="598" rx="24"/></clipPath><g clip-path="url(#room)">{metal(*SIZE, theme)}</g>'
-               '<rect x="2" y="2" width="220" height="596" rx="23" fill="none" stroke="#3a3733" stroke-width="3"/>')
-    return {"back": back, "front": theme["ink"], "quiet": theme["ink"], "tile": "#0c0706", "mark": "#ff9a4a"}
+    ink = THEMES["Day"]["ink"]
+    return {"back": svg(*SIZE, sidebar_board(board(*SIZE), (1, 2, "#e9ecef"), (3.5, 3, "#8d9298"), (5.6, 1.2, "#3a3d41"))), "front": ink, "quiet": ink, "tile": "#0c0706", "mark": "#ff9a4a"}
 
 
 def around(places, radius, mode):
@@ -322,7 +344,9 @@ def panel_face(mode):
 
 
 def main(maker, chrome):
-    build(LOOK, OWN, maker, chrome, drawings, full_face, panel_face, warmer=True)
+    rays.CHROME = chrome
+    rays.calculate_ahead(lambda: list(drawings()))
+    build(LOOK, OWN, maker, chrome, drawings, full_face, panel_face, fitted=True)
 
 
 if __name__ == "__main__":

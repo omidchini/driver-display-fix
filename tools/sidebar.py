@@ -1,8 +1,8 @@
 """The sidebar that is swiped in from the right, for every look: dials, phone, THEME and settings.
-THEME puts a tile for each look on the stick in the place of the buttons, and one for more looks if they do not fit. Every look brings its own tile, and one without a tile is not offered.
+THEME puts tiles in the place of the buttons: one for each group of looks, and in a group one for each look on the stick. Every look brings its own tile, and one without a tile is not offered.
 
 Run on its own, it builds the look "original" into build/original/ui: the maker's screens with this sidebar, so that THEME is
-there too.
+there too. "random" is the same with another tile. The display never shows it, unless the stick holds no look with dials of its own.
 
 Usage: python tools/sidebar.py <the display's own ui folder> <Chrome program>
 """
@@ -11,9 +11,9 @@ import sys
 
 from layout import parts, place
 
-SIZE, SEEN = (178, 600), 130
+SIZE, SEEN, EDGE = (178, 600), 130, 8
 BUTTON, FIRST_TOP, STEP = (98, 104), 56, 128
-LEFT = (SEEN - BUTTON[0]) // 2
+in_the_middle = lambda width: EDGE + (SEEN - EDGE - width) // 2
 TILE, FIRST_TILE, TILE_STEP, TILE_IDS = (106, 84), 20, 94, range(20011, 20017)
 NORMAL, SELECTED = "pic0", "pic2"
 BUTTONS = {"Button_SelMeter": ("dials", "DIALS"), "Button_SelPhone": ("phone", "PHONE"), "Button_SelCamera": ("theme", "THEME"),
@@ -23,6 +23,12 @@ SYMBOLS = {
     "phone": '<rect x="14" y="5" width="20" height="38" rx="4.5"/><path d="M21 37.5h6"/>',
     "settings": '<path d="M8 14h15M33 14h7M8 34h7M25 34h15"/><circle cx="28" cy="14" r="4.5"/><circle cx="20" cy="34" r="4.5"/>',
     "theme": '<circle cx="24" cy="24" r="17"/><path d="M24 7a17 17 0 0 1 0 34z" fill="{colour}"/>',
+}
+# Every look with dials of its own belongs to one of these. The helper knows them by the same names.
+GROUPS = {
+    "cars": ('<circle cx="24" cy="24" r="17"/><circle cx="24" cy="24" r="4.5"/><path d="M7.5 21L19.5 23M40.5 21L28.5 23M24 28.5V41"/>', ("amber", "bronze", "carbon", "digital", "floating", "skeleton", "stealth", "steel", "tourer", "turbine", "vintage")),
+    "vehicles": ('<path d="M24 6V42M17 14H31M9 27C10 36 17 41 24 42C31 41 38 36 39 27M9 27L5.5 32M9 27L14 30.5M39 27L42.5 32M39 27L34 30.5"/><circle cx="24" cy="6" r="3"/>', ("bridge", "bullet", "cockpit", "steam", "submarine")),
+    "fantasy": ('<path d="M31 8A17 17 0 1 0 40 31A14 14 0 0 1 31 8z"/><path d="M39 9V17M35 13H43"/>', ("atlas", "chronograph", "deco", "jukebox", "station", "tubes")),
 }
 DARK = {"back": '<div style="width:178px;height:600px;border-radius:26px 0 0 26px;background:#15181c;box-shadow:inset 1px 0 0 #353b42"></div>',
         "front": "#eceff3", "quiet": "#98a1ab", "tile": "#2b3138", "mark": "#eceff3"}
@@ -48,9 +54,18 @@ def named_tile(picture, title, style, in_use):
             f'<div style="position:absolute;inset:0;border-radius:14px;{ring}"></div></div>')
 
 
-def tile_for_more(style):
-    dots = "".join(f'<circle cx="{x}" cy="34" r="6"/>' for x in (31, 53, 75))
-    return named_tile(f'<svg width="106" height="60" style="display:block" fill="{style["front"]}"><rect width="106" height="60" fill="#1b1f24"/>{dots}</svg>', "MORE", style, False)
+def leading_tile(symbol, title, style, in_use=False):
+    """A tile that leads to other tiles, not to a look."""
+    return named_tile(f'<svg width="106" height="60" style="display:block" fill="none" stroke="#f2ede2" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect width="106" height="60" fill="#1b1f24" stroke="none"/>'
+                      f'<g transform="translate(29 7)">{symbol}</g></svg>', title, style, in_use)
+
+
+def leading_tiles(style):
+    yield "more.png", leading_tile("".join(f'<circle cx="{x}" cy="27" r="4.5" fill="#f2ede2"/>' for x in (4, 24, 44)), "MORE", style)
+    yield "back.png", leading_tile('<path d="M22 13L8 27L22 41M9 27H42"/>', "BACK", style)
+    for group, (symbol, _) in GROUPS.items():
+        for state, in_use in (("", False), ("_in_use", True)):
+            yield f"{group}{state}.png", leading_tile(symbol, group.upper(), style, in_use)
 
 
 def sidebar_drawings(own, style=DARK, tile=None):
@@ -58,7 +73,8 @@ def sidebar_drawings(own, style=DARK, tile=None):
     if tile:
         for name, in_use in (("theme", False), ("theme_in_use", True)):
             yield f"{name}.png", *TILE, named_tile(*tile, style, in_use)
-        yield "more.png", *TILE, tile_for_more(style)
+        for name, drawn in leading_tiles(style):
+            yield name, *TILE, drawn
     yield f"{own}/sidebar.png", *SIZE, style["back"]
     for name, title in BUTTONS.values():
         for state, selected in ((NORMAL, False), (SELECTED, True)):
@@ -70,13 +86,13 @@ def build_sidebar(screen, own):
     found["Window1"]["backgroundPic"] = f"{own}/sidebar.png"
     for row, (caption, (name, _)) in enumerate(BUTTONS.items()):
         part = found[caption]
-        place(part, LEFT, FIRST_TOP + row * STEP, *BUTTON)
+        place(part, in_the_middle(BUTTON[0]), FIRST_TOP + row * STEP, *BUTTON)
         part["iconPosition"] = dict(part["textPosition"])
         part["picTab"] = {NORMAL: f"{own}/sidebar_{name}_{NORMAL}.png", "pic1": "", SELECTED: f"{own}/sidebar_{name}_{SELECTED}.png"}
     for row, number in enumerate(TILE_IDS):
         part = copy.deepcopy(found["Button_SelCamera"])
         part.update(caption=f"Look{row + 1}", id=number, visible=False, backgroundPic="", picTab=dict.fromkeys(part["picTab"], ""))
-        place(part, (SEEN - TILE[0]) // 2, FIRST_TILE + row * TILE_STEP, *TILE)
+        place(part, in_the_middle(TILE[0]), FIRST_TILE + row * TILE_STEP, *TILE)
         found["Window1"][f"button__{number}"] = part
 
 
@@ -86,10 +102,18 @@ def original_tile():
             f'<g transform="translate(5 9)">{symbol}</g><g transform="translate(53 9)">{symbol}</g></svg>'), "ORIGINAL"
 
 
+def random_tile():
+    """Three dials whose needles point anywhere."""
+    dials = "".join(f'<circle cx="{x}" cy="{y}" r="15" fill="{face}" stroke="{ring}" stroke-width="2.5"/><path d="M{x} {y}L{x + dx} {y + dy}" stroke="{ring}" stroke-width="2.5" stroke-linecap="round"/>'
+                    for x, y, face, ring, dx, dy in ((26, 34, "#3a2417", "#e9c98f", -8, -6), (54, 24, "#0f2f2c", "#6fd3b5", 3, -10), (81, 35, "#341014", "#ff8a7a", 9, 4)))
+    return f'<svg width="106" height="60" viewBox="0 0 106 60" style="display:block"><rect width="106" height="60" fill="#2b3138"/>{dials}</svg>', "RANDOM"
+
+
 def main(maker, chrome):
     from looks import Look
-    look, own = Look("original"), "original"
-    look.build(maker, lambda: look.draw_all(chrome, sidebar_drawings(own, tile=original_tile())), {"navibar": lambda screen: build_sidebar(screen, own)}, font=False)
+    for own, tile in (("original", original_tile()), ("random", random_tile())):
+        look = Look(own)
+        look.build(maker, lambda: look.draw_all(chrome, sidebar_drawings(own, tile=tile)), {"navibar": lambda screen: build_sidebar(screen, own)}, font=False)
 
 
 if __name__ == "__main__":

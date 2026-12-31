@@ -33,6 +33,17 @@ def parts(screen):
     return found
 
 
+def number_of(key):
+    return int(key.rsplit("__")[1])
+
+
+def in_drawing_order(group):
+    """The display draws parts as they come in the file, so they stand there by the number at the end of their key."""
+    children = [key for key, part in group.items() if isinstance(part, dict) and "caption" in part]
+    sorted_children = iter(sorted(children, key=number_of))
+    return {(name := next(sorted_children) if key in children else key): in_drawing_order(group[name]) if key in children else group[name] for key in group}
+
+
 def place(part, left, top, width, height):
     part["position"] = {"left": left, "top": top, "width": width, "height": height}
     if "textPosition" in part:

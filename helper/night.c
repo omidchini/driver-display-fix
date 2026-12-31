@@ -42,6 +42,8 @@ void change_light(struct extras *extras, const struct maker *maker, void *screen
     if (!written || !written->text) return;
     change_pictures(maker, screen, written->text, night);
     void **needles[] = {&extras->speed_needle.part, &extras->power_needle.part, &extras->battery_needle.part, &extras->temperature_needle.part,
-                        &extras->hour_hand.part, &extras->minute_hand.part, &extras->radar_beam, &extras->limit_stop.part, &extras->lit_stop.part, &extras->distance_needle.part};
+                        &extras->hour_hand.part, &extras->minute_hand.part, &extras->radar_beam, &extras->limit_stop.part, &extras->lit_stop.part, &extras->distance_needle.part,
+                        &extras->power_wheels[0].part, &extras->power_wheels[1].part, &extras->speed_wheels[0].part, &extras->speed_wheels[1].part, &extras->range_needle.part};
     for (size_t i = 0; i < sizeof needles / sizeof *needles; i++) change_needle(maker, screen, needles[i], SPEED_NEEDLE + (int)i, night);
+    for (int i = 0; i < DISTANCE_WHEELS; i++) change_needle(maker, screen, &extras->distance_wheels[i].part, FIRST_DISTANCE_WHEEL + i, night);
 }

@@ -25,7 +25,7 @@ You need a Windows PC, an empty USB stick of up to 32 GB, and about 10 minutes.
 5. **Start it.** Eject the stick, plug it into the parked display and restart the display. Leave the stick in.
 6. **Compare.** Battery, range, speed and mileage should match the car's own screen.
 
-**Choose a look:** swipe the sidebar in from the right, press **THEME**, then the picture of the look you want. **MORE** turns the page. This works only in P. The display restarts, and the phone connects again.
+**Choose a look:** swipe the sidebar in from the right, press **THEME**, then a group and the picture of the look you want. **MORE** turns the page, and **BACK** leads out of the group. This works only in P. The display restarts, and the phone connects again.
 
 **Undo everything:** pull out the stick and restart the display.
 
@@ -37,36 +37,41 @@ You need a Windows PC, an empty USB stick of up to 32 GB, and about 10 minutes.
 | Still nothing | The stick may be laid out as GPT instead of MBR. Try another stick |
 | A dark or stuck screen | Pull out the stick and restart the display |
 | The battery is always too high or too low | Write a new reading into `battery.txt` (step 4) and restart the display |
-| No **THEME** button | The car is not in P |
+| The **THEME** button is grey, or missing in version 1.0 | The car is not in P |
 
 ## The looks
 
-Nine looks, each inspired by the style of a time and drawn from scratch, with no name, logo or picture of a car maker. A tenth, **ORIGINAL**, keeps the maker's look and only corrects the values.
+Twenty-two looks, each inspired by the style of a time or a place and made from scratch, with no name, logo or picture of a car maker. **ORIGINAL** keeps the maker's look and only corrects the values. With **RANDOM**, the
+display shows another look at every start: of all looks, or only of one group. The brass, leather, glass, wood and rust in most of them are calculated, with light that is followed ray by ray, and not photographed.
 
-**Wood and round dials, late 1960s**
+The download, version 1.0, holds nine of them, without the groups and **RANDOM**. The others have to be [built](AGENTS.md#building-everything) for now.
 
-![Round dials in wood, by day and glowing green by night](docs/wood_1960s.webp)
+**A watch without a back**
 
-In every look, the speed limit stands right beside the speed. From 4 km/h over the limit, the speed glows red, and a small mark on the dial shows where that is.
+![A watch whose wheels turn along with the hands, by day and by night](docs/skeleton.webp)
 
-**Art Deco, 1930s**
+In the middle, the steel wheels turn with the speed and the brass ones with the power. The small ones between the dials turn with the following distance.
 
-![Fan-shaped dials in green and brass, by day and by night](docs/art_deco.webp)
+**Of their time**
+
+![Wood and round dials, Art Deco, jukebox, chronograph, ship's bridge, steam engine and railway station, by day on the left and by night on the right](docs/looks_of_their_time.webp)
+
+In every look, the speed limit stands right beside the speed. From 5 km/h over the limit, the speed turns red, and in most looks a small mark on the scale shows where that is.
+
+**Machines, stars and screens**
+
+![Submarine, carbon, bullet train, stealth, star atlas and digital, by day on the left and by night on the right](docs/more_looks.webp)
 
 **Number tubes, 1970s laboratory**
 
-![Glowing number tubes in brushed metal, by day and by night](docs/number_tubes.webp)
-
-**Star atlas, jukebox, chronograph, ship's bridge and 1980s digital**
-
-![Five more looks, by day on the left and by night on the right](docs/more_looks.webp)
+![Glowing number tubes of glass in brushed metal, by day and by night](docs/number_tubes.webp)
 
 ## What it corrects
 
 | Value | What the display showed | With this project |
 |---|---|---|
 | Battery | Always 100 % | Worked out from the range, which is still right |
-| Power | Jumps between both ends of the scale | Estimated from the speed |
+| Power | Jumps between both ends of the scale | Kilowatts, estimated from the speed. The scale gives small powers more room, because normal driving needs less than 20 most of the time |
 | Mileage | An old value whenever the car is parked | The last right value the car sent; it never goes back |
 | Speed | 237 km/h while the car is switched off | 0 |
 | Tires | 0 until the car has driven | The last known pressure until a new one arrives |
@@ -107,7 +112,8 @@ values since the car updates of late 2026.
 
 ## What is not proven yet
 
-- **Any display or car other than the one this was made for.** There it starts from the stick, all nine looks run, and Android Auto works beside them.
+- **Any display or car other than the one this was made for.** There it starts from the stick, and Android Auto works beside the looks of version 1.0.
+- The looks with calculated light at night on the road. They have been on one short drive by day; otherwise they were seen with made-up values, while parked. Beside Android Auto, only `jukebox` and `skeleton` have been tried.
 - Apple CarPlay, and long drives with this version.
 - The red warning and the speed limit on the road. So far they were seen with made-up values, while parked.
 - The power value. It moves with the car, but nobody has compared it with the real one.
@@ -115,7 +121,7 @@ values since the car updates of late 2026.
 
 ## Your own look
 
-New dials are welcome, and there is room for 24 looks on the stick.
+New dials are welcome, and there is room for more than 30 looks on the stick.
 
 1. [Show your idea](https://github.com/omidchini/driver-display-fix/issues/new?template=new-look.yml), so that two people don't draw the same. A drawing on paper is enough.
 2. Build it from the plain example. You need Python, Chrome and the display from above, because the look is built on top of the screens in your own display. You can also let an AI agent build it: give it

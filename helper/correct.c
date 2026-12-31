@@ -1,5 +1,6 @@
 #include "correct.h"
 #include "message.h"
+#include "power.h"
 #include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,7 +16,7 @@ static const double SHORTEST_FULL_RANGE = 100, LONGEST_FULL_RANGE = 600, LEAST_P
 static const double MASS_KG = 1900, ROLLING_NEWTON = 190, AIR_KG_PER_M = 0.32;
 static const double NEEDLE_DEGREES_PER_KMH = 1.2;
 static const double SMOOTHING_SECONDS = 1.5, ACCELERATION_SMOOTHING_SECONDS = 1, LONGEST_GAP_SECONDS = 1;
-static const double DIAL_LIMIT = 84, KW_PER_DIAL_STEP = 1.7, KW_PER_REGEN_DIAL_STEP = 0.7;
+static const double DIAL_LIMIT = 84;
 
 size_t corrector_size(void) { return sizeof(struct corrector); }
 

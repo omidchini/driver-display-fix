@@ -10,6 +10,7 @@ import subprocess
 import sys
 
 from changes import write_own_part
+from sidebar import GROUPS
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 BUILD = ROOT / "build"
@@ -20,6 +21,7 @@ PROGRAMS = {"relay": ["relay.c", "correct.c", "message.c"], "demo": ["-DDEMO", "
             "restart": ["restart.c", "interface.c"]}
 LIBRARY = "starter", "extras", "wheels", "night", "themes", "screens"
 LOOKS, SCREENS = "looks", "screens"
+AT_RANDOM = "random"
 TILE = "theme.png"
 OWN_NUMBERS = "colours.txt", "battery.txt"
 INTERFACE = "libzkgui.so"
@@ -44,11 +46,26 @@ def own_screens_of(look, folder):
     return f"{STICK if folder == STICK else TRIAL}/{SCREENS}/{look}/"
 
 
-def settings_starting_from(folder, look=None):
+def group_of(look):
+    return next((group for group, (_, looks) in GROUPS.items() if look in looks), None)
+
+
+def settings_starting_from(folder, look=None, group=None):
     """The interface reads its settings from a stick or from memory before it reads its own.
     The starter fills the folder in memory before the interface opens a screen."""
     screens = {"resPath": f"{MEMORY}/{SCREENS}/", "ownScreens": own_screens_of(look, folder)} if look else {}
+    group = group or group_of(look)
+    if group:
+        screens["group"] = group
     return json.dumps({**SETTINGS, "startupLibPath": f"{folder}/starter.so", **screens}, indent=1)
+
+
+def settings_of(looks, folder):
+    """The name and the settings of every entry the sidebar offers. RANDOM is there once more for each group."""
+    for look in looks:
+        yield look, settings_starting_from(folder, look)
+    for group in GROUPS if AT_RANDOM in looks else ():
+        yield f"{AT_RANDOM}_{group}", settings_starting_from(folder, AT_RANDOM, group)
 
 
 def main(maker):
@@ -75,8 +92,8 @@ def main(maker):
         (target / "EasyUI.cfg").write_text(settings_starting_from(folder), newline="\n")
         shutil.rmtree(target / LOOKS, ignore_errors=True)
         (target / LOOKS).mkdir()
-        for look in built_looks(BUILD):
-            (target / LOOKS / f"{look}.cfg").write_text(settings_starting_from(folder, look), newline="\n")
+        for name, settings in settings_of(built_looks(BUILD), folder):
+            (target / LOOKS / f"{name}.cfg").write_text(settings, newline="\n")
     for name in ("starter.so", "relay", "colours"):
         shutil.copy(BUILD / name, stick / name)
     for numbers in (ROOT / "local" / name for name in OWN_NUMBERS):

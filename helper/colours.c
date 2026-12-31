@@ -1,7 +1,7 @@
 /* Shows the panel's colour settings and changes them until the display restarts.
  *
- * colours [<brightness> <contrast> <hue> <saturation>]   each from 0 to 100
- * colours start <file>                                   takes the numbers from a file while the interface starts
+ * colours [<brightness> <contrast> <hue> <saturation> [<table>]]   each from 0 to 100, the table 3 or 4
+ * colours start <file>                                             takes the numbers from a file while the interface starts
  */
 #include "colour_numbers.h"
 #include <dlfcn.h>
@@ -12,7 +12,7 @@
 enum { DISPLAY = 0, SECONDS_THE_INTERFACE_STARTS = 15 };
 
 struct colours {
-    uint32_t matrix, numbers[COLOUR_NUMBERS], sharpness;
+    uint32_t table, levels[LEVELS], sharpness;
 };
 
 static int (*get)(int, struct colours *);
@@ -30,17 +30,18 @@ static bool reach_the_chip(void) {
 static bool show(void) {
     struct colours now = {0};
     if (get(DISPLAY, &now)) return false;
-    printf("brightness %u, contrast %u, hue %u, saturation %u\n", now.numbers[BRIGHTNESS], now.numbers[CONTRAST],
-           now.numbers[HUE], now.numbers[SATURATION]);
+    printf("brightness %u, contrast %u, hue %u, saturation %u, table %u\n", now.levels[BRIGHTNESS], now.levels[CONTRAST],
+           now.levels[HUE], now.levels[SATURATION], now.table);
     return true;
 }
 
 static bool change(const uint32_t wanted[COLOUR_NUMBERS]) {
     struct colours now = {0};
     if (get(DISPLAY, &now)) return false;
-    if (!memcmp(now.numbers, wanted, sizeof now.numbers)) return true;
-    memcpy(now.numbers, wanted, sizeof now.numbers);
-    return !set(DISPLAY, &now);
+    struct colours then = now;
+    memcpy(then.levels, wanted, sizeof then.levels);
+    if (wanted[TABLE] != KEEP_THE_TABLE) then.table = wanted[TABLE];
+    return !memcmp(&now, &then, sizeof now) || !set(DISPLAY, &then);
 }
 
 static bool read_file(const char *path, uint32_t numbers[COLOUR_NUMBERS]) {
@@ -61,7 +62,7 @@ int main(int argc, char **argv) {
         strncat(text, " ", sizeof text - strlen(text) - 1);
     }
     if (starting ? !read_file(argv[2], wanted) : argc > 1 && !read_colour_numbers(text, wanted)) {
-        printf("four numbers from 0 to 100 are needed\n");
+        printf("four numbers from 0 to 100 are needed, and 3 or 4 for the table if it shall change\n");
         return 2;
     }
     if (starting) sleep(1);

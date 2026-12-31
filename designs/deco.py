@@ -1,20 +1,26 @@
-"""Builds the Art Deco look, brass fans inlaid in lacquer after the 1930s, into build/deco/ui from the maker's own screens.
-
-Usage: python designs/deco.py <the display's own ui folder> <Chrome program>
-"""
-import functools
+"""Art Deco with real light: green marble with fine brass lines, fans of pleated ivory enamel, stepped towers with brass edges."""
 import sys
+import dataclasses
+from assembly import FULL, PANEL, Wheels
+from drawing import arc, icon, kilowatts_at, linear, lines, path, rect, shining, ticks, wedge
+from drawn_look import DrawnLook, Hand, Layout
+from forge import Forge, KINDS, Real, SHADE, brighter, kind, medal, n, shown, stops, v2
+from looks import Look
+from scenes import HORIZON, SHAFTS, deco, feathers
+from too_fast import RED_NUMBERS
+from vintage_pictures import AMBER, BLUE, point, svg
 
-from assembly import FULL, PANEL, Face, Needle, Wheels, build, stop_pictures, stops
-from drawing import arc, circle, icon, lines, linear, path, point, ticks, wedge
-from looks import MAKER, Look
-from round_window import RoundWindow
-from scenes import deco as scene
-from sidebar import SIZE, sidebar_drawings
-from too_fast import RED_NUMBERS, red_number, red_wheel, shining_stop, stop
-from vintage_pictures import AMBER, BLUE, svg
+
+
+def title(written, at, size, theme):
+    return lines(written, at, size, theme["label"], 10, gap=28)
+
 
 LOOK, OWN = Look("deco"), "deco"
+WHEELS = Wheels(OWN, {"small": (20, 28), "limit": (24, 34), "panel_limit": (16, 23), "medium": (24, 36), "drum": (28, 42), "speed": (30, 42), "large": (44, 62)},
+                faces={"Odometer": {6: "white"}, "TripCounter": {4: "white"}, "SpeedLimit": dict.fromkeys(range(3), "enamel")}, between={"Clock": (2, "colon", .46)})
+SPEED, POWER, BATTERY = (.69, -82.8), (.88, 0), (1.48, -74)
+DIALS = "speed 0 240 {:g} power -84 84 {:g} battery 0 100 {:g}".format(*(round(per * span, 2) for (per, _), span in ((SPEED, 240), (POWER, 168), (BATTERY, 100))))
 THEMES = {
     "Day": dict(lacquer=("#12403c", "#0a2a29", "#061b1b"), scale="#c9a45a", scales=.20, face="#fbf1d8", rays=("#e3cd99", "#f5e8c8"), ink="#1c1712",
                 brass=("#fff0bd", "#c2923f", "#f7dc98", "#8b6224", "#e2bb68"), needle="#b3261c", hub=("#14403c", "#07201f"), lit="#f8e9c2", window="#0b1c1b", glow=False,
@@ -23,35 +29,22 @@ THEMES = {
                   brass=("#a88645", "#5a3f16", "#98753a", "#35240c", "#79592a"), needle="#ff5a36", hub=("#181109", "#120c06"), lit="#ffc766", window="#050403", glow=True,
                   label="#c99a4c", charging="#46d08d", chosen="#ffc766", land="#0c0906", road="#3a2810"),
 }
-SPEED, POWER, BATTERY = (.69, -82.8), (.88, 0), (1.48, -74)
-DIALS = "speed 0 240 {:g} power -84 84 {:g} battery 0 100 {:g}".format(*(round(per * span, 2) for (per, _), span in ((SPEED, 240), (POWER, 168), (BATTERY, 100))))
 RESTS = {"speed": SPEED[1], "power": -84 * POWER[0], "battery": BATTERY[1]}
-# How much of a fan its hub takes. The one of the speed needs room for the limit above the number.
-HUBS, HUB, REACH = {380: .46, 232: .52}, .348, .87
-FULL_FANS = {"speed": ((800, 436), 380), "power": ((212, 262), 166), "battery": ((1388, 262), 166)}
-PANEL_FANS = {"speed": ((288, 274), 232), "power": ((108, 412), 88), "battery": ((468, 412), 88)}
-WHEELS = Wheels(OWN, {"small": (20, 28), "limit": (24, 34), "panel_limit": (16, 23), "medium": (24, 36), "drum": (28, 42), "speed": (30, 42), "large": (44, 62)},
-                faces={"Odometer": {6: "white"}, "TripCounter": {4: "white"}, "SpeedLimit": dict.fromkeys(range(3), "enamel")}, between={"Clock": (2, "colon", .46)})
-SIGNS = {"colon": ":"}
 FULL_COUNTERS = WHEELS.places(Speed=((800, 392), "large"), PowerCounter=((212, 238), "small"), Battery=((1388, 238), "small"), TripCounter=((212, 334), "drum"),
                               Outside=((212, 416), "medium"), RangeCounter=((1388, 334), "drum"), Clock=((1388, 416), "medium"), Odometer=((925, 480), "medium"),
                               SpeedLimit=((800, 318), "limit"))
-PANEL_COUNTERS = WHEELS.places(Speed=((288, 248), "speed"), PowerCounter=((108, 446), "small"), Battery=((468, 446), "small"), TripCounter=((288, 424), "medium"),
-                               Outside=((108, 514), "medium"), RangeCounter=((468, 514), "medium"), SpeedLimit=((288, 191), "panel_limit"))
-LAMP, TURN, GEAR = 40, (58, 42), {"full": (58, 56), "panel": (40, 42)}
-FULL_LAMPS = {**{name: (212 + 46 * at, 519) for at, name in zip((-1.5, -.5, .5, 1.5), ("low", "side", "high", "fog"))},
-              **{name: (1388 + 46 * at, 519) for at, name in zip((-1.5, -.5, .5, 1.5), ("hold", "wheel", "belt", "brake"))}}
-PANEL_LAMPS = {**{name: (288 + 40 * at, 496) for at, name in zip((-1.5, -.5, .5, 1.5), ("low", "side", "high", "fog"))},
-               **{name: (228 + 40 * at, 540) for at, name in enumerate(("hold", "wheel", "belt", "brake"))}}
+FULL_LAMPS = {**{name: (round(212 + 46 * at), 519) for at, name in zip((-1.5, -.5, .5, 1.5), ("low", "side", "high", "fog"))},
+              **{name: (round(1388 + 46 * at), 519) for at, name in zip((-1.5, -.5, .5, 1.5), ("hold", "wheel", "belt", "brake"))}}
 FULL_TURNS, PANEL_TURNS = {"left": (560, 50), "right": (1040, 50)}, {"left": (146, 40), "right": (430, 40)}
 FULL_LIMIT, PANEL_LIMIT = (749, 284, 102, 68), (252, 166, 72, 50)
-FULL_WINDOW, PANEL_WINDOW, FULL_DOORS, PANEL_DOORS = ((1160, 112), 50), ((516, 68), 35), (440, 112), (60, 68)
-FULL_GEARS, PANEL_GEARS = (546, 454), (208, 322)
-COLOURS = {"low": "#35c877", "side": "#35c877", "high": BLUE, "fog": AMBER, "hold": "#35c877", "wheel": BLUE, "belt": "#ff3b2f", "brake": "#ff3b2f"}
-
-
-def on(scale, value):
-    return scale[0] * value + scale[1]
+FULL_FANS = {"speed": ((800, 436), 380), "power": ((212, 262), 166), "battery": ((1388, 262), 166)}
+PANEL_COUNTERS = WHEELS.places(Speed=((288, 248), "speed"), PowerCounter=((108, 446), "small"), Battery=((468, 446), "small"), TripCounter=((288, 424), "medium"),
+                               Outside=((108, 514), "medium"), RangeCounter=((468, 514), "medium"), SpeedLimit=((288, 191), "panel_limit"))
+PANEL_LAMPS = {**{name: (round(288 + 40 * at), 496) for at, name in zip((-1.5, -.5, .5, 1.5), ("low", "side", "high", "fog"))},
+               **{name: (228 + 40 * at, 540) for at, name in enumerate(("hold", "wheel", "belt", "brake"))}}
+PANEL_FANS = {"speed": ((288, 274), 232), "power": ((108, 412), 88), "battery": ((468, 412), 88)}
+NIGHT = brighter(dict(light1="-.40,-.76,.62", size1=".55,.16", colour1="2.5,1.7,.95", light2=".94,-.10,.50", size2=".10,.6", colour2="1.0,.8,.6", room=".013,.010,.008", ceiling=".14,.095,.055", eye="900."), 2.0)
+DAY = dict(light1="-.40,-.76,.62", size1=".55,.16", colour1="7.2,6.9,6.2", light2=".94,-.10,.50", size2=".10,.6", colour2="3.2,3.3,3.5", room=".055,.057,.06", ceiling=".66,.65,.62", eye="900.")
 
 
 def shapes(theme):
@@ -62,169 +55,36 @@ def shapes(theme):
             + '<filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="7" stdDeviation="9" flood-color="#000" flood-opacity=".6"/></filter></defs>')
 
 
-def lit(theme, content):
-    return f'<g filter="url(#lit)">{content}</g>' if theme["glow"] else content
-
-
-def scales(width, height, theme):
-    """Fish scales, each covering the ones above it."""
-    rows = ""
-    for row in range(-1, height // 46 + 2):
-        for column in range(-1, width // 92 + 2):
-            x, y = column * 92 + row % 2 * 46, row * 46 + 46
-            rows += f'<path d="M{x - 46} {y}A46 46 0 0 1 {x + 46} {y}Z" fill="url(#lacquer)"/>' + "".join(
-                f'<path d="M{x - reach} {y}A{reach} {reach} 0 0 1 {x + reach} {y}" fill="none" stroke="{theme["scale"]}" stroke-width="{wide}"/>'
-                for reach, wide in ((46, 1.8), (36, 1), (27, 1), (18, 1)))
-    return f'<rect width="{width}" height="{height}" fill="url(#lacquer)"/><g opacity="{theme["scales"]}">{rows}</g>'
-
-
-def edge(width, height):
-    def line(inset, step, wide):
-        far, low = width - inset, height - inset
-        return (f'<path d="M{inset} {inset + 2 * step}h{step}v{-step}h{step}v{-step}H{far - 2 * step}v{step}h{step}v{step}h{step}V{low - 2 * step}h{-step}v{step}h{-step}v{step}'
-                f'H{inset + 2 * step}v{-step}h{-step}v{-step}h{-step}Z" fill="none" stroke="url(#brass)" stroke-width="{wide}"/>')
-    return line(9, 15, 3) + line(19, 14, 1)
-
-
-def tower(middle, top, width, height, step=14, steps=3):
-    """A block whose lower corners step in like a skyscraper."""
-    drawn = ""
-    for grow, fill in ((5, "url(#brass)"), (0, "url(#hub)")):
-        left, right, low = middle - width / 2 - grow, middle + width / 2 + grow, top + height + grow
-        drawn += (f'<path d="M{left} {top - grow}H{right}V{low - step * steps}' + f"h{-step}v{step}" * steps + f"H{left + step * steps}" + f"v{-step}h{-step}" * steps + f'Z" fill="{fill}"/>')
-    return f'<g filter="url(#shadow)">{drawn}</g>'
-
-
-def stepped(middle, top, wide, deep):
-    """The plinth of a fan: every step is narrower than the one above. deep gives how far each reaches down and its half width."""
-    drawn = ""
-    for grow, fill in ((5, "url(#brass)"), (0, "url(#hub)")):
-        right = "".join(f"V{top + low + grow}H{middle + half + grow}" for low, half in zip([low for low, _ in deep], [half for _, half in deep][1:]))
-        left = "".join(f"V{top + low + grow}H{middle - half - grow}" for low, half in reversed(list(zip([low for low, _ in deep], [half for _, half in deep]))))
-        drawn += f'<path d="M{middle - wide - grow} {top}H{middle + wide + grow}{right}V{top + deep[-1][0] + grow}H{middle - deep[-1][1] - grow}{left}Z" fill="{fill}"/>'
-    return f'<g filter="url(#shadow)">{drawn}</g>'
+HUBS, HUB, REACH = {380: .46, 232: .52}, .348, .87
 
 
 def hub_of(radius):
     return radius * HUBS.get(radius, HUB)
 
 
-def fan(dial, scale, numbers, fine, size, theme, rays, red=None, green=None, narrow=.86):
-    centre, radius = dial
-    part, inner = radius / 396, hub_of(radius)
-    drawn = f'<g filter="url(#shadow)">{wedge(centre, .1, radius + 13 * part + 3, -90, 90, "url(#brass)")}</g>'
-    drawn += wedge(centre, .1, radius + 8 * part + 1, -90, 90, "#0b0906") + wedge(centre, .1, radius + 3 * part, -90, 90, "url(#brass)") + wedge(centre, .1, radius, -90, 90, theme["face"])
-    drawn += "".join(wedge(centre, inner, radius * .74, -90 + ray * 180 / rays, -90 + (ray + 1) * 180 / rays, theme["rays"][ray % 2]) for ray in range(rays))
-    drawn += "".join(arc(centre, radius * at, -90, 90, wide * part + .4, "url(#brass)") for at, wide in ((.75, 3.5), (.725, 1.2)))
-    for span, colour in ((red, theme["needle"]), (green, theme["charging"])):
-        if span:
-            drawn += arc(centre, radius * .965, on(scale, span[0]), on(scale, span[1]), 7 * part + 2, colour)
-    marks = ticks(centre, radius * .985, radius * .945, [on(scale, value) for value in fine], 1.3, theme["ink"])
-    marks += ticks(centre, radius * .985, radius * .915, [on(scale, value) for value in numbers], 3.4 * part + .8, theme["ink"])
-    marks += "".join(lines(str(abs(value)), point(centre, radius * .838, on(scale, value)), size, theme["ink"], 9 if size > 30 else 11, on(scale, value), narrow=narrow, gap=12)
-                     for value in numbers)
-    return (drawn + lit(theme, marks) + wedge(centre, .1, inner, -90, 90, "url(#brass)") + wedge(centre, .1, inner - 4 * part - 1, -90, 90, "url(#hub)"))
+def on(scale, value):
+    return scale[0] * value + scale[1]
 
 
-def speed_fan(dial, theme):
-    size = dial[1] / 396
-    return fan(dial, SPEED, range(0, 241, 20), range(0, 241, 5), 38 * size + 1, theme, 36, red=(130, 240), narrow=.74)
+WIRE = ("vec2 bent=p.xy*vec2(.016,.0055)+vec2(cloud(p.xy*.011),cloud(p.xy*.013+7.))*1.7; float band=cloud(bent), fine_=cloud(p.xy*vec2(.035,.012)+band*3.); m.colour*=.45+1.25*band;"
+        " float vein=smoothstep(.030,.0,abs(band-.52))*.8+smoothstep(.022,.0,abs(fine_-.50))*.45; m.colour=mix(m.colour,VEIN,clamp(vein,0.,1.)*.26);"
+        " float d=scales(p.xy); float on=1.-smoothstep(-.4,.5,d); m.colour=mix(m.colour,vec3(.50,.29,.085),on*.85); m.metal=on; m.rough=mix(m.rough,.30,on); m.coat*=1.-on;")
 
 
-def power_fan(dial, theme):
-    small = dial[1] < 100
-    return fan(dial, POWER, (-80, 0, 80) if small else (-80, -40, 0, 40, 80), range(-80, 81, 20 if small else 10), 13 if small else 20, theme, 18, green=(-84, 0))
+def kinds(night):
+    dark = "#0f4742" if not night else "#0b1b1a"
+    return {"lacquer": kind(dark, 0, .23, .6, more=WIRE.replace("VEIN", "vec3(.42,.60,.50)" if not night else "vec3(.30,.24,.13)")), "panel": kind("#0c3b37" if not night else "#0a1716", 0, .20, .6, painted=True), "ivory": kind("#f6ead0" if not night else "#2a1d0c", 0, .32, .45, painted=True),
+            "alabaster": kind("#f2dfb4" if not night else "#c99a55", 0, .34, .5, painted=True), "gilt": kind("#d9a94e", 1, .17, grain=1, amount=.04), "plaque": kind("#9a2318", 0, .22, .8, painted=True)}
 
 
-def battery_fan(dial, theme):
-    small = dial[1] < 100
-    return fan(dial, BATTERY, (0, 50, 100) if small else (0, 25, 50, 75, 100), range(0, 101, 10 if small else 5), 13 if small else 20, theme, 18, red=(0, 12))
-
-
-def frame(box, pad=5):
-    left, top, width, height = box
-    return (f'<rect x="{left - pad}" y="{top - pad}" width="{width + 2 * pad}" height="{height + 2 * pad}" rx="3" fill="url(#brass)"/>'
-            f'<rect x="{left - 1}" y="{top - 1}" width="{width + 2}" height="{height + 2}" fill="#050505"/>')
-
-
-def frames(counters, *without):
-    return "".join(frame(box) for name, (_, box) in counters.items() if name not in without)
-
-
-def title(written, at, size, theme):
-    return lines(written, at, size, theme["label"], 10, gap=28)
-
-
-def medallion(dial):
-    (x, y), radius = dial
-    rays = "".join(wedge(dial[0], radius * .30, radius * .92, angle, angle + 7, "url(#brass)", 'opacity=".16"') for angle in range(0, 360, 15))
-    return (f'<g filter="url(#shadow)"><circle cx="{x}" cy="{y}" r="{radius + 6}" fill="url(#brass)"/><circle cx="{x}" cy="{y}" r="{radius + 2}" fill="#0b0906"/></g>'
-            f'<circle cx="{x}" cy="{y}" r="{radius}" fill="url(#hub)"/>{rays}')
-
-
-def lamp(name, theme, burning):
-    middle = LAMP / 2
-    glass = COLOURS[name] if burning else theme["window"]
-    ink = "#fff" if burning else theme["label"]
-    return (f'<circle cx="{middle}" cy="{middle}" r="{middle - 1}" fill="url(#brass)"/><circle cx="{middle}" cy="{middle}" r="{middle - 3}" fill="#050505"/>'
-            f'<circle cx="{middle}" cy="{middle}" r="{middle - 4}" fill="{glass}"/><g opacity="{1 if burning else .45}">{icon(name, (middle, middle), LAMP * .62, ink, 3.6)}</g>')
-
-
-def turn(name, theme, burning):
-    (width, height), way = TURN, 1 if name == "right" else -1
-    middle, colour = width / 2 - 8 * way, "#42d67e" if burning else theme["label"]
-    chevrons = "".join(f'<path d="M{middle + way * (at * 13 - 12)} 5l{way * 16} 16l{-way * 16} 16" fill="none" stroke="{colour}" stroke-width="5"/>' for at in range(3))
-    return f'<g opacity="{1 if burning else .45}">{chevrons}</g>'
-
-
-def standing(places, size, draw, theme):
-    """The dark lamps are part of the background."""
-    return "".join(f'<g transform="translate({x - size[0] / 2} {y - size[1] / 2})">{draw(name, theme, False)}</g>' for name, (x, y) in places.items())
-
-
-def pictures_between(theme, lamps, turns):
-    return standing(lamps, (LAMP, LAMP), lamp, theme) + standing(turns, TURN, turn, theme)
-
-
-def dark_limit(box, theme):
-    left, top, *size = box
-    return f'<g transform="translate({left} {top})">{limit_sign(*size, theme, known=False)}</g>'
-
-
-def full_background(theme):
-    drawn = shapes(theme) + scales(*FULL, theme) + edge(*FULL)
-    for middle in (212, 1388):
-        drawn += tower(middle, 262, 324, 212)
-        drawn += "".join(f'<path d="M{middle + side * (150 - at * 7)} 274V{446 - at * 14}" stroke="url(#brass)" stroke-width="1.4"/>' for side in (-1, 1) for at in range(4))
-    drawn += stepped(800, 436, 396, ((16, 396), (36, 350), (62, 310), (86, 256)))
-    drawn += power_fan(FULL_FANS["power"], theme) + battery_fan(FULL_FANS["battery"], theme) + speed_fan(FULL_FANS["speed"], theme)
-    drawn += frames(FULL_COUNTERS, "SpeedLimit", "LitSpeed") + medallion(FULL_WINDOW) + medallion((FULL_DOORS, FULL_WINDOW[1]))
-    for written, at, size in (("POWER", (212, 290), 14), ("BATTERY %", (1388, 290), 14), ("TRIP KM", (212, 375), 12), ("OUTSIDE \u00b0C", (212, 451), 10.5),
-                              ("RANGE KM", (1388, 375), 12), ("CLOCK", (1388, 451), 10.5), ("KM/H", (800, 451), 10.5), ("TOTAL KM", (925, 514), 10.5)):
-        drawn += title(written, at, size, theme)
-    return svg(*FULL, drawn + dark_limit(FULL_LIMIT, theme) + pictures_between(theme, FULL_LAMPS, FULL_TURNS))
-
-
-def panel_background(theme):
-    drawn = shapes(theme) + scales(*PANEL, theme) + edge(*PANEL)
-    for middle in (108, 468):
-        drawn += tower(middle, 412, 156, 146, 10, 2)
-    drawn += stepped(288, 274, 242, ((14, 242), (32, 200), (290, 84)))
-    drawn += power_fan(PANEL_FANS["power"], theme) + battery_fan(PANEL_FANS["battery"], theme) + speed_fan(PANEL_FANS["speed"], theme)
-    drawn += frames(PANEL_COUNTERS, "SpeedLimit", "LitSpeed") + medallion(PANEL_WINDOW) + medallion((PANEL_DOORS, PANEL_WINDOW[1]))
-    for written, at, size in (("POWER", (108, 473), 10), ("BATTERY %", (468, 473), 10), ("OUTSIDE \u00b0C", (108, 544), 9.5), ("RANGE KM", (468, 544), 9.5), ("TRIP KM", (288, 457), 10.5)):
-        drawn += title(written, at, size, theme)
-    return svg(*PANEL, drawn + dark_limit(PANEL_LIMIT, theme) + pictures_between(theme, PANEL_LAMPS, PANEL_TURNS))
-
-
-def wheel(signs, width, height, theme, face):
-    colour, ink = {"white": (theme["lit"], theme["window"]), "enamel": ("#f3e4bd", "#17110b")}.get(face, (theme["window"], theme["lit"]))
-    number = lambda sign, at: lines(sign, (width / 2, height * (at + .5)), height * .66, ink, 9 if height > 50 else 11 if sign != ":" else 17, narrow=min(.8, width / height * 1.16))
-    if face == RED_NUMBERS:
-        return svg(width, height * len(signs), red_wheel(width, height, len(signs)) + "".join(red_number(number(sign, at), (0, at * height, width, height)) for at, sign in enumerate(signs)))
-    numbers = "".join(number(sign, at) for at, sign in enumerate(signs) if sign != " ")
-    whole = height * len(signs)
-    return svg(width, whole, f'<rect width="{width}" height="{whole}" fill="#000"/><rect x=".7" width="{width - 1.4}" height="{whole}" fill="{colour}"/>{numbers}')
+SCALES = """float scales(vec2 q){ float cy=ceil(q.y/46.)*46.; float x=q.x-46.*mod(cy/46.-1.,2.); x=mod(x+46.,92.)-46.; float l=length(vec2(x,cy-q.y));
+ return min(abs(l-45.3)-.55,abs(l-33.)-.35); }
+float ridges(vec2 q){ float down=ceil(q.y/46.)*46.-q.y,row=ceil(q.y/46.); float x=mod(q.x-46.*mod(row-1.,2.)+46.,92.)-46.,beside=mod(x+92.,92.)-46.; float l=length(vec2(x,down));
+ float ends=min(length(vec2(abs(beside)-45.3,46.-down)),length(vec2(abs(beside)-33.,46.-down))),next=abs(length(vec2(beside,down+46.))-45.3);
+ return min(min(abs(l-45.3),abs(l-33.)),min(ends,next))-.5; }
+"""
+RIDGES = "-smoothstep(0.,9.,ridges(q))"  # The brass lines stand a little higher than the marble between them, so that their edges catch the light.
+COLOURS = {"low": "#35c877", "side": "#35c877", "high": BLUE, "fog": AMBER, "hold": "#35c877", "wheel": BLUE, "belt": "#ff3b2f", "brake": "#ff3b2f"}
 
 
 def roundness(width, height):
@@ -232,129 +92,196 @@ def roundness(width, height):
     return svg(width, height, f'<defs><linearGradient id="roll" x1="0" y1="0" x2="0" y2="1">{shade}</linearGradient></defs><rect width="{width}" height="{height}" fill="url(#roll)"/>')
 
 
-def limit_sign(width, height, theme, known=True):
-    """A stepped plaque like the sign over the entrance of a cinema, with the number in its middle."""
-    step, band, foot = width * .20, height * .24, height * .07
-    outline = lambda edge: (f"M{edge} {height - foot - edge}V{band * .86 + edge}H{step * .5 + edge}V{band * .43 + edge}H{step + edge}V{edge}H{width - step - edge}V{band * .43 + edge}H{width - step * .5 - edge}"
-                            f"V{band * .86 + edge}H{width - edge}V{height - foot - edge}Z")
-    left, top = width * .10, band + height * .01
-    room = f'x="{left}" y="{top}" width="{width - 2 * left}" height="{height - 2 * top}"'
-    return (shapes(theme) + f'<path d="{outline(0)}" fill="url(#brass)"/><path d="{outline(2)}" fill="{"#a5281c" if known else theme["window"]}"/><rect {room} fill="#f3e4bd" stroke="url(#brass)" stroke-width="4"/>'
-            + lines("MAX", (width / 2, band * .62), band * .50, "#ffe9bd" if known else theme["label"], 10, gap=30))
-
-
-def gears(chosen, tile, theme):
-    (width, height), drawn = tile, shapes(theme)
-    for at, letter in enumerate("PRND"):
-        x, middle = width * (at + .5), height * .53
-        if letter == chosen:
-            half, low = width * .42, height - 1
-            drawn += f'<path d="M{x - half} {low}V{height * .22}h6v-6h{2 * half - 12}v6h6V{low}Z" fill="{theme["chosen"]}"/>' + lines(letter, (x, middle), height * .54, "#1a0f05", 11)
-        else:
-            drawn += lines(letter, (x, middle), height * .42, theme["label"], 8, extra='opacity=".62"')
-    return svg(4 * width, height, drawn)
-
-
 def needle_size(radius):
     """Half its width, and how far it reaches from the hub."""
     return round(9 * radius / 396 + 5), round(radius * REACH)
 
 
-def needle(radius, theme):
-    """Only the part outside the hub. Its thin tip passes over the numbers, far enough to strike the stop."""
-    half, reach = needle_size(radius)
-    inner, foot = hub_of(radius) - 1, half * .62
-    middle = reach - max(radius * .52, inner + 2 * half)
-    low = reach - (inner ** 2 - foot ** 2) ** .5
-    return svg(2 * half, reach + 2, f'<path d="M{half} 0L{half + foot} {low:.2f}A{inner} {inner} 0 0 0 {half - foot} {low:.2f}Z" fill="{theme["needle"]}"/>'
-               f'<circle cx="{half}" cy="{middle}" r="{half * .8}" fill="{theme["needle"]}"/><circle cx="{half}" cy="{middle}" r="{half * .38}" fill="{theme["face"]}"/>')
+class Deco(Real, DrawnLook):
+    sidebar_trim = "brass"
+    name, title, fonts, wheels, dials, passes = "deco", "ART DECO", {"Saira": "saira.ttf"}, WHEELS, DIALS, 130
+    themes = {mode: theme | {"shines": theme["glow"]} for mode, theme in THEMES.items()}
+    needles_at = lambda fans: {f"{name.title()}Needle": (centre, RESTS[name]) for name, (centre, _) in fans.items()} | dict.fromkeys(("LimitStop", "LitStop"), (fans["speed"][0], RESTS["speed"]))
+    full = Layout("full", FULL, FULL_COUNTERS, FULL_LAMPS, 20, FULL_TURNS, 21, FULL_LIMIT, (556, 458, 54, 48), ((1160, 112), 60), (440, 112), needles_at(FULL_FANS))
+    panel = Layout("panel", PANEL, PANEL_COUNTERS, PANEL_LAMPS, 17, {"left": (155, 37), "right": (421, 37)}, 16, PANEL_LIMIT, (214, 324, 37, 38), ((506, 72), 44), (70, 72), needles_at(PANEL_FANS))
 
+    def light(self, theme):
+        return NIGHT if theme["shines"] else DAY
 
-def clamp(theme):
-    """Brass in steps, like everything here, with the ring of the needle."""
-    drawn = (path("M-13 -204H19V-196H15V-188H11V-180H-5V-188H-9V-196H-13Z", fill="url(#brass)", stroke="#0b0906", stroke_width=1.2)
-            + circle(3, -193, 5, fill=theme["needle"]) + circle(3, -193, 2.3, fill=theme["face"]))
-    return f'<g transform="translate(3 -192) scale(.66) translate(-3 192)">{drawn}</g>'
+    def shapes(self, theme):
+        return shapes(theme) + SHADE
 
+    room_for_light = 3
+    limit_is_printed = True
 
-def tile():
-    theme = THEMES["Day"]
-    dial = (53, 56), 46
-    rays = "".join(wedge(dial[0], 14, 46, -90 + at * 15, -75 + at * 15, theme["rays"][at % 2]) for at in range(12))
-    return svg(106, 60, shapes(theme) + '<rect width="106" height="60" fill="url(#lacquer)"/>' + wedge(dial[0], .1, 49, -90, 90, "url(#brass)") + rays
-               + f'<path d="M36 18L56 44L50 48Z" fill="{theme["needle"]}"/>' + wedge(dial[0], .1, 15, -90, 90, "url(#brass)") + wedge(dial[0], .1, 12, -90, 90, "url(#hub)")), "ART DECO"
+    def bars(self, layout, theme):
+        return {}
 
+    def columns(self, layout, theme):
+        return {}
 
-@functools.cache
-def window(mode, glass, folder=""):
-    return RoundWindow(LOOK, f"{OWN}/{folder}{mode}", glass, scene(shapes(THEMES[mode]), THEMES[mode]))
+    def block(self, s, boxes, top, tall, edge):
+        """A stepped block with a brass edge, open towards the fan above it."""
+        xs = [b[0] for b in boxes]
+        right = max(b[0] + b[2] for b in boxes)
+        low = max(b[1] + b[3] for b in boxes)
+        shape = "1e3"
+        for x, y, w, h in boxes:
+            shape = f"min({shape},box(q-{v2(x + w / 2, y + h / 2)},{v2(w / 2, h / 2)},0.))"
+        with s.near(min(xs) - edge, top - 2, right - min(xs) + 2 * edge, low - top + edge + 2):
+            s.code.append(f"{{ float d={shape}; float open={top:.1f}-q.y; h=U(h,vec2(ext(max(d-.5,open),p.z,-6.,{tall:.1f},.6),{s.of('panel')}.)); h=U(h,vec2(ext(max(abs(d-{edge / 2:.1f})-{edge / 2:.1f},open),p.z,-6.,{tall + 4:.1f},1.6),{s.of('gilt')}.)); }}")
+        for x, y, w, h in boxes:
+            s.print(rect(x, y, w, h, fill=s.kinds["panel"]["colour"]))
 
+    def fan(self, s, dial, scale, numbers, fine, size, theme, rays, red=None, green=None, narrow=.86, written=abs):
+        (x, y), r = dial
+        k, inner, night = r / 396, hub_of(r), theme["shines"]
+        s.parts.append((f"fan at {x},{y}", "box", (x - r * 1.02, y - r * 1.02, 2.04 * r, 1.02 * r)))
+        out = r + 13 * k + 3
+        with s.near(x - out, y - out, 2 * out, out + 1):
+            half = lambda a, b, low, high, name, soft=1.2: s.code.append(f"h=U(h,vec2(ext(max(ring(q-{v2(x, y)},{n(a, b)}),q.y-{y}.),p.z,{n(low, high)},{soft}),{s.of(name, (x, y))}.));")
+            half(r + 7 * k + 1, out, -6, 15, "gilt", 2.2)
+            half(r + 3 * k, r + 7 * k + 1.5, -6, 2, "black", .5)
+            half(r - 1, r + 3 * k + 1, -6, 11, "gilt", 1.4)
+            s.code.append(f"{{ vec2 e=q-{v2(x, y)}; float l=length(e); float a=atan(e.x,-e.y); float fold=smoothstep({inner:.1f},{inner + 12 * k:.1f},l)*(1.-smoothstep({r * .705:.1f},{r * .725:.1f},l)); float z=4.+fold*{2.6 * k + 1.6:.2f}*(abs(sin(a*{rays / 2:.1f}))-.2);"
+                          f" h=U(h,vec2(max(max(p.z-z,max(l-{r:.1f},{inner - 2:.1f}-l))*.7,max(e.y,-6.-p.z)),{s.of('ivory')}.)); }}")
+            half(r * .75 - 2.2 * k - .5, r * .75 + 2.2 * k + .5, 0, 8, "gilt", .9)
+            half(r * .725 - .9 * k - .4, r * .725 + .9 * k + .4, 0, 6.5, "gilt", .6)
+            half(0, inner - 3 * k, -6, 8, "panel", .6)
+            half(inner - 4 * k - 1, inner + 1.5 * k, -6, 13, "gilt", 1.6)
+        s.print(wedge((x, y), .1, r, -90, 90, theme["face"]) + "".join(wedge((x, y), inner, r * .74, -90 + ray * 180 / rays, -90 + (ray + 1) * 180 / rays, theme["rays"][ray % 2]) for ray in range(rays)) + wedge((x, y), .1, inner, -90, 90, s.kinds["panel"]["colour"]))
+        marks = "".join(arc((x, y), r * .965, on(scale, a), on(scale, b), 7 * k + 2, colour) for span, colour in ((red, theme["needle"]), (green, theme["charging"])) if span for a, b in (span,))
+        marks += ticks((x, y), r * .985, r * .945, [on(scale, v) for v in fine], 1.3, theme["ink"]) + ticks((x, y), r * .985, r * .915, [on(scale, v) for v in numbers], 3.4 * k + .8, theme["ink"])
+        marks += "".join(lines(str(written(v)), point((x, y), r * .838, on(scale, v)), size, theme["ink"], 9 if size > 30 else 11, on(scale, v), narrow=narrow, gap=12) for v in numbers)
+        s.print(marks, shines=night)
 
-def drawings():
-    """Every picture as (file, width, height, content)."""
-    for mode, theme in THEMES.items():
-        yield f"{MAKER}/{mode}Mode/P3.png", *PANEL, panel_background(theme)
-        yield f"{OWN}/{mode}/background.png", *FULL, full_background(theme)
-    strips, between = WHEELS.used(FULL_COUNTERS, PANEL_COUNTERS)
-    for mode, theme in THEMES.items():
-        for kind, numbers, face in strips:
-            width, height = WHEELS.sizes[kind]
-            yield WHEELS.picture(mode, kind, numbers, face), width, height * len(numbers), wheel(numbers, width, height, theme, face)
-        for kind, sign, width in between:
-            height = WHEELS.sizes[kind][1]
-            yield WHEELS.picture(mode, kind, sign), width, height, wheel(SIGNS[sign], width, height, theme, "")
-        for dial, radius in sorted({(name, radius) for fans in (FULL_FANS, PANEL_FANS) for name, (_, radius) in fans.items()}):
-            half, reach = needle_size(radius)
-            yield f"{OWN}/{mode}/needle_{dial}{radius}.png", 2 * half, reach + 2, needle(radius, theme)
-        for size, box in GEAR.items():
-            for letter in "PRND":
-                yield f"{OWN}/{mode}/gear_{size}_{letter}.png", 4 * box[0], box[1], gears(letter, box, theme)
-        for name in FULL_LAMPS:
-            yield f"{OWN}/{mode}/lamp_{name}.png", LAMP, LAMP, svg(LAMP, LAMP, shapes(theme) + lamp(name, theme, True))
-    for name in FULL_TURNS:
-        yield f"{OWN}/turn_{name}.png", *TURN, svg(*TURN, turn(name, THEMES["Day"], True))
-    for mode, theme in THEMES.items():
-        for _, _, *size in (FULL_LIMIT, PANEL_LIMIT):
-            yield f"{OWN}/{mode}/limit{size[0]}.png", *size, svg(*size, limit_sign(*size, theme))
-    for _, radius in (FULL_FANS["speed"], PANEL_FANS["speed"]):
-        yield from stop_pictures(OWN, {mode: (shapes(theme), stop(radius, clamp(theme), theme["needle"])) for mode, theme in THEMES.items()}, radius, shining_stop(radius))
-    for size in WHEELS.fronts(FULL_COUNTERS, PANEL_COUNTERS):
-        yield WHEELS.front(*size), *size, roundness(*size)
-    yield from sidebar_drawings(OWN, sidebar_style(), tile())
+    def forged(self, theme, layout):
+        full, night = layout.name == "full", theme["shines"]
+        width, height = layout.size
+        s = Forge(layout.size, self.light(theme), kinds(night), 1.2 if night else 0)
+        s.folds = SCALES
+        s.board("lacquer", RIDGES)
+        for inset, step, wide in ((9, 15, 3), (19, 14, 1.4)):
+            shape = "min(min({},{}),{})".format(*(f"box(q-{v2(width / 2, height / 2)},{v2(width / 2 - inset - a * step, height / 2 - inset - (2 - a) * step)},0.)" for a in range(3)))
+            s.add(f"ext(abs({shape})-{wide / 2:.2f},p.z,-4.,{2 + wide:.1f},.7)", "gilt")
+        fans = FULL_FANS if full else PANEL_FANS
+        for side in ("power", "battery"):
+            (x, y), _ = fans[side]
+            w, h, step, steps = (324, 212, 14, 3) if full else (156, 146, 10, 2)
+            self.block(s, [(x - w / 2 + i * step, y - 10, w - 2 * i * step, h - (steps - i) * step + 10) for i in range(steps + 1)], y, 5, 5 if full else 4)
+            if full:
+                for way in (-1, 1):
+                    for at in range(4):
+                        a, b, w_, h_ = x + way * (147 - at * 13) - 4, 386 - at * 34, 8, 40 + at * 34
+                        s.box(a - 1.6, b - 1.6, w_ + 3.2, h_ + 3.2, 0, 7.5, "gilt", .4, .8)
+                        s.box(a, b, w_, h_, 0, 9, "alabaster", 1.5, 1.5)
+                        stone = lambda dark, bright: f'<linearGradient id="stone{side}{way}{at}" x1="0" x2="1"><stop offset="0" stop-color="{dark}"/><stop offset=".5" stop-color="{bright}"/><stop offset="1" stop-color="{dark}"/></linearGradient>' + rect(a, b, w_, h_, fill=f"url(#stone{side}{way}{at})")
+                        s.print(stone("#d9b777", "#fff3d2") if not night else stone("#8a5a24", "#c99a55"))
+                        if night:
+                            s.glow += stone("#6e3f10", "#d79a45")
+        (x, y), r = fans["speed"]
+        deep = ((16, 396), (36, 350), (62, 310), (86, 256)) if full else ((14, 242), (32, 200), (290, 84))
+        self.block(s, [(x - half, y - 10, 2 * half, low + 10) for low, half in deep], y, 5, 5 if full else 4)
+        size = r / 396
+        self.fan(s, fans["speed"], SPEED, range(0, 241, 20), range(0, 241, 5), 38 * size + 1, theme, 36, red=(130, 240), narrow=.74)
+        self.fan(s, fans["power"], POWER, (-80, -40, 0, 40, 80) if full else (-80, 0, 80), range(-80, 81, 10 if full else 20), 20 if full else 13, theme, 18, green=(-84, 0), written=kilowatts_at)
+        self.fan(s, fans["battery"], BATTERY, (0, 25, 50, 75, 100) if full else (0, 50, 100), range(0, 101, 5 if full else 10), 20 if full else 13, theme, 18, red=(0, 12))
+        x, y, w, h = layout.limit
+        band, step, foot = h * .24, w * .20, h * .07
+        parts = [(x + step, y, w - 2 * step, h - foot), (x + step / 2, y + band * .43, w - step, h - foot - band * .43), (x, y + band * .86, w, h - foot - band * .86)]
+        shape = "1e3"
+        for a, b, c, d in parts:
+            shape = f"min({shape},box(q-{v2(a + c / 2, b + d / 2)},{v2(c / 2, d / 2)},0.))"
+        s.parts.append(("plaque", "box", (x, y, w, h)))
+        with s.near(x - 3, y - 3, w + 6, h + 6):
+            s.code.append(f"{{ float d={shape}; h=U(h,vec2(ext(d+1.,p.z,0.,12.,.6),{s.of('plaque')}.)); h=U(h,vec2(ext(abs(d+1.)-1.2,p.z,0.,15.,.9),{s.of('gilt')}.)); }}")
+        s.print("".join(rect(*part, fill="#9a2318" if not night else "#7a1a10") for part in parts))
+        s.print(lines("MAX", (x + w / 2, y + band * .66), band * .52, "#ffe9bd", 10, gap=30), shines=night)
+        for name, (_, (x, y, w, h)) in layout.counters.items():
+            if name == "LitSpeed":
+                continue
+            fan_hub = name in ("Speed", "PowerCounter", "Battery")
+            s.slot((x - 1, y - 1, w + 2, h + 2), "gilt", 3 if name == "SpeedLimit" else 5 if full else 4, {"SpeedLimit": 18}.get(name, 15 if fan_hub else 12), 1.5, "glass", 5)
+            s.print(rect(x - 1, y - 1, w + 2, h + 2, fill="#070707"))
+            if night:
+                s.glow += rect(x - 1, y - 1, w + 2, h + 2, fill="#000")
+        titles = [("POWER", (212, 290), 14), ("BATTERY %", (1388, 290), 14), ("TRIP KM", (212, 375), 12), ("OUTSIDE \u00b0C", (212, 451), 10.5), ("RANGE KM", (1388, 375), 12), ("CLOCK", (1388, 451), 10.5), ("KM/H", (800, 451), 10.5), ("TOTAL KM", (925, 514), 10.5)] if full else \
+                 [("POWER", (108, 473), 10), ("BATTERY %", (468, 473), 10), ("OUTSIDE \u00b0C", (108, 544), 9.5), ("RANGE KM", (468, 544), 9.5), ("TRIP KM", (288, 457), 10.5)]
+        for written, at, tall in titles:
+            s.print(lines(written, at, tall, "#f0d090" if not night else theme["label"], 11, gap=28), shines=night)
+        a, t, step, tall = layout.gears
+        s.slot((a, t, 4 * step, tall), "gilt", 4 if full else 3, 11, 2, "glass", 5)
+        s.print(rect(a, t, 4 * step, tall, fill="#070707"))
+        for at in (layout.window[0], layout.doors):
+            s.gauge(*at, layout.window[1], "gilt", "glass", .12, 0, 5)
+        for at in layout.lamps.values():
+            s.well(*at, layout.lamp_radius, "gilt", 7, 3)
+        for x, y in layout.turns.values():
+            h = layout.turn_radius
+            s.slot((x - h * 1.5, y - h * .86, h * 3, h * 1.72), "gilt", 3, 6, 2, "glass", 5)
+        return s
 
+    def lamp(self, name, radius, theme, on):
+        if name in ("left", "right"):
+            way, colour, k = 1 if name == "right" else -1, "#42e67e" if on else "#5b4a2c", radius / 21
+            drawn = "".join(path(f"M{way * (at * 13 - 20) * k:.1f} {-12 * k:.1f}l{way * 13 * k:.1f} {12 * k:.1f}l{-way * 13 * k:.1f} {12 * k:.1f}", fill="none", stroke=colour, stroke_width=4.4 * k) for at in range(3))
+            return shining(drawn) if on else drawn
+        mark = icon(name, (0, 0), radius * 1.42, COLOURS[name] if on else "#6b5836", 3.8)
+        return shining(mark) if on else mark
 
-def sidebar_style():
-    theme = THEMES["Day"]
-    back = svg(*SIZE, shapes(theme) + f'<clipPath id="room"><rect x="1" y="1" width="220" height="598" rx="24"/></clipPath><g clip-path="url(#room)">{scales(*SIZE, theme)}</g>'
-               '<rect x="3" y="3" width="220" height="594" rx="22" fill="none" stroke="url(#brass)" stroke-width="3"/>')
-    return {"back": back, "front": theme["label"], "quiet": theme["label"], "tile": "#04100fe6", "mark": "#ffdf9a"}
+    def gear(self, letter, width, height, theme, chosen):
+        if not chosen:
+            return lines(letter, (0, 0), height * .50, "#a78b57", 8)
+        a, b = width * .42, height * .42
+        plate = path(f"M{-a} {b}V{-b + 6}h6v-6h{2 * a - 12}v6h6V{b}Z", fill="#ffcf6e")
+        return shining(plate) + lines(letter, (0, 1), height * .58, "#1a0f05", 11)
 
+    def wheel(self, width, height, theme, face):
+        colour = {"white": theme["lit"], "enamel": "#f3e4bd"}.get(face, "#5a130c" if face == RED_NUMBERS else theme["window"])
+        return rect(0, 0, width, height, fill="#000") + rect(.7, 0, width - 1.4, height, fill=colour)
 
-def around(places, size, folder):
-    return {name: (f"{OWN}/{folder}{name}.png", (round(x - size[0] / 2), round(y - size[1] / 2), *size)) for name, (x, y) in places.items()}
+    def number(self, sign, width, height, theme, face):
+        ink = {"white": theme["window"], "enamel": "#17110b"}.get(face, "#ff7a5c" if face == RED_NUMBERS else theme["lit"])
+        return lines(sign, (0, 0), height * .66, ink, 9 if height > 50 else 11, narrow=min(.8, width / height * 1.16))
 
+    def between(self, sign, kind, width, height, theme):
+        return lines(sign, (0, 0), height * .66, theme["lit"], 17, narrow=min(.8, width / height * 1.16))
 
-def face(mode, counters, fans, lamps, turns, limit, gear, gears_at, window, doors, **more):
-    width, height = GEAR[gear]
-    needles = {f"{name.title()}Needle": Needle(f"{OWN}/{mode}/needle_{name}{size}.png", 2 * needle_size(size)[0], needle_size(size)[1], 2, centre, RESTS[name])
-               for name, (centre, size) in fans.items()}
-    return Face(WHEELS.counters(mode, counters), around(lamps, (LAMP, LAMP), f"{mode}/lamp_") | around(turns, TURN, "turn_"),
-                (f"{OWN}/{mode}/limit{limit[2]}.png", limit), (f"{OWN}/{mode}/gear_{gear}_{{}}.png", (*gears_at, 4 * width, height)),
-                window, doors, needles=needles | stops(OWN, mode, fans["speed"], RESTS["speed"]), dials=DIALS, **more)
+    def roundness(self, width, height):
+        return roundness(width, height)
 
+    def hands(self, layout, theme):
+        light, night, found = self.light(theme), theme["shines"], {}
+        for name, (_, r) in (FULL_FANS if layout.name == "full" else PANEL_FANS).items():
+            half, reach = needle_size(r)
+            side, foot, inner = half + 5, half * .62, hub_of(r) + 3 * r / 396
+            middle = max(r * .52, inner + 2 * half)
+            red = kind(theme["needle"], 0, .26, .7, more=f"m.shine=vec3(.55,.09,.03);" if night else "")
+            s = Forge((2 * side, reach + 4), dict(light, eye="500."), {"enamel": red, "gilt": KINDS["brass"]}, exposure=1.05)
+            at = lambda x, up: (side + x, reach + 2 - up)
+            s.poly([at(-.7, reach), at(.7, reach), at(foot, inner), at(-foot, inner)], -2, 4, "enamel", .3, 1.4)
+            s.disc(*at(0, middle), half * .82, -2, 5, "enamel", 1.5)
+            s.ring(*at(0, middle), half * .34, half * .66, 0, 7, "gilt", 1)
+            where = s.picture(f"hand-deco-{layout.name}-{name}-{night}", 70, cut=True)
+            found[f"{name.title()}Needle"] = Hand(f'<g filter="url(#hand_shadow)">{shown(where, -side, -reach - 2, 2 * side, reach + 4)}</g>', side, reach + 2, 2)
+        return found | stops((FULL_FANS if layout.name == "full" else PANEL_FANS)["speed"][1], light, theme["needle"], "brass", "ruby")
 
-def full_face(mode):
-    return face(mode, FULL_COUNTERS, FULL_FANS, FULL_LAMPS, FULL_TURNS, FULL_LIMIT, "full", FULL_GEARS,
-                window(mode, FULL_WINDOW), FULL_DOORS)
-
-
-def panel_face(mode):
-    return face(mode, PANEL_COUNTERS, PANEL_FANS, PANEL_LAMPS, PANEL_TURNS, PANEL_LIMIT, "panel", PANEL_GEARS, window(mode, PANEL_WINDOW, "panel/"), PANEL_DOORS)
-
-
-def main(maker, chrome):
-    build(LOOK, OWN, maker, chrome, drawings, full_face, panel_face, warmer=True)
+    def scene(self, theme):
+        found, light, night = deco(shapes(theme), theme), self.light(theme), theme["shines"]
+        name, green = "Night" if night else "Day", "#0c3b37" if not night else "#081413"
+        ground = rect(-100, -100, 200, 200, fill=green)
+        wings = {f"{side}_{row}": (top, long, turn) for side, turn in (("left", -1), ("right", 1)) for row, top, long in (("front", -32, 92), ("back", 2, 72))}
+        badge = "".join(feathers(*at, "#a8a8a8") for at in wings.values()) + "".join(path(line, fill="#a8a8a8") for line in SHAFTS.values())
+        badge += path("M0 -44C13 -36 15 -14 14 2C13 22 8 34 0 42C-8 34 -13 22 -14 2C-15 -14 -13 -36 0 -44Z", fill="#fff", stroke="#666", stroke_width=2) + path("M0 -34V32", stroke="#888", stroke_width=2.4, fill="none")
+        car = medal(f"deco-wings-{name}", light, "brass", "red enamel", badge, printed=ground)
+        edge = lambda y: 5 + (y - HORIZON) * .60
+        horizon = HORIZON
+        rays = "".join(wedge((0, horizon), 30, 100, turn, turn + 7.5, "#9a9a9a") for turn in range(-90, 90, 15)) + wedge((0, horizon), .1, 26, -90, 90, "#fff")
+        borders = path(f"M-100 {horizon}H100", stroke="#aaa", stroke_width=3.4) + path(f"M{-edge(horizon) - 3} {horizon}L{-edge(100) - 4} 100M{edge(horizon) + 3} {horizon}L{edge(100) + 4} 100", stroke="#aaa", stroke_width=3.6)
+        road = path(f"M{-edge(horizon)} {horizon}H{edge(horizon)}L{edge(100)} 100H{-edge(100)}Z", fill="#1f655e" if not night else "#3a2810")
+        behind = medal(f"deco-road-{name}", light, "brass", "red enamel", rays + borders, printed=ground + road)
+        return dataclasses.replace(found, shapes=self.shapes(theme), behind=behind, car=car)
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:])
+    Deco().main(*sys.argv[1:])

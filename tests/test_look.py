@@ -1,11 +1,15 @@
 import pathlib
+import stat
 import sys
+import tempfile
 import unittest
 
 from PIL import Image
 
-sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent / folder) for folder in ("", "tools")]
+sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent / folder) for folder in ("", "tools", "designs")]
 
+import looks
+from assembly import FLAPS
 from layout import parts, unpack
 from tests import test_extras, test_themes, test_wheels
 
@@ -15,14 +19,20 @@ SCREENS = ("phonelink", "daymode", "nightmode")
 COUNTERS = {"Odometer": (test_wheels.ODOMETER, 7), "TripCounter": (test_wheels.TRIP, 5), "RangeCounter": (test_wheels.RANGE, 3), "Clock": (test_wheels.CLOCK, 4),
             "Speed": (test_wheels.SPEED, 3), "Battery": (test_wheels.BATTERY, 3), "Outside": (test_wheels.OUTSIDE, 3), "SpeedLimit": (test_wheels.LIMIT, 3),
             "PowerCounter": (test_wheels.POWER, 3), "DistanceNumber": (test_extras.DISTANCE_NUMBER, 1), "LitSpeed": (test_wheels.LIT_SPEED, 3)}
-SLIDERS = {"HorizonBall": "HORIZON_BALL", "UsingColumn": "USING_COLUMN", "ChargingColumn": "CHARGING_COLUMN", "BatteryColumn": "BATTERY_COLUMN", "LimitMark": "LIMIT_MARK",
-           "DistanceTape": "DISTANCE_TAPE", "DistancePulse": "DISTANCE_PULSE", "Phosphor": "PHOSPHOR", "BatteryPictures": "BATTERY_PICTURES"}
+SLIDERS = {"HorizonBall": "HORIZON_BALL", "UsingColumn": "USING_COLUMN", "ChargingColumn": "CHARGING_COLUMN", "BatteryColumn": "BATTERY_COLUMN",
+           "DistanceTape": "DISTANCE_TAPE", "DistancePulse": "DISTANCE_PULSE", "Phosphor": "PHOSPHOR", "BatteryPictures": "BATTERY_PICTURES",
+           "PowerBall": "POWER_BALL", "RisingCharge": "RISING_CHARGE", "PowerTape": "POWER_TAPE"}
 NEEDLES = {"SpeedNeedle": "SPEED_NEEDLE", "PowerNeedle": "POWER_NEEDLE", "BatteryNeedle": "BATTERY_NEEDLE", "TemperatureNeedle": "TEMPERATURE_NEEDLE",
-           "HourHand": "HOUR_HAND", "MinuteHand": "MINUTE_HAND", "RadarBeam": "RADAR_BEAM", "LimitStop": "LIMIT_STOP", "LitStop": "LIT_STOP", "DistanceNeedle": "DISTANCE_NEEDLE"}
+           "HourHand": "HOUR_HAND", "MinuteHand": "MINUTE_HAND", "RadarBeam": "RADAR_BEAM", "LimitStop": "LIMIT_STOP", "LitStop": "LIT_STOP", "DistanceNeedle": "DISTANCE_NEEDLE",
+           "PowerWheel1": "FIRST_POWER_WHEEL", "PowerWheel2": "SECOND_POWER_WHEEL", "SpeedWheel1": "FIRST_SPEED_WHEEL", "SpeedWheel2": "SECOND_SPEED_WHEEL", "RangeNeedle": "RANGE_NEEDLE"}
 PANEL_CAR = {"DoorLeftFront": "OWN_LEFT_FRONT", "DoorRightFront": "OWN_RIGHT_FRONT", "DoorLeftBack": "OWN_LEFT_BACK", "DoorRightBack": "OWN_RIGHT_BACK",
-             "DoorTrunk": "OWN_TRUNK", "DoorHood": "OWN_HOOD", "Distance": "DISTANCE", "NightPictures": "NIGHT_PICTURES", "DoorsStay": "DOORS_STAY", "BrakeLight": "BRAKE_LIGHT", "Neon1": "SECOND_COLOUR", "Neon2": "THIRD_COLOUR"}
-DISTANCE_MARKS = {f"DistanceMark{number}": part for number, part in enumerate(test_extras.DISTANCE_MARKS, 1)}
-BARS = {f"{name}{number}": part for name, row in (("SpeedBar", test_extras.SPEED_BARS), ("PowerBar", test_extras.POWER_BARS), ("BatteryBar", test_extras.BATTERY_BARS)) for number, part in enumerate(row, 1)}
+             "DoorTrunk": "OWN_TRUNK", "DoorHood": "OWN_HOOD", "Distance": "DISTANCE", "NightPictures": "NIGHT_PICTURES", "DoorsStay": "DOORS_STAY", "DoorsOverTheSpeed": "DOORS_OVER_THE_SPEED", "BrakeLight": "BRAKE_LIGHT", "Neon1": "SECOND_COLOUR", "Neon2": "THIRD_COLOUR",
+             "MoreBrakeLight1": "SECOND_BRAKE_LIGHT", "MoreBrakeLight2": "THIRD_BRAKE_LIGHT", "DistanceOnlyWhileSet": "DISTANCE_ONLY_WHILE_SET", "WheelBridge1": "WHEEL_BRIDGE", "WheelBridge2": "SMALL_DIAL_BRIDGE", "TooFastSign1": "TOO_FAST"}
+numbered = lambda **rows: {f"{name}{number}": part for name, row in rows.items() for number, part in enumerate(row, 1)}
+DISTANCE_WHEELS = numbered(DistanceWheel=test_extras.DISTANCE_WHEELS)
+DISTANCE_MARKS, DISTANCE_ECHOES = numbered(DistanceMark=test_extras.DISTANCE_MARKS), numbered(DistanceEcho=test_extras.DISTANCE_ECHOES)
+BARS = numbered(SpeedBar=test_extras.SPEED_BARS, PowerBar=test_extras.POWER_BARS, BatteryBar=test_extras.BATTERY_BARS, TemperatureBar=test_extras.TEMPERATURE_BARS)
+LINES = numbered(SpeedLine=test_extras.SPEED_LINES, LimitLine=test_extras.LIMIT_LINES, PowerLine=test_extras.POWER_LINES)
 PAGES = ("Windowads", "WindowDoorStatus", "WindowTirpre", "WindowSafeInterval")
 
 
@@ -38,6 +48,19 @@ def pictures(part):
             yield from (sign["pic"] for sign in value)
         elif name == "picTab":
             yield from filter(None, value.values())
+
+
+class Building(unittest.TestCase):
+    def test_nothing_stays_from_the_build_before(self):
+        """Folders copied from the display can be write-protected."""
+        with tempfile.TemporaryDirectory() as folder:
+            maker, look = pathlib.Path(folder, "maker"), looks.Look("any")
+            look.folder = pathlib.Path(folder, "look")
+            (maker / "protected").mkdir(parents=True)
+            (maker / "protected").chmod(stat.S_IREAD)
+            for name in ("old.png", "new.png"):
+                look.build(maker, lambda: look.save(Image.new("RGBA", (1, 1)), name), {}, font=False)
+            self.assertEqual({"protected", "new.png"}, {file.name for file in look.folder.iterdir()})
 
 
 class Look:
@@ -62,12 +85,19 @@ class Look:
             windows = {caption for caption, part in parts(screen(self.ours, name)).items() if part["id"] // 10000 == 11}
             ours = {caption: number for caption, number in ours.items() if caption not in windows and "Still" not in caption}
             wheels = {f"{caption}{number + 1}": first + number for caption, (first, count) in COUNTERS.items() if caption in added for number in range(count)}
-            marks = {caption: number for caption, number in (DISTANCE_MARKS | BARS).items() if caption in added}
-            needles = {f"{caption}Night": getattr(test_extras, constant) + test_extras.NIGHT_NEEDLES for caption, constant in NEEDLES.items() if f"{caption}Night" in added}
+            marks = {caption: number for caption, number in (DISTANCE_MARKS | DISTANCE_ECHOES | BARS | LINES | DISTANCE_WHEELS).items() if caption in added}
+            needles = {f"{caption}Night": number + test_extras.NIGHT_NEEDLES for caption, number in ({caption: getattr(test_extras, constant) for caption, constant in NEEDLES.items()} | DISTANCE_WHEELS).items() if f"{caption}Night" in added}
             self.assertEqual(wheels | marks | needles | {caption: getattr(test_extras, constant) for caption, constant in (
                 ("Trip", "TRIP"), ("Time", "TIME"), ("Temperature", "TEMPERATURE"), ("Power", "POWER"), ("Charging", "CHARGING"),
                 ("Road", "ROAD"), ("Horizon", "HORIZON"), ("DoorCar", "DOOR_CAR"),
                 ("Dials", "DIALS"), *NEEDLES.items(), *PANEL_CAR.items(), *SLIDERS.items()) if caption in added}, ours, name)
+
+    def test_every_part_lies_on_whole_points(self):
+        """The interface reads whole numbers only."""
+        for name in SCREENS:
+            for caption, part in parts(screen(self.ours, name)).items():
+                for place in ("position", "pointerSize", "fixedPoint", "rotationPoint"):
+                    self.assertTrue(all(isinstance(value, int) for value in part.get(place, {}).values()), (name, caption, part.get(place)))
 
     def test_no_two_parts_share_an_id(self):
         for name in SCREENS:
@@ -106,6 +136,7 @@ class Look:
             fixed = found["FixedLayer"]
             self.assertIn("TextView_Breaklight", parts(fixed))
             self.assertEqual(self.layer_at or tuple(found["Windowads"]["position"][side] for side in ("left", "top")), (fixed["position"]["left"], fixed["position"]["top"]))
+            self.assertGreaterEqual(min(fixed["position"]["left"], fixed["position"]["top"]), 0, "no layer begins outside the screen")
             self.assertLess(list(parts(screen(self.ours, name))).index("FixedLayer"), min(map(list(found).index, PAGES)))
 
     def test_the_swipe_pages_vanish_behind_covers(self):
@@ -123,7 +154,8 @@ class Look:
                 window, (first, count) = found[counter], COUNTERS[counter]
                 for number in range(count):
                     strip = parts(window)[f"{counter}{number + 1}"]["position"]
-                    self.assertEqual(window["position"]["height"] * test_wheels.CELLS.get(first + number, 11), strip["height"], (name, counter, number))
+                    numbers, rest = divmod(strip["height"], window["position"]["height"] * test_wheels.CELLS.get(first + number, 11))
+                    self.assertTrue(rest == 0 and numbers in (1, FLAPS), (name, counter, number))
 
     def test_numbers_that_fade_have_a_second_strip_in_the_same_place(self):
         for name, added in self.added.items():
@@ -134,7 +166,7 @@ class Look:
                 for number in range(count):
                     strip, second = window[f"{counter}{number + 1}"], window.get(f"{counter}{number + 1}Second")
                     if second:
-                        self.assertEqual((first + number + test_wheels.FADING, strip["position"], strip["backgroundPic"]), (second["id"], second["position"], second["backgroundPic"]))
+                        self.assertEqual((first + number + test_wheels.FADING, strip["position"], strip["backgroundPic"]), (second["id"], second["position"], second["backgroundPic"].replace("/down_", "/")))
 
     def test_every_strip_that_slides_is_longer_than_its_window(self):
         for name, added in self.added.items():
@@ -177,6 +209,15 @@ class Sidebar:
         self.assertEqual({(False, "")}, {(part["visible"], part["backgroundPic"]) for part in tiles})
         self.assertLessEqual({part["id"] for part in tiles}, {part["id"] for part in parts(found["Window1"]).values()})
 
+    def test_it_ends_in_a_round_edge(self):
+        """Without one it looks like a piece of the board behind it."""
+        picture = parts(screen(self.ours, "navibar"))["Window1"]["backgroundPic"]
+        with Image.open(self.ours / picture) as sidebar:
+            strength = sidebar.convert("RGBA").getchannel("A")
+        for corner in ((2, 2), (2, strength.height - 3)):
+            self.assertLess(strength.getpixel(corner), 128, corner)
+        self.assertEqual(255, strength.getpixel((strength.width // 2, strength.height // 2)))
+
     def test_the_look_brings_its_tile(self):
         for name in ("theme.png", "theme_in_use.png"):
             with Image.open(self.ours / name) as tile:
@@ -194,9 +235,10 @@ class Sidebar:
         buttons = {caption: part["position"]["top"] for caption, part in parts(screen(self.ours, "navibar")).items() if caption.startswith("Button")}
         self.assertEqual("Button_SelSetting", max(buttons, key=buttons.get))
 
-    def test_the_tile_for_more_looks_is_there(self):
-        with Image.open(self.ours / "more.png") as more, Image.open(self.ours / "theme.png") as tile:
-            self.assertEqual(tile.size, more.size)
+    def test_the_tiles_that_lead_to_other_looks_are_there(self):
+        for name in ("more", "back", *(f"{group}{state}" for group in ("cars", "vehicles", "fantasy") for state in ("", "_in_use"))):
+            with Image.open(self.ours / f"{name}.png") as leading, Image.open(self.ours / "theme.png") as tile:
+                self.assertEqual(tile.size, leading.size, name)
 
     def test_the_buttons_fit_and_do_not_overlap(self):
         everything = screen(self.ours, "navibar")

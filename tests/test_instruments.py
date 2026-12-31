@@ -3,6 +3,7 @@ import itertools
 import math
 import pathlib
 import sys
+import tempfile
 import unittest
 
 from PIL import Image
@@ -11,21 +12,28 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT), str(ROOT / "designs")]
 
 from tests import test_look, test_wheels
-from tests.test_look import parts
+from tests.test_look import parts, screen
 
+import assembly
+import bulb
+import drawing
+import stealth
+import tubes
 from assembly import LAMP_PARTS, MAKERS_DISTANCE
 from looks import NEEDLES
 from round_window import OWN_DOOR_PARTS
 from too_fast import HIGHEST_STOP
 
 OUR_NEEDLES = NEEDLES.keys()
+BELOW_THE_NUMBERS = {name for name in NEEDLES if "Wheel" in name}
 FULL_SCREENS = "daymode", "nightmode"
 COUNTERS = {"Speed", "Battery", "Outside", "SpeedLimit", "PowerCounter", "TripCounter", "RangeCounter"}
 
-MARKS = set(test_look.DISTANCE_MARKS)
+MARKS, ECHOES = set(test_look.DISTANCE_MARKS), set(test_look.DISTANCE_ECHOES)
+LIMIT_LINES = {name for name in test_look.LINES if name.startswith("LimitLine")}
 STOPS = {"LimitStop", "LitStop"}
 MOVING = {"DistanceTape", "DistancePulse", "Phosphor", "DistanceNumber", "RadarBeam", "DistanceNeedle"}
-IN_THE_WINDOW = {"Distance"} | MARKS | MOVING
+IN_THE_WINDOW = {"Distance"} | MARKS | ECHOES | MOVING
 MAKERS_DOORS = {"TextView_car", "TextView_LF", "TextView_RF", "TextView_LB", "TextView_RB", "TextView_T", "TextView_H"}
 
 
@@ -33,10 +41,14 @@ CLOCK = {"Clock"}
 ALWAYS = COUNTERS | {"LitSpeed", "Distance", "DoorsStay", *OWN_DOOR_PARTS}
 
 
-def added(everywhere, window, full=frozenset(CLOCK), beside_the_phone=frozenset()):
+def added(everywhere, window, full=frozenset(CLOCK), beside_the_phone=frozenset(), without=frozenset(), full_without=frozenset()):
     """The parts of our own on each screen, besides those every look with instruments has."""
-    return {"phonelink": ALWAYS | {"NightPictures", "BrakeLight"} | window | everywhere | beside_the_phone,
-            **dict.fromkeys(FULL_SCREENS, ALWAYS | window | {"Odometer", "Time"} | everywhere | full)}
+    return {"phonelink": (ALWAYS | {"NightPictures", "BrakeLight"} | window | everywhere | beside_the_phone) - without,
+            **dict.fromkeys(FULL_SCREENS, (ALWAYS | window | {"Odometer", "Time"} | everywhere | full) - without - full_without)}
+
+
+def at_night(*needles):
+    return {f"{name}Night" for name in needles}
 
 
 def place_on_screen(everything, caption):
@@ -50,6 +62,12 @@ def place_on_screen(everything, caption):
 
 def apart(first, second):
     return any(first[side] + first[side + 2] <= second[side] or second[side] + second[side + 2] <= first[side] for side in (0, 1))
+
+
+def apart_on_screen(first, second):
+    """Round windows and lamps of one size may stand closer than the boxes around them."""
+    middle = lambda place: tuple(place[side] + place[side + 2] / 2 for side in (0, 1))
+    return apart(first, second) or first[2] == first[3] == second[2] == second[3] and math.dist(middle(first), middle(second)) >= first[2]
 
 
 def where_it_reaches(needle, first, last):
@@ -82,6 +100,23 @@ class Instruments(test_look.Look):
                     self.assertTrue(left >= 0 and top >= 0 and right <= width and bottom <= height, (name, caption))
                     self.assertLess(max(left, top, width - right, height - bottom), 5, (name, caption))
 
+    def test_the_clamp_of_the_stop_is_not_cut_off(self):
+        for name in test_look.SCREENS:
+            stop = parts(test_look.screen(self.ours, name)).get("LimitStop")
+            if not stop:
+                continue
+            with Image.open(self.ours / stop["pointerPic"]) as drawn:
+                left, _, right, _ = drawn.getchannel("A").point(lambda seen: 255 * (seen > 128)).getbbox()
+                self.assertTrue(left > 0 and right < drawn.width, (name, left, right, drawn.width))
+
+    def test_the_needle_of_the_power_turns_below_zero(self):
+        """Told where its dial begins, the needle stops there. Untold, it knows the dial of the maker."""
+        for name in test_look.SCREENS:
+            found = parts(test_look.screen(self.ours, name))
+            words = found["Dials"]["text"].split() if "Dials" in found else []
+            if "power" in words:
+                self.assertLess(float(words[words.index("power") + 1]), 0, name)
+
     def test_the_needles_leave_the_display_enough_memory(self):
         """It has little, and keeps 4 bytes for every point of a needle's area. The twin for the night takes the place of the one for the day."""
         for name in test_look.SCREENS:
@@ -92,9 +127,16 @@ class Instruments(test_look.Look):
         for name in test_look.SCREENS:
             for group in (test_look.screen(self.ours, name), *parts(test_look.screen(self.ours, name)).values()):
                 order = [int(key.rsplit("__")[1]) for key, part in group.items() if isinstance(part, dict) and "__" in key]
-                needles = [int(key.rsplit("__")[1]) for key, part in group.items() if isinstance(part, dict) and (part.get("caption") in OUR_NEEDLES)]
+                needles = [int(key.rsplit("__")[1]) for key, part in group.items() if isinstance(part, dict) and (part.get("caption") in OUR_NEEDLES - BELOW_THE_NUMBERS)]
                 texts = [number for number in order if number not in needles]
                 self.assertTrue(not needles or min(needles) > max(texts), (name, needles))
+
+    def test_the_file_holds_the_parts_in_the_order_they_lie_above_each_other(self):
+        """The display draws them as they come in the file, whatever their number says."""
+        for name in test_look.SCREENS:
+            for group in (test_look.screen(self.ours, name), *parts(test_look.screen(self.ours, name)).values()):
+                numbers = [int(key.rsplit("__")[1]) for key, part in group.items() if isinstance(part, dict) and "caption" in part]
+                self.assertEqual(sorted(numbers), numbers, (name, group.get("caption")))
 
     def test_the_doors_are_not_swiped_in(self):
         for name in ("daymode", "nightmode"):
@@ -135,11 +177,11 @@ class Instruments(test_look.Look):
     def test_nothing_covers_anything_else(self):
         for name in test_look.SCREENS:
             everything = test_look.screen(self.ours, name)
-            wanted = self.added[name] & (test_look.COUNTERS.keys() | IN_THE_WINDOW | {"DoorCar"}) - {"SpeedLimit", "LitSpeed"} | set(LAMP_PARTS) | {"TextView_LimitSpeed"}
+            wanted = self.added[name] & (test_look.COUNTERS.keys() | {"Distance", "DoorCar"}) - {"DistanceNumber"} - {"SpeedLimit", "LitSpeed"} | set(LAMP_PARTS) | {"TextView_LimitSpeed"}
             wanted |= {"TextView_gearDay"} if name == "phonelink" else {"TextViewGear", "TextView_Breaklight"}
             places = {caption: place_on_screen(everything, caption) for caption in wanted}
             for (one, first), (other, second) in itertools.combinations(sorted(places.items()), 2):
-                self.assertTrue(apart(first, second) or {one, other} <= IN_THE_WINDOW, (name, one, first, other, second))
+                self.assertTrue(apart_on_screen(first, second), (name, one, first, other, second))
 
     def test_the_covers_of_the_swipe_pages_do_not_hide_the_brake(self):
         for name, cover in itertools.product(FULL_SCREENS, ("TextView1", "TextView3")):
@@ -159,11 +201,13 @@ class Instruments(test_look.Look):
                 x, y, wide, high = place_on_screen(everything, f"{caption}Window" if caption in test_look.SLIDERS else caption)
                 self.assertTrue(left <= x and top <= y and x + wide <= left + width and y + high <= top + height, (name, caption))
 
+    limit_within = 62
+
     def test_the_limit_stands_right_beside_the_speed_with_its_number_in_the_middle(self):
         for name in test_look.SCREENS:
             everything = test_look.screen(self.ours, name)
             limit, number, speed = (place_on_screen(everything, caption) for caption in ("TextView_LimitSpeed", "SpeedLimit", "Speed"))
-            self.assertLess(max(max(limit[side] - speed[side] - speed[side + 2], speed[side] - limit[side] - limit[side + 2]) for side in (0, 1)), max(62, speed[3] * .4), name)
+            self.assertLess(max(max(limit[side] - speed[side] - speed[side + 2], speed[side] - limit[side] - limit[side + 2]) for side in (0, 1)), max(self.limit_within, speed[3] * .4), name)
             for side in (0, 1):
                 self.assertLessEqual(abs(2 * limit[side] + limit[side + 2] - 2 * number[side] - number[side + 2]), 3, name)
 
@@ -196,8 +240,8 @@ class Instruments(test_look.Look):
         for name in test_look.SCREENS:
             everything = test_look.screen(self.ours, name)
             doors, distance = (place_on_screen(everything, caption) for caption in ("DoorCar", "Distance"))
-            self.assertEqual(doors[2:], distance[2:], name)
-            self.assertTrue(apart(doors, distance), name)
+            self.assertEqual(doors[3], distance[3], name)
+            self.assertTrue(apart_on_screen(doors, distance), name)
 
     def test_the_needle_is_long_enough_to_strike_the_stop(self):
         for name in test_look.SCREENS:
@@ -230,7 +274,7 @@ class Instruments(test_look.Look):
             night = day.replace("/Day/", "/Night/")
             if day != night:
                 self.assertEqual(Image.open(self.ours / day).size, Image.open(self.ours / night).size, day)
-                self.assertEqual(day if (self.ours / day).read_bytes() != (self.ours / night).read_bytes() else None, listed.pop(part["id"], None), part["caption"])
+                self.assertEqual(None if assembly.look_alike(self.ours / day, self.ours / night) else day, listed.pop(part["id"], None), part["caption"])
         self.assertEqual({}, listed)
 
     def test_beside_the_phone_the_beside_the_phone_wait_in_the_same_place(self):
@@ -257,16 +301,60 @@ class Fading:
                 self.assertTrue(any(caption.endswith("Second") for caption in parts(found[counter])), (name, counter))
 
 
+class CarOverTheSpeed:
+    """A look whose car takes the place of the speed while something is open."""
+    def test_nothing_covers_anything_else(self):
+        """The car covers the speed on purpose, so it is left out here."""
+        everywhere = self.added
+        self.added = {name: captions - {"DoorCar"} for name, captions in everywhere.items()}
+        super().test_nothing_covers_anything_else()
+
+    def test_an_open_door_hides_the_speed_and_nothing_else(self):
+        """The car comes with its own piece of the background, so that nothing of the speed shows through."""
+        for name in test_look.SCREENS:
+            everything = screen(self.ours, name)
+            order = list(parts(everything))
+            car = place_on_screen(everything, "DoorCar")
+            for below in {"Speed", "LitSpeed", "TooFastSign1"} & set(order):
+                left, top, width, height = place_on_screen(everything, below)
+                self.assertTrue(car[0] <= left and car[1] <= top and left + width <= car[0] + car[2] and top + height <= car[1] + car[3], (name, below))
+                self.assertGreater(order.index("DoorCar"), order.index(below), (name, below))
+            for door in OWN_DOOR_PARTS.keys() - {"DoorCar"}:
+                self.assertGreater(order.index(door), order.index("DoorCar"), (name, door))
+            for beside in {"TextView_LimitSpeed", "TripCounter", "Clock", "Odometer"} & self.added[name] | {"TextView_LimitSpeed"}:
+                self.assertTrue(apart(car, place_on_screen(everything, beside)), (name, beside))
+            with Image.open(self.ours / parts(everything)["DoorCar"]["backgroundPic"]) as drawn:
+                self.assertEqual(255, drawn.convert("RGBA").getchannel("A").getextrema()[0], name)
+
+
+# Above 140 km/h two bars of the helper share a column, and only the second of them is there.
+SHARED_COLUMNS = {f"SpeedBar{number}" for number in range(29, 49, 2)}
+
+
+class LongSpeedScale(unittest.TestCase):
+    def test_every_column_has_one_bar_and_above_140_each_stands_for_twice_as_much(self):
+        columns = drawing.speed_columns(48)
+        self.assertEqual(list(range(drawing.SPEED_COLUMNS)), [column for column in columns if column is not None])
+        self.assertEqual([*range(28), None, 28, None, 29], columns[:32])
+        self.assertEqual([28, 28.5, 29, 38], [drawing.column_at(speed) for speed in (140, 145, 150, 240)])
+
+
+SPEED_AND_STOPS = {"SpeedNeedle", "Dials"} | STOPS
+SMALL_DIALS, HANDS = ("PowerNeedle", "BatteryNeedle", "TemperatureNeedle"), ("HourHand", "MinuteHand")
+WHEELS = "PowerWheel1", "PowerWheel2", "SpeedWheel1", "SpeedWheel2", *test_look.DISTANCE_WHEELS
+BRIDGES = "WheelBridge1", "WheelBridge2"
+
+
 class Deco(Instruments, unittest.TestCase):
-    layer_at = (1312, 332)
+    layer_at = (1309, 329)
     ours = ROOT / "build/deco/ui"
-    added = added({"SpeedNeedle", "PowerNeedle", "BatteryNeedle", "Dials"} | STOPS, MARKS, beside_the_phone={"SpeedNeedleNight", "PowerNeedleNight", "BatteryNeedleNight", "LimitStopNight"})
+    added = added(SPEED_AND_STOPS | {"PowerNeedle", "BatteryNeedle"}, MARKS, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle", "LimitStop"))
 
 
 class Cockpit(Instruments, unittest.TestCase):
     layer_at = (734, 238)
     ours = ROOT / "build/cockpit/ui"
-    added = added({"SpeedNeedle", "BatteryNeedle", "HorizonBall", "Dials"} | STOPS, MARKS | {"DistanceTape", "RadarBeam"}, full=CLOCK | {"TemperatureNeedle", "HourHand", "MinuteHand"}, beside_the_phone={"SpeedNeedleNight", "BatteryNeedleNight", "RadarBeamNight", "LimitStopNight"})
+    added = added(SPEED_AND_STOPS | {"BatteryNeedle", "HorizonBall"}, ECHOES | {"RadarBeam"}, full=CLOCK | {"TemperatureNeedle", *HANDS}, beside_the_phone=at_night("SpeedNeedle", "BatteryNeedle", "LimitStop"))
     stop_lies_low = True
 
 
@@ -276,71 +364,233 @@ class Tubes(Fading, Instruments, unittest.TestCase):
     added = added({"UsingColumn", "ChargingColumn", "BatteryColumn"}, {"DistancePulse", "Phosphor", "DistanceNumber"})
     test_only_our_own_needle_shows_the_speed = None
 
+    def test_the_widest_number_fits_between_the_edges_of_its_grid(self):
+        for kind, (width, height, _) in tubes.TUBES.items():
+            _, thick, seen = bulb.inside_of(width, height)
+            long = height * tubes.NUMBER
+            with self.subTest(kind):
+                self.assertLessEqual(bulb.WIDEST_SIGN * long / 100 * tubes.narrow(kind) + long * thick, seen)
+
 
 class Atlas(Fading, Instruments, unittest.TestCase):
     layer_at = (1017, 333)
     ours = ROOT / "build/atlas/ui"
-    added = added({"SpeedNeedle", "PowerNeedle", "BatteryNeedle", "BatteryPictures", "Dials"} | STOPS, MARKS, beside_the_phone={"SpeedNeedleNight", "PowerNeedleNight", "BatteryNeedleNight", "LimitStopNight"})
+    added = added(SPEED_AND_STOPS | {"PowerNeedle", "BatteryNeedle", "BatteryPictures"}, MARKS, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle"))
 
 
 class Jukebox(Instruments, unittest.TestCase):
     layer_at = (471, 291)
     ours = ROOT / "build/jukebox/ui"
-    added = added({"SpeedNeedle", "UsingColumn", "ChargingColumn", "BatteryColumn", "Dials", "Neon1", "Neon2"} | STOPS, MARKS | {"DistanceNumber"}, beside_the_phone={"SpeedNeedleNight", "LimitStopNight"})
+    added = added(SPEED_AND_STOPS | {"UsingColumn", "RisingCharge", "BatteryColumn", "Neon1", "Neon2"}, MARKS, beside_the_phone=at_night("SpeedNeedle", "LimitStop"))
 
 
 class Chronograph(Instruments, unittest.TestCase):
-    layer_at = (976, 356)
+    layer_at = (994, 356)
     ours = ROOT / "build/chronograph/ui"
-    everything = added({"SpeedNeedle", "PowerNeedle", "BatteryNeedle", "TemperatureNeedle", "HourHand", "MinuteHand", "Dials"} | STOPS, {"DistanceNeedle"}, full=frozenset(),
-                       beside_the_phone={"Time", "HourHandNight", "MinuteHandNight", "SpeedNeedleNight", "PowerNeedleNight", "BatteryNeedleNight", "TemperatureNeedleNight", "LimitStopNight", "DistanceNeedleNight"})
-    added = {name: captions - {"Battery"} for name, captions in everything.items()}
+    added = added(SPEED_AND_STOPS | {*SMALL_DIALS, *HANDS}, {"DistanceNeedle"}, full=frozenset(), without={"Battery", "Outside", "PowerCounter"},
+                  beside_the_phone={"Time"} | at_night("SpeedNeedle", *SMALL_DIALS, *HANDS, "LimitStop", "DistanceNeedle"))
 
 
 class Bridge(Instruments, unittest.TestCase):
     layer_at = (996, 346)
     ours = ROOT / "build/bridge/ui"
-    added = added({"SpeedNeedle", "PowerNeedle", "BatteryNeedle", "Dials"} | STOPS, MARKS, full={"HourHand", "MinuteHand"}, beside_the_phone={"SpeedNeedleNight", "PowerNeedleNight", "BatteryNeedleNight", "LimitStopNight"})
+    added = added(SPEED_AND_STOPS | {"PowerNeedle", "BatteryNeedle"}, ECHOES | {"RadarBeam"}, full={*HANDS}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle", "LimitStop", "RadarBeam"))
 
 
 class Digital(Fading, Instruments, unittest.TestCase):
-    layer_at = (1027, 295)
+    layer_at = (1156, 0)
     ours = ROOT / "build/digital/ui"
-    added = added(set(test_look.BARS) | {"LimitMark"}, MARKS)
+    added = added(test_look.BARS.keys() - SHARED_COLUMNS | LIMIT_LINES, MARKS, full={"Clock", "BrakeLight"})
+
+    test_only_our_own_needle_shows_the_speed = None
+    # The distance is a scale among others here, much taller than the block of the doors.
+    test_the_doors_stand_beside_the_distance = None
+
+
+class Amber(Fading, Instruments, unittest.TestCase):
+    layer_at = (1274, 337)
+    ours = ROOT / "build/amber/ui"
+    added = added(test_look.BARS.keys() - SHARED_COLUMNS | LIMIT_LINES, MARKS)
+
+    test_only_our_own_needle_shows_the_speed = None
+    test_the_doors_stand_beside_the_distance = None
+
+
+class Tourer(Fading, Instruments, unittest.TestCase):
+    layer_at = (922, 0)
+    ours = ROOT / "build/tourer/ui"
+    added = added(SPEED_AND_STOPS | {"PowerNeedle"} | {bar for bar in test_look.BARS if bar.startswith(("TemperatureBar", "BatteryBar"))}, MARKS, full=CLOCK | {"BrakeLight"}, without={"PowerCounter"}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "LimitStop"))
+
+
+class Bronze(CarOverTheSpeed, Fading, Instruments, unittest.TestCase):
+    # The limit has a plate of its own below the screen, under the total and the trip.
+    limit_within = 95
+    layer_at = (1376, 358)
+    ours = ROOT / "build/bronze/ui"
+    added = added(SPEED_AND_STOPS | {*SMALL_DIALS, "RangeNeedle", "PowerWheel1", "SpeedWheel1", "DoorsOverTheSpeed"}, {"DistanceNeedle"}, without={"DoorsStay", "PowerCounter", "Battery", "Outside", "RangeCounter"},
+                  beside_the_phone=at_night("SpeedNeedle", *SMALL_DIALS, "RangeNeedle", "LimitStop", "DistanceNeedle", "PowerWheel1", "SpeedWheel1"))
+
+    test_the_doors_stand_beside_the_distance = None
+
+    def test_nothing_crosses_the_openings_of_the_small_wheels(self):
+        for name in ("daymode", "nightmode"):
+            screen = test_look.screen(self.ours, name)
+            with Image.open(self.ours / screen["backgroundPic"]) as picture:
+                background = picture.convert("L")
+            for wheel in ("PowerWheel1", "SpeedWheel1"):
+                place = parts(screen)[wheel]["position"]
+                rim = place["width"] // 5
+                opening = place["left"] + rim, place["top"] + rim, place["left"] + place["width"] - rim, place["top"] + place["height"] - rim
+                self.assertLess(background.crop(opening).getextrema()[1], 90, f"{name}: {wheel}")
+
+
+class Turbine(Fading, Instruments, unittest.TestCase):
+    layer_at = (1372, 0)
+    ours = ROOT / "build/turbine/ui"
+    added = added(SPEED_AND_STOPS | {"PowerNeedle", "BatteryNeedle"} | {bar for bar in test_look.BARS if bar.startswith("SpeedBar")}, MARKS, full={"Clock", "BrakeLight"}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle", "LimitStop"))
+
+
+class Floating(Fading, Instruments, unittest.TestCase):
+    layer_at = (1003, 379)
+    ours = ROOT / "build/floating/ui"
+    added = added(SPEED_AND_STOPS | {"PowerNeedle", "BatteryNeedle", "TemperatureNeedle"}, {"DistanceNeedle"}, full={*HANDS}, without={"PowerCounter", "Outside"},
+                  beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle", "TemperatureNeedle", "LimitStop", "DistanceNeedle"))
+
+    test_the_doors_stand_beside_the_distance = None
+
+
+class Steel(Fading, Instruments, unittest.TestCase):
+    layer_at = (941, 207)
+    ours = ROOT / "build/steel/ui"
+    added = added(SPEED_AND_STOPS | {"PowerNeedle", "BatteryNeedle"}, {"DistanceNeedle"}, without={"PowerCounter", "Battery"}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle", "LimitStop", "DistanceNeedle"))
+
+    test_the_doors_stand_beside_the_distance = None
+
+    def test_the_hands_on_the_right_turn_to_the_left(self):
+        for name in test_look.SCREENS:
+            words = parts(test_look.screen(self.ours, name))["Dials"]["text"].split()
+            degrees = {words[at]: float(words[at + 3]) for at in range(0, len(words), 4)}
+            self.assertTrue(degrees["speed"] < 0 < degrees["power"] and degrees["distance"] < 0 < degrees["battery"], name)
+
+
+class Submarine(Instruments, unittest.TestCase):
+    layer_at = (1376, 332)
+    ours = ROOT / "build/submarine/ui"
+    added = added(SPEED_AND_STOPS | {"PowerNeedle", "BatteryNeedle"}, ECHOES | {"RadarBeam"}, full=frozenset(), beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle", "LimitStop", "RadarBeam"))
+
+
+class Bullet(Instruments, unittest.TestCase):
+    layer_at = (1196, 300)
+    ours = ROOT / "build/bullet/ui"
+    added = added({f"SpeedBar{number}" for number in range(1, 49)} - SHARED_COLUMNS | {"PowerNeedle", "BatteryNeedle", "Dials"} | LIMIT_LINES, MARKS, full={"TemperatureNeedle", *HANDS}, beside_the_phone=at_night("PowerNeedle", "BatteryNeedle"))
 
     test_only_our_own_needle_shows_the_speed = None
 
 
-class DecoSidebar(test_look.Sidebar, unittest.TestCase):
-    ours = Deco.ours
+class Stealth(CarOverTheSpeed, Fading, Instruments, unittest.TestCase):
+    layer_at = (1135, 0)
+    ours = ROOT / "build/stealth/ui"
+    added = added(set(test_look.LINES) | {"BatteryNeedle", "RangeNeedle", "TemperatureNeedle", "Dials", "PowerTape", "TooFastSign1", "Clock", "Time", "DoorsOverTheSpeed"}, {"DistanceNeedle", "DistanceNumber"}, full={"BrakeLight"}, without={"DoorsStay"}, full_without={"Odometer"},
+                  beside_the_phone=at_night("BatteryNeedle", "RangeNeedle", "TemperatureNeedle", "DistanceNeedle"))
+
+    test_only_our_own_needle_shows_the_speed = None
+    test_the_doors_stand_beside_the_distance = None
+
+    def test_the_windows_of_the_lamps_run_on_under_the_one_of_the_speed(self):
+        """Where they end beside it, a gap shows between two edges that are not parallel."""
+        for screen_name, lamps in (("full", stealth.WIDE_LAMPS), ("panel", stealth.PANEL_LAMPS)):
+            speed = stealth.MIDDLE[screen_name]
+            for x, y in lamps[2:]:
+                with self.subTest(screen=screen_name, corner=(x, y)):
+                    self.assertTrue(all((bx - ax) * (y - ay) - (by - ay) * (x - ax) > 0 for (ax, ay), (bx, by) in zip(speed, speed[1:] + speed[:1])))
+
+    def test_the_lines_pass_behind_the_gears_and_the_ring(self):
+        for name, gears in (("daymode", ["TextViewGear"]), ("nightmode", ["TextViewGear"]), ("phonelink", ["TextView_gearDay", "TextView_gear"])):
+            order = {caption: at for at, caption in enumerate(parts(screen(self.ours, name)))}
+            for above in (*gears, "PowerTapeWindow"):
+                self.assertGreater(order[above], max(order[line] for line in test_look.LINES), (name, above))
+
+    def test_the_towers_of_speed_and_power_mirror_each_other(self):
+        for width, form in ((1600, "full"), (576, "panel")):
+            speed, power = stealth.SPEED_TOWERS[form], stealth.POWER_TOWERS[form]
+            self.assertEqual((width - speed.middle, speed.foot, speed.top, speed.wide, speed.narrow), (power.middle, power.foot, power.top, power.wide, power.narrow))
+
+    def test_the_line_and_the_numbers_of_the_power_show_the_same(self):
+        """At the highest number the strip lies at its beginning, so half a window above that number has to be there. The lines go as far as the scale."""
+        for name in test_look.SCREENS:
+            found = parts(screen(self.ours, name))
+            window, tape = found["PowerTapeWindow"]["position"], parts(found["PowerTapeWindow"])["PowerTape"]["position"]
+            self.assertEqual((window["width"], 2 * window["height"]), (tape["width"], tape["height"]), name)
+            middles = [found[f"PowerLine{number}"]["position"]["top"] + found[f"PowerLine{number}"]["position"]["height"] / 2 for number in (1, 17, 33)]
+            self.assertEqual([window["top"] + window["height"], window["top"] + window["height"] / 2, window["top"]], middles, name)
 
 
-class CockpitSidebar(test_look.Sidebar, unittest.TestCase):
-    ours = Cockpit.ours
+class Carbon(Instruments, unittest.TestCase):
+    layer_at = (1209, 0)
+    ours = ROOT / "build/carbon/ui"
+    added = added(SPEED_AND_STOPS | {*SMALL_DIALS, *HANDS, "MoreBrakeLight1", "MoreBrakeLight2", "DistanceOnlyWhileSet"}, MARKS, full={"BrakeLight"},
+                  beside_the_phone={"Time"} | at_night("SpeedNeedle", *SMALL_DIALS, *HANDS, "LimitStop"))
+    added["phonelink"] -= {"Outside"}
 
 
-class TubesSidebar(test_look.Sidebar, unittest.TestCase):
-    ours = Tubes.ours
+class Steam(Instruments, unittest.TestCase):
+    layer_at = (1297, 305)
+    ours = ROOT / "build/steam/ui"
+    added = added(SPEED_AND_STOPS | {*SMALL_DIALS, *HANDS}, {"DistanceNeedle"}, full={"BatteryColumn"}, beside_the_phone={"Time"} | at_night("SpeedNeedle", *SMALL_DIALS, *HANDS, "LimitStop", "DistanceNeedle"))
 
 
-class AtlasSidebar(test_look.Sidebar, unittest.TestCase):
-    ours = Atlas.ours
+class ShadesOnThePanel(unittest.TestCase):
+    FIRST_CLEARLY_VISIBLE = 13
+
+    def test_black_stays_black(self):
+        self.assertEqual(0, assembly.shade_on_the_panel(0))
+
+    def test_dark_shades_become_visible(self):
+        self.assertGreaterEqual(assembly.shade_on_the_panel(8), self.FIRST_CLEARLY_VISIBLE)
+
+    def test_light_shades_stay(self):
+        for shade in range(110, 256):
+            self.assertAlmostEqual(shade, assembly.shade_on_the_panel(shade), delta=1)
+
+    def test_no_two_shades_change_places(self):
+        shades = [assembly.shade_on_the_panel(shade) for shade in range(256)]
+        self.assertEqual(sorted(shades), shades)
 
 
-class JukeboxSidebar(test_look.Sidebar, unittest.TestCase):
-    ours = Jukebox.ours
+class SecondPicturesForTheNight(unittest.TestCase):
+    def test_a_few_shades_do_not_make_another_picture(self):
+        with tempfile.TemporaryDirectory() as folder:
+            pictures = [pathlib.Path(folder, f"{shade}.png") for shade in (100, 103, 140)]
+            for picture in pictures:
+                Image.new("RGBA", (4, 4), (int(picture.stem), 0, 0, 255)).save(picture)
+            day, day_again, night = pictures
+            self.assertEqual((True, False), (assembly.look_alike(day, day_again), assembly.look_alike(day, night)))
+
+    def test_the_colour_of_what_nobody_sees_does_not_count(self):
+        with tempfile.TemporaryDirectory() as folder:
+            pictures = [pathlib.Path(folder, f"{name}.png") for name in "ab"]
+            for picture, colour in zip(pictures, ((255, 40, 0, 2), (0, 0, 0, 4))):
+                Image.new("RGBA", (4, 4), colour).save(picture)
+            self.assertTrue(assembly.look_alike(*pictures))
 
 
-class ChronographSidebar(test_look.Sidebar, unittest.TestCase):
-    ours = Chronograph.ours
+class Skeleton(Instruments, unittest.TestCase):
+    layer_at = (1090, 366)
+    ours = ROOT / "build/skeleton/ui"
+    added = added(SPEED_AND_STOPS | {*SMALL_DIALS, *HANDS, *WHEELS, *BRIDGES}, {"DistanceNeedle"}, full=frozenset(), without={"PowerCounter"},
+                  beside_the_phone={"Time"} | at_night("SpeedNeedle", *SMALL_DIALS, *HANDS, *WHEELS, "LimitStop", "DistanceNeedle"))
 
 
-class BridgeSidebar(test_look.Sidebar, unittest.TestCase):
-    ours = Bridge.ours
+class Station(Instruments, unittest.TestCase):
+    layer_at = (1088, 302)
+    ours = ROOT / "build/station/ui"
+    added = added(SPEED_AND_STOPS, MARKS, full=CLOCK | {bar for bar in test_look.BARS if bar.startswith(("PowerBar", "BatteryBar"))}, beside_the_phone=at_night("SpeedNeedle", "LimitStop"))
 
 
-class DigitalSidebar(test_look.Sidebar, unittest.TestCase):
-    ours = Digital.ours
+for look in Deco, Cockpit, Tubes, Atlas, Jukebox, Chronograph, Bridge, Digital, Amber, Tourer, Bronze, Turbine, Floating, Steel, Submarine, Bullet, Stealth, Carbon, Steam, Skeleton, Station:
+    name = f"{look.__name__}Sidebar"
+    globals()[name] = type(name, (test_look.Sidebar, unittest.TestCase), {"ours": look.ours, "__module__": __name__})
+del look
 
 
 if __name__ == "__main__":

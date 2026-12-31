@@ -41,12 +41,17 @@ class Package(unittest.TestCase):
             self.assertNotRegex(data, rb"[\\/]Users[\\/]", name)
 
     def test_everything_the_settings_name_is_there(self):
-        for name in ("EasyUI.cfg", *(f"looks/{look}.cfg" for look in package.INCLUDED)):
+        for name in ("EasyUI.cfg", *(name for name in self.files if name.startswith("looks/"))):
             settings = json.loads(self.files[name])
             self.assertIn(settings["startupLibPath"].removeprefix(f"{STICK}/"), self.files)
             own = settings["ownScreens"].removeprefix(f"{STICK}/")
-            for needed in ("theme.png", "theme_in_use.png", "more.png", "navibar.changes"):
+            for needed in ("theme.png", "theme_in_use.png", "more.png", "back.png", "cars.png", "cars_in_use.png", "navibar.changes"):
                 self.assertIn(own + needed, self.files, name)
+
+    def test_every_look_with_dials_belongs_to_a_group(self):
+        """The first page would get too long otherwise."""
+        alone = {name for name in self.files if name.startswith("looks/") and "group" not in json.loads(self.files[name])}
+        self.assertEqual({"looks/original.cfg", "looks/random.cfg"}, alone)
 
     def test_the_battery_file_and_the_examples_can_be_read(self):
         library = ctypes.CDLL(str(test_correct.LIBRARY))

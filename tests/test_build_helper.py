@@ -6,7 +6,7 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
-from build_helper import MEMORY, SETTINGS, STICK, built_looks, own_screens_of, settings_starting_from
+from build_helper import MEMORY, SETTINGS, STICK, built_looks, own_screens_of, settings_of, settings_starting_from
 
 CAPTURED = pathlib.Path(__file__).resolve().parent.parent / "captures" / "2026-12-26_first" / "res" / "etc" / "EasyUI.cfg"
 
@@ -20,6 +20,13 @@ class Settings(unittest.TestCase):
         for folder, own in ((STICK, "/mnt/usb1/screens/plain/"), (MEMORY, "/mnt/usb1/trial/screens/plain/")):
             self.assertEqual({**SETTINGS, "startupLibPath": f"{folder}/starter.so", "resPath": "/tmp/screens/", "ownScreens": own}, json.loads(settings_starting_from(folder, "plain")))
             self.assertEqual(own, own_screens_of("plain", folder))
+
+    def test_every_group_gets_an_entry_random(self):
+        """They show the same tile and the same sidebar, so they share a folder."""
+        files = {name: json.loads(text) for name, text in settings_of(["cockpit", "original", "random", "vintage"], STICK)}
+        self.assertEqual({"cockpit": "vehicles", "original": None, "random": None, "vintage": "cars", "random_cars": "cars", "random_vehicles": "vehicles", "random_fantasy": "fantasy"},
+                         {name: settings.get("group") for name, settings in files.items()})
+        self.assertEqual({"/mnt/usb1/screens/random/"}, {settings["ownScreens"] for name, settings in files.items() if name.startswith("random")})
 
     def test_offers_only_looks_with_a_tile(self):
         with tempfile.TemporaryDirectory() as folder:

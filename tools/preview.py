@@ -14,11 +14,6 @@ from layout import unpack
 CENTRE, RIGHT, MIDDLE = 1, 2, 4
 
 
-def number_of(key):
-    """The display draws parts in the order of the number at the end of their key."""
-    return int(key.rsplit("__")[1])
-
-
 class Preview:
     def __init__(self, ui, font, values):
         self.ui, self.font, self.values = pathlib.Path(ui), str(font), values
@@ -51,8 +46,9 @@ class Preview:
             self.needle(own, part, value.get("angle", 0))
         if value.get("text", part.get("text")):
             self.text(own, part, str(value.get("text", part.get("text"))), value.get("colour"))
-        for key in sorted((key for key, child in part.items() if isinstance(child, dict) and "caption" in child), key=number_of):
-            self.part(own, part[key], 0, 0)
+        for child in part.values():
+            if isinstance(child, dict) and "caption" in child:
+                self.part(own, child, 0, 0)
         if value.get("alpha", 255) < 255:
             own.putalpha(own.getchannel("A").point(lambda strength: strength * value["alpha"] // 255))
         canvas.paste(Image.alpha_composite(canvas.crop((left, top, left + own.width, top + own.height)), own), (left, top))

@@ -7,12 +7,13 @@ DRAWN_FOR, ARM = 192, "M-1.2 -190H7.2L4.6 -162Q3 -159.5 1.4 -162L.2 -166Z"
 
 
 # In km/h, above the highest limit the helper takes for one.
-HIGHEST_STOP = 154
+HIGHEST_STOP = 155
+LIMIT_LINES = range(5, HIGHEST_STOP + 1, 5)
 
 
 def stop_size(radius):
     """How far the stop reaches from the hub, and half its width."""
-    return round(radius * 1.08), round(radius * .1)
+    return round(radius * 1.08), round(radius * .145)
 
 
 def stop(radius, clamp, colour):
@@ -40,6 +41,11 @@ def red_number(number, box):
             f'<feFlood x="{left + edge:.2f}" y="{top + edge:.2f}" width="{width - 2 * edge:.2f}" height="{height - 2 * edge:.2f}" flood-color="#ff2a16"/><feGaussianBlur x="{left:.2f}" y="{top:.2f}" width="{width}" height="{height}" stdDeviation="{edge / 2:.2f}"/><feComposite in2="far" operator="in" result="glow"/>'
             '<feFlood flood-color="#ff7257"/><feComposite in2="shape" operator="in" result="core"/><feMerge><feMergeNode in="glow"/><feMergeNode in="glow"/><feMergeNode in="core"/></feMerge></filter></defs>'
             f'<g filter="url(#red_light)">{number}</g>')
+
+
+def red_ink(number):
+    """On something light a glow would wash the number out, so there it changes its colour only."""
+    return f'<defs><filter id="red_ink"><feFlood flood-color="#c4060e"/><feComposite in2="SourceAlpha" operator="in"/></filter></defs><g filter="url(#red_ink)">{number}</g>'
 
 
 def red_wheel(width, height, count):
