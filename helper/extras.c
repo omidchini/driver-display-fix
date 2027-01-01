@@ -5,7 +5,7 @@
 #include <string.h>
 
 enum { DISTANCE_OVER_THE_SPEED = 50100, TRIP, TIME, TEMPERATURE, POWER, CHARGING, ROAD, HORIZON, DOORS_STAY = 50109, DOOR_CAR, BRAKE_LIGHT, SECOND_COLOUR, DISTANCE_ONLY_WHILE_SET = 50115, SECOND_BRAKE_LIGHT, THIRD_BRAKE_LIGHT, TOO_FAST_SIGN, READY = 50120, BATTERY_LOW = 50134, FROST, MUCH_POWER, DISTANCE = 50147, DOORS_OVER_THE_SPEED, NEUTRAL_SIGN, STANDING_IN_NEUTRAL, FIRST_DISTANCE_MARK = 50151, FIRST_DISTANCE_ECHO = 50191, SPEED_WINDOW = 110115, LIMIT_WINDOW = 110118, NUMBER_WINDOW = 110120, LIT_SPEED_WINDOW };
-enum { DIALS = 50121, HORIZON_BALL, USING_COLUMN, CHARGING_COLUMN, BATTERY_COLUMN, DISTANCE_TAPE, DISTANCE_PULSE, PHOSPHOR, BATTERY_PICTURES, POWER_BALL, RISING_CHARGE, POWER_TAPE, SLIDER_WINDOW_OF_ITS_PART = 110131 - HORIZON_BALL };
+enum { DIALS = 50121, HORIZON_BALL, USING_COLUMN, CHARGING_COLUMN, BATTERY_COLUMN, DISTANCE_TAPE, DISTANCE_PULSE, PHOSPHOR, BATTERY_PICTURES, POWER_BALL, RISING_CHARGE, POWER_TAPE, SPEED_TAPE, BATTERY_TAPE = 50137, SLIDER_WINDOW_OF_ITS_PART = 110131 - HORIZON_BALL };
 
 enum {
     CAR_HOLDS_VALUES = 0,
@@ -194,6 +194,8 @@ bool find_extras(struct extras *extras, const struct maker *maker, void *screen)
     any |= find_slider(&extras->power_ball, maker, screen, POWER_BALL);
     any |= find_slider(&extras->rising_charge, maker, screen, RISING_CHARGE);
     any |= find_slider(&extras->power_tape, maker, screen, POWER_TAPE);
+    any |= find_slider(&extras->speed_tape, maker, screen, SPEED_TAPE);
+    any |= find_slider(&extras->battery_tape, maker, screen, BATTERY_TAPE);
     any |= find_bars(&extras->speed_bars, &SPEED_BARS, maker, screen);
     any |= find_bars(&extras->power_bars, &POWER_BARS, maker, screen);
     any |= find_bars(&extras->battery_bars, &BATTERY_BARS, maker, screen);
@@ -329,6 +331,8 @@ static void show_sliders(struct extras *extras, const struct maker *maker, const
     slide(maker, &extras->power_ball, share_of(power, extras->power_needle.dial.lowest, extras->power_needle.dial.highest), gap, extras->running);
     slide(maker, &extras->battery_column, share_of(car[CAR_BATTERY], 0, 100), gap, extras->running);
     slide(maker, &extras->power_tape, 1 - share_of(power, -HIGHEST_POWER_NUMBER, HIGHEST_POWER_NUMBER), gap, extras->running);
+    slide(maker, &extras->speed_tape, 1 - share_of(read_int(car + CAR_SPEED), SPEED_DIAL.lowest, SPEED_DIAL.highest), gap, extras->running);
+    slide(maker, &extras->battery_tape, 1 - share_of(car[CAR_BATTERY], 0, 100), gap, extras->running);
     show_one_picture(maker, &extras->battery_pictures, share_of(car[CAR_BATTERY], 0, 100));
 }
 

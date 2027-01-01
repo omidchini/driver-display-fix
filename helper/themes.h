@@ -5,8 +5,8 @@
 /* Where the interface looks for its screens, and where our own part of them lies. The interface does not know the second. */
 #define OWN_SCREENS "ownScreens"
 
-enum { MOST_THEMES = 40, TILES = 6, MAKERS_BUTTONS = 3, LONGEST_PATH = 512 };
-enum { NO_GROUP = -1, CARS, VEHICLES, FANTASY, GROUPS };
+enum { MOST_THEMES = 48, TILES = 6, MAKERS_BUTTONS = 3, LONGEST_PATH = 512 };
+enum { NO_GROUP = -1, OLD_SCHOOL, MODERN, VEHICLES, FANTASY, GROUPS };
 
 struct theme {
     char settings[LONGEST_PATH], picture[LONGEST_PATH];
@@ -36,7 +36,7 @@ bool read_setting(const char *settings, const char *name, char *value, size_t si
 /* Finds the looks in the folder looks, by name, whose screens bring a picture for their tile. */
 int find_themes(const char *folder, struct theme *themes);
 bool asks_for_random(const char *screens);
-/* Finds the screens of a look with dials of its own, never the same twice in a row, and only in the group the settings name. The file last keeps the seed and the look shown,
+/* Finds the screens of a look with dials of its own, each once before any comes back, and only in the group the settings name. The file last keeps the seed and the looks shown, the last one at the end,
  * because right after a start the display has no clock and may give the same chance each time. */
 bool pick_at_random(const char *folder, const char *last, uint32_t chance, char *screens, size_t size);
 void find_theme_picker(struct theme_picker *picker, const struct maker *maker, void *sidebar, const char *folder);

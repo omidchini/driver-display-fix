@@ -43,7 +43,7 @@ You need a Windows PC, an empty USB stick of up to 32 GB, and about 10 minutes.
 
 ## The looks
 
-Twenty-two looks, each inspired by the style of a time or a place and made from scratch, with no name, logo or picture of a car maker. **ORIGINAL** keeps the maker's look and only corrects the values. With **RANDOM**, the
+Twenty-six looks, each inspired by the style of a time or a place and made from scratch, with no name, logo or picture of a car maker. **ORIGINAL** keeps the maker's look and only corrects the values. With **RANDOM**, the
 display shows another look at every start: of all looks, or only of one group. The brass, leather, glass, wood and rust in most of them are calculated, with light that is followed ray by ray, and not photographed.
 
 **A watch without a back**
@@ -63,6 +63,10 @@ In every look, the speed limit stands close to the speed. From 5 km/h over the l
 ![Stealth, carbon, bronze, turbine, floating dial, turned steel, grand tourer, digital and amber, by day on the left and by night on the right](docs/cars.webp)
 
 In stealth and bronze, a small car takes the place of the speed while a door is open.
+
+**Not in the pictures yet**
+
+Four more: a car of 1937 with turned metal and red lacquer, a dashboard of 1960 under one glass dome, numbers on turning drums from the 1970s, and a hi-fi amplifier with lit meters.
 
 **Stars and machines**
 
@@ -120,6 +124,7 @@ values since the car updates of late 2026.
 
 - **Any display or car other than the one this was made for.** There it starts from the stick, and Android Auto works beside the looks of version 1.0.
 - The looks with calculated light at night on the road. They have been on one short drive by day; otherwise they were seen with made-up values, while parked. Beside Android Auto, only `jukebox` and `skeleton` have been tried.
+- The four looks without a picture above. They have not been on a display yet.
 - Apple CarPlay, and long drives with this version.
 - The red warning and the speed limit on the road. So far they were seen with made-up values, while parked.
 - The power value. It moves with the car, but nobody has compared it with the real one.

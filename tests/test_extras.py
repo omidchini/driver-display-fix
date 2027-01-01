@@ -28,6 +28,7 @@ DISTANCE_WHEELS = range(90141, 90144)
 SMALL_DIAL_BRIDGE = 50119
 READY, NEUTRAL_SIGN, STANDING_IN_NEUTRAL, SPEED_WINDOW = 50120, 50149, 50150, 110115
 BATTERY_LOW, FROST, MUCH_POWER = 50134, 50135, 50136
+SPEED_TAPE, BATTERY_TAPE = 50133, 50137
 LIGHT_NEEDLE, LIGHT_COUNTER, LIGHT_WINDOW = 90116, range(50294, 50297), 110122
 DISTANCE_OVER_THE_SPEED = 50100
 SPEED_BARS, POWER_BARS, BATTERY_BARS, TEMPERATURE_BARS = range(50501, 50549), range(50561, 50577), range(50581, 50596), range(50841, 50857)
@@ -808,6 +809,13 @@ class Extras(Helper, unittest.TestCase):
         for steps, top in ((0, -160), (6, -119), (84, 0), (-84, -299)):
             self.settle(power=steps)
             self.assertEqual(top, self.places[POWER_TAPE].top, steps)
+
+    def test_the_numbers_of_speed_and_battery_run_through_their_windows(self):
+        """As on a drum, the highest number stands at the top of the strip."""
+        self.open(*self.slide(SPEED_TAPE, 200, 200 + 480), *self.slide(BATTERY_TAPE, 200, 200 + 300))
+        for speed, battery, tops in ((0, 0, (-480, -300)), (87, 72, (-306, -84)), (240, 100, (0, 0)), (260, 100, (0, 0))):
+            self.settle(speed=speed, battery=battery)
+            self.assertEqual(tops, (self.places[SPEED_TAPE].top, self.places[BATTERY_TAPE].top))
 
     def test_a_hand_points_to_the_range_in_the_unit_of_the_car(self):
         self.written = MakerString(b"range 0 500 250", 0)

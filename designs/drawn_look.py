@@ -126,6 +126,7 @@ class DrawnLook:
     room_for_light = 4
     # Some looks have the sign with the speed limit printed on their background, so that nothing of it has to light up.
     limit_is_printed = False
+    limit_is_flat = True
     stop_lies_low = False
     # The face the red numbers are drawn with.
     red_face = ""
@@ -175,7 +176,7 @@ class DrawnLook:
         return ""
 
     def roundness(self, width, height):
-        """What lies over the wheels of a counter, so that they look round. The sign with the speed limit is flat."""
+        """What lies over the wheels of a counter, so that they look round. The sign with the speed limit is flat in most looks."""
         return ""
 
     def hands(self, layout, theme):
@@ -257,10 +258,9 @@ class DrawnLook:
                 yield self.wheels.picture(mode, kind, sign), *draw(width, height, self.wheel(width, height, theme, "") + moved(self.between(SIGNS[sign], kind, usual, height, theme), (width / 2, height / 2)))
             for layout in layouts:
                 yield from self.pictures_of(layout, theme, lambda name, mode=mode: self.file(mode, name), draw, middle)
-        if not self.wheels.is_flat:
-            signs = [layout.counters["SpeedLimit"][1][2:] for layout in layouts]
-            for size in self.wheels.fronts(*(layout.counters for layout in layouts)):
-                yield self.wheels.front(*size), *size, svg(*size, "" if size in signs else self.roundness(*size))
+        signs = [layout.counters["SpeedLimit"][1][2:] for layout in layouts]
+        for size in self.wheels.fronts(*(layout.counters for layout in layouts)):
+            yield self.wheels.front(*size), *size, svg(*size, "" if self.limit_is_flat and size in signs else self.roundness(*size))
         theme = next(iter(self.themes.values()))
         style = self.sidebar(theme)
         style["back"] = svg(*SIZE, self.shapes(theme) + f'<clipPath id="room"><rect x="1" y="1" width="220" height="598" rx="24"/></clipPath><g clip-path="url(#room)">{style["back"]}</g>')

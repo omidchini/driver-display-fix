@@ -92,10 +92,14 @@ class Wheels:
     and between a sign between two wheels as (which wheel it stands before, sign, share of a wheel's width).
     The speed gets a second set of wheels in the same place, for when the car is too fast."""
 
-    def __init__(self, own, sizes, faces=None, between=None, fades=False, flaps=False):
-        """Wheels that roll have a front that makes them look round, numbers that fade or stand on flaps have none."""
+    def __init__(self, own, sizes, faces=None, between=None, fades=False, flaps=False, turning=()):
+        """Wheels that roll have a front that makes them look round, numbers that fade or stand on flaps have none. turning names the counters that roll while all others fade."""
         self.own, self.sizes, self.faces, self.between, self.fades = own, sizes, {"LitSpeed": dict.fromkeys(range(3), RED_NUMBERS)} | (faces or {}), between or {}, fades
         self.pictures_for_a_number, self.is_flat = FLAPS if flaps else 1, fades or flaps
+        self.turning = turning
+
+    def rolls(self, name):
+        return not self.is_flat or name in self.turning
 
     def gap(self, name, wheel):
         return round(self.sizes[wheel][0] * self.between[name][2]) if name in self.between else 0
@@ -131,7 +135,7 @@ class Wheels:
         return f"{self.own}/front{width}x{height}.png"
 
     def fronts(self, *groups):
-        return sorted({box[2:] for group in groups for _, box in group.values()})
+        return sorted({box[2:] for group in groups for name, (_, box) in group.items() if self.rolls(name)})
 
     def counters(self, mode, places):
         found = {}
@@ -139,7 +143,7 @@ class Wheels:
             width, gap = self.sizes[wheel][0], self.gap(name, wheel)
             before, sign = self.between[name][:2] if gap else (len(COUNTERS[name][1]), "")
             strips, falling = ([(self.picture(mode, *used, down), at * width + (gap if at >= before else 0), width) for at, used in enumerate(self.strips(name, wheel))] for down in (False, True))
-            found[name] = Counter(box, strips, "" if self.is_flat else self.front(*box[2:]), [(self.picture(mode, wheel, sign), before * width, gap)] if gap else [], falling if self.fall(name) else strips if self.fades else [], self.pictures_for_a_number)
+            found[name] = Counter(box, strips, self.front(*box[2:]) if self.rolls(name) else "", [(self.picture(mode, wheel, sign), before * width, gap)] if gap else [], falling if self.fall(name) else strips if self.fades and name not in self.turning else [], self.pictures_for_a_number)
         return found
 
 

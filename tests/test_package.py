@@ -10,6 +10,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 
 import package
 from build_helper import STICK
+from sidebar import GROUPS
 from tests import test_correct
 from tests.test_look import MAKER
 
@@ -45,7 +46,7 @@ class Package(unittest.TestCase):
             settings = json.loads(self.files[name])
             self.assertIn(settings["startupLibPath"].removeprefix(f"{STICK}/"), self.files)
             own = settings["ownScreens"].removeprefix(f"{STICK}/")
-            for needed in ("theme.png", "theme_in_use.png", "more.png", "back.png", "cars.png", "cars_in_use.png", "navibar.changes"):
+            for needed in ("theme.png", "theme_in_use.png", "more.png", "back.png", *(f"{group}{state}.png" for group in GROUPS for state in ("", "_in_use")), "navibar.changes"):
                 self.assertIn(own + needed, self.files, name)
 
     def test_every_look_with_dials_belongs_to_a_group(self):

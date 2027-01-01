@@ -29,7 +29,7 @@ NEEDLES = {"SpeedNeedle": 90101, "PowerNeedle": 90102, "BatteryNeedle": 90103, "
            "LimitStop": 90108, "LitStop": 90109, "DistanceNeedle": 90110, "PowerWheel1": 90111, "PowerWheel2": 90112, "SpeedWheel1": 90113, "SpeedWheel2": 90114, "RangeNeedle": 90115, "LightNeedle": 90116} | {f"DistanceWheel{number}": 90140 + number for number in range(1, 4)}
 NEEDLES |= {f"{name}Night": number + NIGHT_NEEDLES for name, number in NEEDLES.items()}
 SLIDERS = {"HorizonBall": 50122, "UsingColumn": 50123, "ChargingColumn": 50124, "BatteryColumn": 50125,
-           "DistanceTape": 50126, "DistancePulse": 50127, "Phosphor": 50128, "BatteryPictures": 50129, "PowerBall": 50130, "RisingCharge": 50131, "PowerTape": 50132}
+           "DistanceTape": 50126, "DistancePulse": 50127, "Phosphor": 50128, "BatteryPictures": 50129, "PowerBall": 50130, "RisingCharge": 50131, "PowerTape": 50132, "SpeedTape": 50133, "BatteryTape": 50137}
 SLIDER_WINDOWS, FRONTS = 110131, 50
 DIGITS = "01234567890"
 COUNTERS = {"Odometer": (50201, [DIGITS] * 7), "TripCounter": (50211, [DIGITS] * 5), "RangeCounter": (50221, [DIGITS] * 3),
@@ -196,7 +196,7 @@ def add_slider(group, name, pattern, box, picture, length, front=""):
     """A strip that slides behind a window, up and down, or sideways if length is a pair of its width and height. front lies over it."""
     width, height = box[2:]
     strips = [(name, SLIDERS[name], picture, 0, *(length if isinstance(length, tuple) else (width, length)))] + ([(f"{name}Still", SLIDERS[name] + FRONTS, front, 0, width, height)] if front else [])
-    add_window(group, f"{name}Window", SLIDER_WINDOWS + list(SLIDERS).index(name), pattern, box, strips)
+    add_window(group, f"{name}Window", SLIDER_WINDOWS + SLIDERS[name] - SLIDERS["HorizonBall"], pattern, box, strips)
 
 
 def add_window(group, caption, number, pattern, box, strips):

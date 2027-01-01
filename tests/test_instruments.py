@@ -324,11 +324,14 @@ class Instruments(test_look.Look):
 
 
 class Fading:
+    # The counters that turn nevertheless, because they stand on drums.
+    turning = frozenset()
+
     def test_every_number_fades(self):
         for name, captions in self.added.items():
             found = parts(test_look.screen(self.ours, name))
             for counter in captions & test_look.COUNTERS.keys():
-                self.assertTrue(any(caption.endswith("Second") for caption in parts(found[counter])), (name, counter))
+                self.assertEqual(counter not in self.turning, any(caption.endswith("Second") for caption in parts(found[counter])), (name, counter))
 
 
 class CarOverTheSpeed:
@@ -581,6 +584,34 @@ class Steam(Instruments, unittest.TestCase):
     added = added(SPEED_AND_STOPS | {*SMALL_DIALS, *HANDS}, {"DistanceNeedle"}, full={"BatteryColumn"}, beside_the_phone={"Time"} | at_night("SpeedNeedle", *SMALL_DIALS, *HANDS, "LimitStop", "DistanceNeedle"))
 
 
+class Boulevard(Instruments, unittest.TestCase):
+    layer_at = (943, 350)
+    ours = ROOT / "build/boulevard/ui"
+    added = added(SPEED_AND_STOPS | {"PowerNeedle", "BatteryNeedle"}, {"DistanceNeedle"}, full={"TemperatureNeedle", *HANDS}, full_without={"Outside"},
+                  beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle", "LimitStop", "DistanceNeedle"))
+
+
+class Dome(Instruments, unittest.TestCase):
+    layer_at = (1072, 354)
+    ours = ROOT / "build/dome/ui"
+    added = added({"SpeedNeedle", "Dials", "TooFastSign1", "PowerNeedle", "BatteryNeedle"} | LIMIT_LINES, MARKS, full={"TemperatureNeedle", *HANDS}, full_without={"Outside"}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle"))
+
+
+class Drum(Instruments, unittest.TestCase):
+    layer_at = (971, 0)
+    ours = ROOT / "build/drum/ui"
+    added = added({"SpeedTape", "PowerTape", "BatteryTape", "TooFastSign1"}, MARKS, full=CLOCK | {"BrakeLight"})
+
+    test_only_our_own_needle_shows_the_speed = None
+
+
+class HiFi(Fading, Instruments, unittest.TestCase):
+    layer_at = (1106, 319)
+    ours = ROOT / "build/hifi/ui"
+    turning = {"Odometer", "TripCounter"}
+    added = added({"SpeedNeedle", "Dials", "TooFastSign1", "PowerNeedle", "BatteryNeedle"} | LIMIT_LINES, MARKS, full={"TemperatureNeedle", *HANDS}, full_without={"Outside"}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle"))
+
+
 class ShadesOnThePanel(unittest.TestCase):
     FIRST_CLEARLY_VISIBLE = 13
 
@@ -629,7 +660,7 @@ class Station(Instruments, unittest.TestCase):
     added = added(SPEED_AND_STOPS, MARKS, full=CLOCK | {bar for bar in test_look.BARS if bar.startswith(("PowerBar", "BatteryBar"))}, beside_the_phone=at_night("SpeedNeedle", "LimitStop"))
 
 
-for look in Deco, Cockpit, Tubes, Atlas, Jukebox, Chronograph, Bridge, Digital, Amber, Tourer, Bronze, Turbine, Floating, Steel, Submarine, Bullet, Stealth, Carbon, Steam, Skeleton, Station:
+for look in Deco, Cockpit, Tubes, Atlas, Jukebox, Chronograph, Bridge, Digital, Amber, Tourer, Bronze, Turbine, Floating, Steel, Submarine, Bullet, Stealth, Carbon, Steam, Skeleton, Station, Boulevard, Dome, Drum, HiFi:
     name = f"{look.__name__}Sidebar"
     globals()[name] = type(name, (test_look.Sidebar, unittest.TestCase), {"ours": look.ours, "__module__": __name__})
 del look

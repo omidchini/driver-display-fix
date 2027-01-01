@@ -49,7 +49,7 @@ struct extras {
         bool sideways;
         int hidden;
         double shown;
-    } horizon_ball, using_column, charging_column, battery_column, distance_tape, distance_pulse, phosphor, battery_pictures, power_ball, rising_charge, power_tape;
+    } horizon_ball, using_column, charging_column, battery_column, distance_tape, distance_pulse, phosphor, battery_pictures, power_ball, rising_charge, power_tape, speed_tape, battery_tape;
     struct place power_rail, charging_rail;
     int power_width, charging_width;
     double road_share, doors_share, distance_steps;

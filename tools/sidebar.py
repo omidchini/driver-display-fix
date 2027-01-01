@@ -26,9 +26,10 @@ SYMBOLS = {
 }
 # Every look with dials of its own belongs to one of these. The helper knows them by the same names.
 GROUPS = {
-    "cars": ('<circle cx="24" cy="24" r="17"/><circle cx="24" cy="24" r="4.5"/><path d="M7.5 21L19.5 23M40.5 21L28.5 23M24 28.5V41"/>', ("amber", "bronze", "carbon", "digital", "floating", "skeleton", "stealth", "steel", "tourer", "turbine", "vintage")),
+    "old-school": ('<circle cx="24" cy="24" r="17"/><circle cx="24" cy="24" r="4.5"/><path d="M7.5 21L19.5 23M40.5 21L28.5 23M24 28.5V41"/>', ("amber", "boulevard", "digital", "dome", "drum", "vintage")),
+    "modern": ('<path d="M12 36A17 17 0 1 1 36 36Z"/><rect x="17.5" y="19" width="13" height="9.5" rx="3"/><path d="M7.5 22H17.5M30.5 22H40.5M20.5 28.5L18.5 36M27.5 28.5L29.5 36"/>', ("bronze", "carbon", "floating", "skeleton", "stealth", "steel", "tourer", "turbine")),
     "vehicles": ('<path d="M24 6V42M17 14H31M9 27C10 36 17 41 24 42C31 41 38 36 39 27M9 27L5.5 32M9 27L14 30.5M39 27L42.5 32M39 27L34 30.5"/><circle cx="24" cy="6" r="3"/>', ("bridge", "bullet", "cockpit", "steam", "submarine")),
-    "fantasy": ('<path d="M31 8A17 17 0 1 0 40 31A14 14 0 0 1 31 8z"/><path d="M39 9V17M35 13H43"/>', ("atlas", "chronograph", "deco", "jukebox", "station", "tubes")),
+    "fantasy": ('<path d="M31 8A17 17 0 1 0 40 31A14 14 0 0 1 31 8z"/><path d="M39 9V17M35 13H43"/>', ("atlas", "chronograph", "deco", "hifi", "jukebox", "station", "tubes")),
 }
 DARK = {"back": '<div style="width:178px;height:600px;border-radius:26px 0 0 26px;background:#15181c;box-shadow:inset 1px 0 0 #353b42"></div>',
         "front": "#eceff3", "quiet": "#98a1ab", "tile": "#2b3138", "mark": "#eceff3"}

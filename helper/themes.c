@@ -15,10 +15,10 @@
 #define AT_RANDOM "/random/"
 #define DIALS "daymode.changes"
 
-enum { THEME_BUTTON = 20003, FIRST_TILE = 20011, TILE_THAT_TURNS = TILES - 1, LONGEST_SETTINGS = 4096, LONGEST_NAME = 64, MOST_FILES = 64 };
+enum { NOT_SHOWN = -1, THEME_BUTTON = 20003, FIRST_TILE = 20011, TILE_THAT_TURNS = TILES - 1, LONGEST_SETTINGS = 4096, LONGEST_NAME = 64, MOST_FILES = 64 };
 enum { FULL_STRENGTH = 255, GREY = 90 };
 static const int MAKERS_OWN[MAKERS_BUTTONS] = {20001, 20002, 20004};
-static const char *const GROUP_NAMES[GROUPS] = {"cars", "vehicles", "fantasy"};
+static const char *const GROUP_NAMES[GROUPS] = {"old-school", "modern", "vehicles", "fantasy"};
 
 bool read_setting(const char *settings, const char *name, char *value, size_t size) {
     char text[LONGEST_SETTINGS], quoted[LONGEST_NAME];
@@ -102,32 +102,76 @@ static bool find_dials(const struct theme *theme, char *screens) {
 
 static uint32_t next_seed(uint32_t seed, uint32_t chance) { return (seed ^ chance) * 1664525 + 1013904223; }
 
-bool pick_at_random(const char *folder, const char *last, uint32_t chance, char *screens, size_t size) {
+/* The looks with dials of their own. Each is shown once before any of them comes back. */
+struct round {
+    char dials[MOST_THEMES][LONGEST_PATH];
+    bool takes_part[MOST_THEMES], shown[MOST_THEMES];
+    int count, last;
+};
+
+static void find_round(struct round *round, const char *folder) {
     static struct theme themes[MOST_THEMES];
-    char dials[MOST_THEMES][LONGEST_PATH], shown[LONGEST_PATH] = "", now[LONGEST_PATH];
-    unsigned seed = 0;
-    int count = 0, before = -1, group = find_screens_in_use(folder, now, sizeof now);
-    FILE *file = fopen(last, "r");
-    if (file) {
-        fscanf(file, "%u %511s", &seed, shown);
-        fclose(file);
-    }
+    char now[LONGEST_PATH];
+    int group = find_screens_in_use(folder, now, sizeof now);
+    memset(round, 0, sizeof *round);
+    round->last = NOT_SHOWN;
     for (int i = 0, found = find_themes(folder, themes); i < found; i++) {
-        if (group != NO_GROUP && themes[i].group != group) continue;
-        if (!find_dials(&themes[i], dials[count])) continue;
-        if (!strcmp(dials[count], shown)) before = count;
-        count++;
+        if (!find_dials(&themes[i], round->dials[round->count])) continue;
+        round->takes_part[round->count++] = group == NO_GROUP || themes[i].group == group;
+    }
+}
+
+static unsigned read_shown(struct round *round, const char *last) {
+    unsigned seed = 0;
+    char dials[LONGEST_PATH];
+    FILE *file = fopen(last, "r");
+    if (!file) return seed;
+    fscanf(file, "%u", &seed);
+    while (fscanf(file, "%511s", dials) == 1) {
+        round->last = NOT_SHOWN;
+        for (int i = 0; i < round->count; i++)
+            if (!strcmp(round->dials[i], dials)) round->shown[round->last = i] = true;
+    }
+    fclose(file);
+    return seed;
+}
+
+static void write_shown(const struct round *round, const char *last, unsigned seed) {
+    FILE *file = fopen(last, "w");
+    if (!file) return;
+    fprintf(file, "%u\n", seed);
+    for (int i = 0; i < round->count; i++)
+        if (round->shown[i] && i != round->last) fprintf(file, "%s\n", round->dials[i]);
+    fprintf(file, "%s\n", round->dials[round->last]);
+    fclose(file);
+}
+
+static int find_open(const struct round *round, int *open) {
+    int count = 0;
+    for (int i = 0; i < round->count; i++)
+        if (round->takes_part[i] && !round->shown[i]) open[count++] = i;
+    return count;
+}
+
+bool pick_at_random(const char *folder, const char *last, uint32_t chance, char *screens, size_t size) {
+    static struct round round;
+    int open[MOST_THEMES];
+    find_round(&round, folder);
+    unsigned seed = next_seed(read_shown(&round, last), chance);
+    int count = find_open(&round, open);
+    if (!count) {
+        for (int i = 0; i < round.count; i++) round.shown[i] &= !round.takes_part[i] || i == round.last;
+        count = find_open(&round, open);
+        if (round.last != NOT_SHOWN && round.takes_part[round.last]) {
+            round.shown[round.last] = false;
+            if (!count) open[count++] = round.last;
+        }
     }
     if (!count) return false;
-    seed = next_seed(seed, chance);
-    bool repeats = before >= 0 && count > 1;
-    int picked = (int)((seed >> 16) % (uint32_t)(count - repeats));
-    if (repeats && picked >= before) picked++;
-    if (snprintf(screens, size, "%s", dials[picked]) >= (int)size) return false;
-    if ((file = fopen(last, "w"))) {
-        fprintf(file, "%u %s\n", seed, screens);
-        fclose(file);
-    }
+    round.last = open[(seed >> 16) % (uint32_t)count];
+    round.shown[round.last] = true;
+    if (snprintf(screens, size, "%s", round.dials[round.last]) >= (int)size) return false;
+    write_shown(&round, last, seed);
     return true;
 }
 

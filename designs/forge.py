@@ -309,6 +309,14 @@ def made_hand(name, light, side, above, below, kinds, build, passes=60, exposure
     return with_shadow(forge.picture(f"hand-{name}", passes, cut=True), side, above, below)
 
 
+def far_hand(name, inner, outer, half, light, enamel):
+    """A thin rod that turns around a hub far away from it: only what lies between the two distances from there is seen."""
+    side, above, tall = math.ceil(half) + 4, round(outer) + 3, round(outer - inner) + 10
+    forge = Forge((2 * side, tall), dict(light, eye="500."), {"needle": enamel}, exposure=1.05)
+    forge.rod((side, above), 0, inner, outer, half, 4, "needle")
+    return with_shadow(forge.picture(f"hand-{name}", 90, cut=True), side, above, 2, tall)
+
+
 CAST = "float w=cloud(p.xy*.012); float v=cloud(p.xy*.05+5.); m.colour*=.70+.55*w; m.rough=mix(.30,.50,smoothstep(.3,.7,v)); float wet=smoothstep(.15,.85,WET(p.xy))*smoothstep(.25,.62,cloud(p.xy*.22+2.)); m.colour=mix(m.colour,mix(vec3(.045,.022,.013),vec3(.105,.045,.021),v),wet*.62); m.metal*=1.-wet; m.coat*=1.-wet; m.rough+=.25*wet;"
 KINDS |= {"dirt": kind("#1a130a", 0, .7)}
 KINDS |= {"push button": kind("#e9e4d3", 0, .22, .6, painted=True)}

@@ -7,15 +7,16 @@ import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
+sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 
+from sidebar import GROUPS
 from tests.test_extras import DRIVE, Maker, NEUTRAL, PARK, REVERSE
 
 LIBRARY = ROOT / "build" / "themes.dll"
 THEME_BUTTON = 20003
 MAKERS_BUTTONS = [20001, 20002, 20004]
 TILES = list(range(20011, 20017))
-MOST_THEMES = 40
+MOST_THEMES = 48
 NO_GROUP = -1
 FULL = 255
 
@@ -91,14 +92,14 @@ class Themes(Folder):
 
     def test_only_the_entry_random_of_the_same_group_is_in_use(self):
         self.offer("random")
-        self.offer_random("cars")
+        self.offer_random("modern")
         self.offer_random("fantasy")
-        for group, name in (("", "random"), ("cars", "random_cars")):
+        for group, name in (("", "random"), ("modern", "random_modern")):
             self.use("random", group)
             self.assertEqual([name], [found for found, _, in_use in self.found() if in_use])
 
     def test_a_look_chosen_before_there_were_groups_is_still_in_use(self):
-        self.offer("vintage", group="cars")
+        self.offer("vintage", group="modern")
         self.use("vintage")
         self.assertEqual([("vintage", "theme_in_use.png", True)], self.found())
 
@@ -147,6 +148,37 @@ class AtRandom(Folder):
         self.assertEqual(set("abcdefghi"), set(shown))
         self.assertGreater(min(map(shown.count, "abcdefghi")), 8)
 
+    def test_every_look_is_shown_once_before_any_comes_back(self):
+        self.offer_dials(*"abcdefghi")
+        shown = [self.start(chance) for chance in range(90)]
+        rounds = ["".join(shown[at:at + 9]) for at in range(0, 90, 9)]
+        self.assertEqual(["abcdefghi"] * 10, ["".join(sorted(once)) for once in rounds])
+        self.assertGreater(len(set(rounds)), 1)
+        self.assertFalse([look for look, after in zip(shown, shown[1:]) if look == after])
+
+    def test_a_new_look_comes_within_the_running_round_and_a_missing_one_does_no_harm(self):
+        self.offer_dials(*"abcd")
+        before = {self.start(), self.start()}
+        gone = min(set("abcd") - before)
+        (self.folder / "looks" / f"{gone}.cfg").unlink()
+        self.offer_dials("e")
+        self.assertEqual(set("abcde") - before - {gone}, {self.start(), self.start()})
+
+    def test_the_rounds_of_the_groups_do_not_disturb_each_other(self):
+        self.offer_dials(*"abc", group="modern")
+        self.offer_dials(*"de", group="fantasy")
+        self.use("random", "modern")
+        first = self.start()
+        self.use("random", "fantasy")
+        self.assertEqual({"d", "e"}, {self.start(), self.start()})
+        self.use("random", "modern")
+        self.assertEqual(set("abc") - {first}, {self.start(), self.start()})
+
+    def test_the_file_of_an_earlier_version_can_be_read(self):
+        self.offer_dials("a", "b")
+        self.last.write_text(f"12345 {(self.folder / 'a').as_posix()}/ui/\n")
+        self.assertEqual("b", self.start())
+
     def test_chance_decides_too(self):
         self.offer_dials(*"abcdefghi")
         first = set()
@@ -160,18 +192,18 @@ class AtRandom(Folder):
         self.assertEqual({"a", "b"}, {self.start() for _ in range(20)})
 
     def test_the_entry_random_of_a_group_stays_inside_it(self):
-        self.offer_dials("a", "b", "c", group="cars")
+        self.offer_dials("a", "b", "c", group="modern")
         self.offer_dials("d", "e", group="fantasy")
         self.offer_dials("f")
         self.offer_random("fantasy")
-        for group, expected in (("cars", "abc"), ("fantasy", "de"), ("", "abcdef")):
+        for group, expected in (("modern", "abc"), ("fantasy", "de"), ("", "abcdef")):
             self.use("random", group)
             self.assertEqual(set(expected), {self.start() for _ in range(60)}, group)
 
     def test_after_a_change_of_the_group_the_last_look_does_no_harm(self):
-        self.offer_dials("a", group="cars")
+        self.offer_dials("a", group="modern")
         self.offer_dials("d", group="fantasy")
-        self.use("random", "cars")
+        self.use("random", "modern")
         self.assertEqual("a", self.start())
         self.use("random", "fantasy")
         self.assertEqual("d", self.start())
@@ -296,11 +328,11 @@ class ThemePicker(Folder):
         self.press(THEME_BUTTON)
         self.assertEqual([*"abcde", "MORE"], self.offered())
 
-    def open_groups(self, use="a", group="cars"):
-        self.offer("a", "b", group="cars")
+    def open_groups(self, use="a", group="modern"):
+        self.offer("a", "b", group="modern")
         self.offer(*"uvwxyz", group="fantasy")
         self.offer("original")
-        for name in ("cars", "vehicles", "fantasy"):
+        for name in ("modern", "vehicles", "fantasy"):
             self.offer_random(name)
         self.open("random")
         self.use(use, group)
@@ -309,22 +341,31 @@ class ThemePicker(Folder):
 
     def test_the_groups_come_first_and_one_without_looks_stays_away(self):
         self.open_groups(use="original", group="")
-        self.assertEqual(["CARS", "FANTASY", "random", "original"], self.offered())
+        self.assertEqual(["MODERN", "FANTASY", "random", "original"], self.offered())
+
+    def test_every_group_fits_on_the_first_page_and_is_known_to_the_helper(self):
+        for group in GROUPS:
+            self.offer(f"one_of_{group}", group=group)
+        self.offer("original")
+        self.offer_random("fantasy")
+        self.open("random")
+        self.press(THEME_BUTTON)
+        self.assertEqual([*(group.upper() for group in GROUPS), "random", "original"], self.offered())
 
     def test_the_group_of_the_look_in_use_is_marked(self):
         self.open_groups()
-        self.assertEqual(["CARS_IN_USE", "FANTASY", "random", "original"], self.offered())
+        self.assertEqual(["MODERN_IN_USE", "FANTASY", "random", "original"], self.offered())
 
     def test_random_for_all_marks_no_group(self):
         self.open_groups(use="random", group="")
-        self.assertEqual(["CARS", "FANTASY", "random", "original"], self.offered())
+        self.assertEqual(["MODERN", "FANTASY", "random", "original"], self.offered())
 
     def test_a_group_begins_with_random_and_ends_with_the_way_back(self):
         self.open_groups()
         self.assertEqual((True, None), self.press(TILES[0]))
         self.assertEqual(["random", "a", "b", "BACK"], self.offered())
         self.assertEqual((True, None), self.press(TILES[5]))
-        self.assertEqual(["CARS_IN_USE", "FANTASY", "random", "original"], self.offered())
+        self.assertEqual(["MODERN_IN_USE", "FANTASY", "random", "original"], self.offered())
 
     def test_a_long_group_has_pages_and_the_last_one_leads_back(self):
         self.open_groups()
@@ -333,7 +374,7 @@ class ThemePicker(Folder):
         self.press(TILES[5])
         self.assertEqual(["y", "z", "BACK"], self.offered())
         self.press(TILES[5])
-        self.assertEqual(["CARS_IN_USE", "FANTASY", "random", "original"], self.offered())
+        self.assertEqual(["MODERN_IN_USE", "FANTASY", "random", "original"], self.offered())
 
     def test_a_tile_in_a_group_chooses_its_look_or_random_there(self):
         self.open_groups()
@@ -353,7 +394,7 @@ class ThemePicker(Folder):
         self.press(TILES[1])
         self.car(sidebar=False)
         self.press(THEME_BUTTON)
-        self.assertEqual(["CARS_IN_USE", "FANTASY", "random", "original"], self.offered())
+        self.assertEqual(["MODERN_IN_USE", "FANTASY", "random", "original"], self.offered())
 
     def test_the_makers_buttons_stay_the_makers(self):
         self.open("cockpit", "plain")

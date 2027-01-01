@@ -24,7 +24,7 @@ class Settings(unittest.TestCase):
     def test_every_group_gets_an_entry_random(self):
         """They show the same tile and the same sidebar, so they share a folder."""
         files = {name: json.loads(text) for name, text in settings_of(["cockpit", "original", "random", "vintage"], STICK)}
-        self.assertEqual({"cockpit": "vehicles", "original": None, "random": None, "vintage": "cars", "random_cars": "cars", "random_vehicles": "vehicles", "random_fantasy": "fantasy"},
+        self.assertEqual({"cockpit": "vehicles", "original": None, "random": None, "vintage": "old-school", **{f"random_{group}": group for group in ("old-school", "modern", "vehicles", "fantasy")}},
                          {name: settings.get("group") for name, settings in files.items()})
         self.assertEqual({"/mnt/usb1/screens/random/"}, {settings["ownScreens"] for name, settings in files.items() if name.startswith("random")})
 

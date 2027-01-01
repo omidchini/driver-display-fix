@@ -75,11 +75,16 @@ Facts only: what is, and why; no history of how it got there.
 | `designs/tourer.py` | The look after a large saloon with pale faces and golden hands, with the font Saira |
 | `designs/bronze.py` | The look after sports cars that show their mechanics, with the fonts Saira and EB Garamond |
 | `designs/turbine.py` | The look after a show car with three deep tubes, with the font Saira |
+| `designs/boulevard.py` | The look after an American front-wheel-drive car of 1937, with turned metal and red lacquer, with the fonts Josefin Sans and Rokkitt |
+| `designs/dome.py` | The look after an American luxury car of 1960, whose dials all stand under one dome of glass, with the font Saira |
+| `designs/drum.py` | The look after European cars of the 1970s, whose numbers turn past a pointer on drums, with the font Saira |
+| `designs/hifi.py` | The look after hi-fi amplifiers of the 1970s, with lit meters, piano keys and walnut, with the font Josefin Sans. The kilometres turn on drums, as on tape decks, and the other numbers glow in tubes, as on tuners |
 | `designs/floating.py` | The look with three scales and three open hands on one dial, with the font Saira |
 | `designs/steel.py` | The look with faces of turned steel, whose speed hand turns to the left, with the fonts Saira and EB Garamond |
 | `designs/lit_screen.py`, `segments.py` | What the looks after sports cars share, and numbers of seven bars with the block of six panes for the doors |
 | `designs/assembly.py`, `drawing.py` | What all of them share: putting the screens together, and drawing |
 | `designs/too_fast.py` | What shows in every look that the car is too fast: red numbers, and the stop for the needle |
+| `designs/number_drums.py` | Mechanical counters: a drum for every digit, shaded so that it looks round. `boulevard`, `dome` and `drum` have them, and `hifi` for its kilometres |
 | `designs/drawn_look.py` | What most of them share besides: places as a table, lamps, doors, the stop |
 | `designs/rays.py`, `forge.py` | Real light: follows rays through a scene of shapes on the PC's graphics card, and the parts such scenes are built of |
 | `designs/lit_lens.py` | Small lamps that shine, with real light: the lens glows and lights its ring and the panel around it |
@@ -340,9 +345,9 @@ different at night has a hidden twin, `<name>Night`, with its id plus 20. The wi
 settings. `tools/sidebar.py` redraws it, turns the camera button into **THEME** and keeps **SETTINGS** the lowest, where the maker has it and the hand expects it. One sidebar serves day and night. Six more buttons lie hidden behind
 them, the tiles. The maker's program ignores their ids and reports a press all the same, so the starter sees it.
 
-**Choosing the look:** THEME hides the buttons and shows a tile for each group (CARS, VEHICLES, FANTASY), then RANDOM and the looks without a group. The line `group` in the settings of a look says where it belongs; `GROUPS` in
+**Choosing the look:** THEME hides the buttons and shows a tile for each group (OLD-SCHOOL for cars up to the 1980s, MODERN for later ones, VEHICLES, FANTASY), then RANDOM and the looks without a group. With ORIGINAL these fill the six places, so one more would bring MORE to the first page. The line `group` in the settings of a look says where it belongs; `GROUPS` in
 `tools/sidebar.py` holds the list, and `GROUP_NAMES` in `helper/themes.c` the same names. A group without looks is not shown. If the tiles do not fit, the last one is **MORE** (`more.png`), which turns the page. In a group the last tile of the last page is
-**BACK** (`back.png`), so five entries fit on each page. There is room for 40 entries (`MOST_THEMES`), RANDOM included. A look brings its tile itself, `theme.png` and `theme_in_use.png`
+**BACK** (`back.png`), so five entries fit on each page. There is room for 48 entries (`MOST_THEMES`), RANDOM included. A look brings its tile itself, `theme.png` and `theme_in_use.png`
 (`sidebar_drawings(..., tile=(picture, name))`); without one, or without its screens, it is not offered. The settings of every look lie in `looks/` beside the starter
 library, on the stick or in memory, and the tiles in the folder `ownScreens` names. A press on a tile copies the settings of that look over `EasyUI.cfg` and restarts the whole display, because the interface reads
 the folder of its screens only when it starts, and Android Auto did not connect again after a restart of the interface alone. In a trial from memory
@@ -350,8 +355,8 @@ only the interface restarts, because memory would not survive more. THEME stays 
 screen goes dark for some seconds; the maker's program must not hear of that press, since it takes the button for the camera. The new settings are written beside the old ones first, so losing power should leave the old ones.
 
 **RANDOM** is an entry like a look: a tile, settings, and a folder `random` with nothing but the sidebar. When `EasyUI.cfg` names that folder, the starter picks another one before it puts the screens together, so no second
-restart is needed. Every look takes part that brings dials of its own (`daymode.changes`); `original` and `random` do not. Each group has a RANDOM of its own: settings such as `random_cars.cfg`, which name the same folder and a `group`, and the starter picks only from that group. It is never the same look twice in a row. The display has no clock right after a start, so the
-seed and the last look are kept in `/data/last_look`. THEME marks RANDOM as in use, not the look that shows. A look chosen with THEME turns it off.
+restart is needed. Every look takes part that brings dials of its own (`daymode.changes`); `original` and `random` do not. Each group has a RANDOM of its own: settings such as `random_modern.cfg`, which name the same folder and a `group`, and the starter picks only from that group. It shows every look once before any comes back, and never the same twice in a row. The display has no clock right after a start, so the
+seed and the looks shown are kept in `/data/last_look`. THEME marks RANDOM as in use, not the look that shows. A look chosen with THEME turns it off.
 
 **The car's values** as the interface keeps them: the offsets in the `CAR_` list at the top of `helper/extras.c`. The range is in
 miles and the trip in metres, whatever unit is shown.
@@ -391,6 +396,10 @@ our own that the helper fills (`add` with `Power` and `Charging`).
 | `skeleton` | Lower half of a dial with two hands | Dial with six hands that rest below on top of each other. Each turns to the letters of its door | Red ring around the number | Steel clamp |
 | `digital` | Column of seven bars | Six panes | Red ring | One bar of the scale shines red (`LimitLine`) |
 | `amber` | Row of seven bars | Six panes | Red frame in the display | One bar of the scale shines red (`LimitLine`) |
+| `boulevard` | Small dial with a hand | Six levers with letters | Red lacquered plate at the foot of the dial | Chrome clamp with a red arm |
+| `dome` | Row of seven chrome paddles | Row of six chrome paddles | Red ring on the hub | Small red block on the edge of the glass (`LimitLine`), and the hub gets a red rim (`TooFastSign1`) |
+| `drum` | Seven bars that get shorter | Six panes | Red ring beside the speed | Nothing, the scale itself moves: the frame around the speed turns red (`TooFastSign1`) |
+| `hifi` | Level meter with seven bars | Six square keys | Red frame | Small red triangle below the scale (`LimitLine`), and the frame of the meter turns red (`TooFastSign1`) |
 | `tourer` | Seven bars | Six panes | Red ring | Steel clamp |
 | `turbine` | Seven bars | Six panes | Red ring | Steel clamp |
 | `bronze` | Small dial with a hand | Polished car that takes the place of the speed while something is open | Round plate of its own below the screen | Steel clamp |
@@ -448,7 +457,7 @@ our own that the helper fills (`add` with `Power` and `Charging`).
 8. For a look that others should get: add it to `INCLUDED` in `tools/package.py`, and see Sending in a look or another display.
 
 **Counters:** `add_counter` in `tools/looks.py` makes the window with its strips. `COUNTERS` says which numbers each strip holds, and `numbers_on` in
-`helper/wheels.c` how many. The clock also needs a hidden part `Time`.
+`helper/wheels.c` how many. Where the numbers of a look fade, `turning` in `Wheels` names the counters that turn nevertheless. The clock also needs a hidden part `Time`.
 
 **Doors and following distance:** on the full-width screens the maker's program shows both, with pictures of the same names from our look. The panel has neither, so a look can add
 `DoorCar` with `DoorLeftFront` to `DoorHood`; the helper fills them. The maker shows the distance only while it is being set, but the controller sends it all the time, also parked (command 0x14, byte 5; 3 and 4 were seen
@@ -469,7 +478,7 @@ With the hidden part `DoorsOverTheSpeed` instead (`doors_over_the_speed` in `Sce
 
 **Strips that slide:** `add_slider` puts a strip behind a window, and the helper slides it: `HorizonBall` with the power, `UsingColumn`, `ChargingColumn` and `BatteryColumn` like the liquid in a
 thermometer (a strip half dark, half lit). `RisingCharge` rises from the bottom in the same tube as `UsingColumn` and covers it only while the car charges. `PowerBall` goes up with the power and down with the charge. `PowerTape` holds the numbers of the power on its uneven scale, the highest at the top, and is taller
-than its window by the whole scale from -80 to 80, so that the current power always stands in the middle. A strip wider than its window slides sideways. `front` lies over it, for example with a round hole, or with a ring and two ends where the numbers fade into the background.
+than its window by the whole scale from -80 to 80, so that the current power always stands in the middle. `SpeedTape` (0 to 240) and `BatteryTape` (0 to 100) do the same for speed and battery, as on the drums of `drum`. A strip wider than its window slides sideways. `front` lies over it, for example with a round hole, or with a ring and two ends where the numbers fade into the background.
 
 **Bars:** `SpeedBar1` to `SpeedBar48`, `PowerBar1` to `PowerBar16`, `BatteryBar1` to `BatteryBar15` and `TemperatureBar1` to `TemperatureBar16` light one after another with the value, and any of them may be missing. Those of power and temperature grow from
 their zero to both sides: eight bars below it, eight above, 5 degrees each for the temperature. `BatteryPictures` is a strip of pictures of which one shows at a time, such as the
@@ -478,7 +487,7 @@ such a scale every 5 km/h, and the one 5 km/h above the limit shows. `PowerLine1
 
 **The distance in place of the speed:** with the hidden part `DistanceOverTheSpeed` (`distance_over_the_speed` in `Scene`), the distance covers the numbers of the speed, for 4 seconds after it was changed. An open door goes before it.
 
-**What shines with the red numbers:** `TooFastSign1` lies over a sign of the background and lights up while the car is too fast, such as the sights beside the speed in `stealth` and the lamp in the arch of `carbon`.
+**What shines with the red numbers:** `TooFastSign1` lies over a sign of the background and lights up while the car is too fast, such as the sights beside the speed in `stealth` and the lamp in the arch of `carbon`, or a red rim around the speed in `dome`, `drum` and `hifi`. A look with this sign needs no `LimitStop`.
 
 **Gears on a road:** where a line climbs behind the gears, `put_in_front` in `tools/looks.py` gives the maker's gears a place above the lines and below every needle.
 
