@@ -167,6 +167,10 @@ class DrawnLook:
         """Around the middle (0, 0) of its place on the wheel."""
         raise NotImplementedError
 
+    def too_fast(self, number, box):
+        """A number of the speed while the car is too fast."""
+        return red_ink(number) if self.speed_stands_on_light else red_number(number, box)
+
     def between(self, sign, kind, width, height, theme):
         """Around the middle of the narrow place between two wheels. kind and width are those of the wheels beside it."""
         return self.number(sign, width, height, theme, "")
@@ -247,7 +251,7 @@ class DrawnLook:
                 width, height = self.wheels.sizes[kind]
                 red = face == RED_NUMBERS
                 drawn = lambda sign: self.number(sign, width, height, theme, self.red_face if red else face)
-                reddened = red_ink if self.speed_stands_on_light else lambda number: red_number(number, (-width / 2, -height / 2, width, height))
+                reddened = lambda number: self.too_fast(number, (-width / 2, -height / 2, width, height))
                 signs = [moved(reddened(drawn(sign)) if red else drawn(sign), (width / 2, height / 2)) if sign != " " else "" for sign in numbers]
                 if self.wheels.pictures_for_a_number > 1:
                     card = self.wheel(width, height, theme, self.red_face if red else face)

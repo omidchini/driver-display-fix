@@ -686,6 +686,12 @@ class Bead(Instruments, unittest.TestCase):
     added = added(SPEED_AND_STOPS | {"PowerNeedle", "BatteryNeedle"}, MARKS, full={"TemperatureNeedle", *HANDS}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle", "LimitStop"))
 
 
+class Cupola(Instruments, unittest.TestCase):
+    layer_at = (1042, 350)
+    ours = ROOT / "build/cupola/ui"
+    added = added({"Dials", "SpeedNeedle", "PowerNeedle", "BatteryNeedle", "TooFastSign1"} | LIMIT_LINES, MARKS, full={"TemperatureNeedle", *HANDS}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle"), full_without={"Outside"})
+
+
 class RoseGold(Instruments, unittest.TestCase):
     layer_at = (968, 346)
     ours = ROOT / "build/rosegold/ui"
@@ -739,6 +745,46 @@ class Road(Fading, Instruments, unittest.TestCase):
 
     # The distance lies on the road ahead of the car whose doors open.
     test_the_doors_stand_beside_the_distance = None
+
+    test_only_our_own_needle_shows_the_speed = None
+
+
+class Jet(Fading, Instruments, unittest.TestCase):
+    turning = frozenset({"TripCounter", "Odometer"})
+    layer_at = (1368, 0)
+    ours = ROOT / "build/jet/ui"
+    added = added({"SpeedColumn", "UsingColumn", "ChargingColumn", "TooFastSign1"} | {bar for bar in test_look.BARS if bar.startswith("BatteryBar")} | LIMIT_LINES | N, MARKS, full=CLOCK | {"BrakeLight"})
+
+    # The distance is a row of keys, and the car whose doors open stands on the screen.
+    test_the_doors_stand_beside_the_distance = None
+
+    test_only_our_own_needle_shows_the_speed = None
+
+
+class PictureTubes(Fading, Instruments, unittest.TestCase):
+    turning = frozenset({"Odometer"})
+    layer_at = (1187, 350)
+    ours = ROOT / "build/crt/ui"
+    added = added({bar for bar in test_look.BARS if not bar.startswith("TemperatureBar")} | LIMIT_LINES | {"TooFastSign1"} | N, MARKS, beside_the_phone=CLOCK | {"Time"})
+
+    test_only_our_own_needle_shows_the_speed = None
+
+
+class RedGlass(Fading, Instruments, unittest.TestCase):
+    layer_at = (1134, 338)
+    ours = ROOT / "build/diodes/ui"
+    added = added({bar for bar in test_look.BARS if not bar.startswith("TemperatureBar")} | LIMIT_LINES | {"TooFastSign1"} | N, MARKS, full=CLOCK | {"DistanceNumber", "Ready", "Neutral"} | {bar for bar in test_look.BARS if bar.startswith("TemperatureBar")})
+
+    # The distance stands in a row of the glass, and the doors in another one.
+    test_the_doors_stand_beside_the_distance = None
+
+    test_only_our_own_needle_shows_the_speed = None
+
+
+class Grid(Fading, Instruments, unittest.TestCase):
+    layer_at = (1027, 297)
+    ours = ROOT / "build/grid/ui"
+    added = added({bar for bar in test_look.BARS if not bar.startswith("TemperatureBar")} - SHARED_COLUMNS | LIMIT_LINES | N, MARKS, full=CLOCK | {"Ready", "Neutral"}, beside_the_phone=CLOCK | {"Time"})
 
     test_only_our_own_needle_shows_the_speed = None
 

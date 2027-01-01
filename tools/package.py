@@ -12,8 +12,8 @@ from build_helper import BUILD, LOOKS, ROOT, SCREENS, STICK, settings_of, settin
 
 TARGET = BUILD / "driver-display-fix.zip"
 STARTS_WITH = "cockpit"
-INCLUDED = (STARTS_WITH, "airship", "amber", "atlas", "bead", "boulevard", "bridge", "bronze", "buggy", "bullet", "capsule", "carbon", "chronograph", "column", "control", "deco", "digital", "dome", "drum",
-            "redline", "floating", "glass", "hifi", "jukebox", "lacquer", "lights", "original", "rally", "random", "road", "rosegold", "skeleton", "speedboat", "station", "stealth", "steam", "steel", "submarine",
+INCLUDED = (STARTS_WITH, "airship", "amber", "atlas", "bead", "boulevard", "bridge", "bronze", "buggy", "bullet", "carbon", "chronograph", "column", "control", "crt", "cupola", "deco", "digital", "diodes", "dome", "drum",
+            "redline", "floating", "glass", "grid", "hifi", "jet", "jukebox", "lacquer", "lights", "original", "rally", "random", "road", "rosegold", "skeleton", "speedboat", "station", "stealth", "steam", "steel", "submarine",
             "tourer", "tram", "tubes", "vintage")
 PROGRAMS = "starter.so", "relay", "colours"
 RANGE_OF_THE_CAR_THIS_WAS_MADE_WITH = "100 % 541 km\r\n"
