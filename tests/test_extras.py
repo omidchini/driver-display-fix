@@ -28,7 +28,7 @@ DISTANCE_WHEELS = range(90141, 90144)
 SMALL_DIAL_BRIDGE = 50119
 READY, NEUTRAL_SIGN, STANDING_IN_NEUTRAL, SPEED_WINDOW = 50120, 50149, 50150, 110115
 BATTERY_LOW, FROST, MUCH_POWER = 50134, 50135, 50136
-SPEED_TAPE, BATTERY_TAPE = 50133, 50137
+SPEED_TAPE, BATTERY_TAPE, TEMPERATURE_COLUMN, RANGE_COLUMN = 50133, 50137, 50138, 50139
 LIGHT_NEEDLE, LIGHT_COUNTER, LIGHT_WINDOW = 90116, range(50294, 50297), 110122
 DISTANCE_OVER_THE_SPEED = 50100
 SPEED_BARS, POWER_BARS, BATTERY_BARS, TEMPERATURE_BARS = range(50501, 50549), range(50561, 50577), range(50581, 50596), range(50841, 50857)
@@ -817,6 +817,14 @@ class Extras(Helper, unittest.TestCase):
             self.settle(speed=speed, battery=battery)
             self.assertEqual(tops, (self.places[SPEED_TAPE].top, self.places[BATTERY_TAPE].top))
 
+    def test_the_marks_for_temperature_and_range_climb_their_scales(self):
+        """The mark lies in the middle of a strip that rises out of its window. The look says where both scales begin and end."""
+        self.written = MakerString(b"temperature -20 40 1 range 0 600 1", 0)
+        self.open(DIALS, *self.slide(TEMPERATURE_COLUMN, 250, 250 + 240), *self.slide(RANGE_COLUMN, 250, 250 + 240))
+        for temperature, miles, tops in ((-20, 0, (0, 0)), (10, 186, (-120, -120)), (40, 400, (-240, -240)), (-30, 0, (0, 0))):
+            self.settle(temperature=temperature, left=miles)
+            self.assertEqual(tops, (self.places[TEMPERATURE_COLUMN].top, self.places[RANGE_COLUMN].top))
+
     def test_a_hand_points_to_the_range_in_the_unit_of_the_car(self):
         self.written = MakerString(b"range 0 500 250", 0)
         self.open(DIALS, RANGE_NEEDLE)
@@ -942,6 +950,7 @@ class Extras(Helper, unittest.TestCase):
 
 INTERFACE = ROOT / "captures/2026-12-26_first/res/lib/libzkgui.so"
 DRAWING = ROOT / "captures/2026-12-26_first/rootfs/libeasyui.so"
+PHONE_LINK = ROOT / "captures/2026-12-26_first/res/lib/liblylink.so"
 
 
 @unittest.skipUnless(INTERFACE.exists() and (ROOT / "build/starter.so").exists(), "needs the copy of the display and tools/build_helper.py")
@@ -960,17 +969,26 @@ class Starter(unittest.TestCase):
         wanted = set(re.findall(rb"_ZN?K?[0-9]\w+", (ROOT / "build/starter.so").read_bytes()))
         self.assertGreaterEqual(len(wanted), 17)
         wanted |= {b"zk_font_deinit", b"zk_font_set_truetype", b"zk_font_init"}
-        self.assertEqual(set(), {name.decode() for name in wanted} - self.offers(INTERFACE, DRAWING))
+        self.assertEqual(set(), {name.decode() for name in wanted} - self.offers(INTERFACE, DRAWING, PHONE_LINK))
 
-    def test_the_starter_stands_in_front_of_twelve_functions_only(self):
-        makers = {name for name in self.offers(ROOT / "build/starter.so") if name in self.offers(INTERFACE, DRAWING)}
+    def test_the_starter_stands_in_front_of_fourteen_functions_only(self):
+        makers = {name for name in self.offers(ROOT / "build/starter.so") if name in self.offers(INTERFACE, DRAWING, PHONE_LINK)}
         self.assertEqual({"_Z22SetCarplayDayNightModeh", "_Z34registerProtocolDataUpdateListenerPFvRK13SProtocolDataE", "_Z36unregisterProtocolDataUpdateListenerPFvRK13SProtocolDataE",
-                          "_ZN7navibar8onCreateEv", "_ZN7navibar7onClickEP6ZKBase",
+                          "_ZN7navibar8onCreateEv", "_ZN7navibar7onClickEP6ZKBase", "_ZN6lylink7ILyLink11getInstanceEv", "_Z13onPhoneHitDisv",
                           "_ZN17phonelinkActivity8onCreateEv", "_ZN15daymodeActivity8onCreateEv", "_ZN17nightmodeActivity8onCreateEv",
                           "_ZThn4_N17phonelinkActivity7onTimerEi", "_ZThn4_N15daymodeActivity7onTimerEi", "_ZThn4_N17nightmodeActivity7onTimerEi",
                           "_ZN19CanDisPlayNameSpace6CanDis10TirePreDisENSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEEP10ZKTextViewS8_"},
                          {name for name in makers if name.startswith("_Z")})
         self.assertEqual(set(), {name for name in makers if not name.startswith("_") })
+
+    def test_the_window_for_the_phone_is_written_where_the_interface_keeps_its_own(self):
+        """The starter knows the place only as a distance from the start of the interface."""
+        import re
+        from elftools.elf.elffile import ELFFile
+        place = int(re.search(r"PHONE_LINK = (0x[0-9a-f]+)", (ROOT / "helper/starter.c").read_text(encoding="utf-8")).group(1), 16)
+        with open(INTERFACE, "rb") as file:
+            kept = [(section["sh_addr"], section["sh_addr"] + section["sh_size"]) for section in map(ELFFile(file).get_section_by_name, (".data", ".bss"))]
+        self.assertTrue(any(start <= place and place + 0x2c <= end for start, end in kept), kept)
 
 
 if __name__ == "__main__":

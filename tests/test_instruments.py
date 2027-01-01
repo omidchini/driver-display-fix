@@ -612,6 +612,58 @@ class HiFi(Fading, Instruments, unittest.TestCase):
     added = added({"SpeedNeedle", "Dials", "TooFastSign1", "PowerNeedle", "BatteryNeedle"} | LIMIT_LINES, MARKS, full={"TemperatureNeedle", *HANDS}, full_without={"Outside"}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle"))
 
 
+class Control(Instruments, unittest.TestCase):
+    # The limit is a round sign of its own beside the speed, as large as the dial of the power.
+    limit_within = 176
+    layer_at = (1363, 322)
+    ours = ROOT / "build/control/ui"
+    added = added({"SpeedNeedle", "PowerNeedle", "Dials", "TooFastSign1"} | LIMIT_LINES | {bar for bar in test_look.BARS if bar.startswith("BatteryBar")} | {f"PowerBar{number}" for number in range(7, 11)}, set(), full=CLOCK | {"DistanceTape", "DistanceNumber", "BatteryColumn", "RangeColumn", "TemperatureColumn", "PowerBar6", "PowerBar11"},
+                  beside_the_phone={"DistancePulse"} | at_night("SpeedNeedle", "PowerNeedle"))
+
+    # The distance is a tall meter among others.
+    test_the_doors_stand_beside_the_distance = None
+
+
+class Airship(Instruments, unittest.TestCase):
+    limit_within = 115
+    layer_at = (899, 160)
+    ours = ROOT / "build/airship/ui"
+    added = added(SPEED_AND_STOPS | {"PowerNeedle"} | {bar for bar in test_look.BARS if bar.startswith("BatteryBar")}, MARKS, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "LimitStop"))
+
+
+class Tram(Instruments, unittest.TestCase):
+    # The limit is a sign of its own above the crank.
+    limit_within = 200
+    layer_at = (1089, 292)
+    ours = ROOT / "build/tram/ui"
+    added = added(SPEED_AND_STOPS | {"PowerNeedle", "BatteryNeedle"}, MARKS, full={"TemperatureNeedle", *HANDS}, full_without={"Outside"}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle", "LimitStop"))
+
+
+class Speedboat(Instruments, unittest.TestCase):
+    layer_at = (1111, 345)
+    ours = ROOT / "build/speedboat/ui"
+    added = added(SPEED_AND_STOPS | {"PowerNeedle", "BatteryNeedle"}, MARKS, full={"TemperatureNeedle", *HANDS}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle", "LimitStop"))
+
+
+class Rally(Instruments, unittest.TestCase):
+    # The limit stands between the dial of the battery and the warnings.
+    limit_within = 200
+    layer_at = (1006, 338)
+    ours = ROOT / "build/rally/ui"
+    added = added(SPEED_AND_STOPS | {"PowerNeedle", "BatteryNeedle"}, MARKS, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle", "LimitStop"))
+
+    # The lamps for the distance are a row, and every door has a switch below its lamp.
+    test_the_doors_stand_beside_the_distance = None
+
+    def test_every_light_has_its_switch_below_it(self):
+        """Lamp and switch are one picture, so that both change together."""
+        for name in test_look.SCREENS:
+            found = parts(screen(self.ours, name))
+            for light in ("TextView_nearLight", "TextView_sideLight", "TextView_farLight", "TextView_rearFogLight"):
+                place = found[light]["position"]
+                self.assertGreater(place["height"], 1.5 * place["width"], (name, light))
+
+
 class ShadesOnThePanel(unittest.TestCase):
     FIRST_CLEARLY_VISIBLE = 13
 
@@ -660,7 +712,7 @@ class Station(Instruments, unittest.TestCase):
     added = added(SPEED_AND_STOPS, MARKS, full=CLOCK | {bar for bar in test_look.BARS if bar.startswith(("PowerBar", "BatteryBar"))}, beside_the_phone=at_night("SpeedNeedle", "LimitStop"))
 
 
-for look in Deco, Cockpit, Tubes, Atlas, Jukebox, Chronograph, Bridge, Digital, Amber, Tourer, Bronze, Turbine, Floating, Steel, Submarine, Bullet, Stealth, Carbon, Steam, Skeleton, Station, Boulevard, Dome, Drum, HiFi:
+for look in Deco, Cockpit, Tubes, Atlas, Jukebox, Chronograph, Bridge, Digital, Amber, Tourer, Bronze, Turbine, Floating, Steel, Submarine, Bullet, Stealth, Carbon, Steam, Skeleton, Station, Boulevard, Dome, Drum, HiFi, Control, Airship, Tram, Speedboat, Rally:
     name = f"{look.__name__}Sidebar"
     globals()[name] = type(name, (test_look.Sidebar, unittest.TestCase), {"ours": look.ours, "__module__": __name__})
 del look

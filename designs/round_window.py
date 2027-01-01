@@ -25,11 +25,12 @@ class Strip:
 
 @dataclass
 class Number:
-    """The distance as one wheel of numbers around middle, each sign drawn around (0, 0)."""
+    """The distance as one wheel of numbers around middle, each sign drawn around (0, 0). front lies over the wheel, drawn from its upper left corner."""
     middle: tuple
     size: tuple
     sign: callable
     fades: bool
+    front: callable = None
 
 
 @dataclass
@@ -123,6 +124,8 @@ class RoundWindow:
             scale = self.glass[1] / 100
             yield self.picture("numbers"), width, height * len(signs), svg(width, height * len(signs), scene.shapes + "".join(
                 f'<g transform="translate({width / 2} {height * (at + .5)}) scale({scale:.4f})">{scene.number.sign(sign)}</g>' for at, sign in enumerate(signs)))
+            if scene.number.front:
+                yield self.picture("numbers_front"), width, height, svg(width, height, scene.number.front(width, height))
 
     def needle_size(self, reach):
         return tuple(math.ceil(size * self.glass[1] / 100) for size in reach)
@@ -150,7 +153,7 @@ class RoundWindow:
             add_slider(group, name, pattern, self.box(*strip.box), self.picture(name), self.length(strip), self.picture(f"{name}_front") if strip.front else "")
         if scene.number:
             box = self.number_box()
-            add_counter(group, "DistanceNumber", pattern, box, strip := [(self.picture("numbers"), 0, box[2])], "", seconds=strip if scene.number.fades else ())
+            add_counter(group, "DistanceNumber", pattern, box, strip := [(self.picture("numbers"), 0, box[2])], self.picture("numbers_front") if scene.number.front else "", seconds=strip if scene.number.fades else ())
         if scene.distance_over_the_speed:
             add(group, "DistanceOverTheSpeed", pattern, (0, 0, 1, 1))
             for part in [part for part in group.values() if isinstance(part, dict) and part.get("caption") in DISTANCE_PARTS]:

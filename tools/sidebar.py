@@ -26,10 +26,10 @@ SYMBOLS = {
 }
 # Every look with dials of its own belongs to one of these. The helper knows them by the same names.
 GROUPS = {
-    "old-school": ('<circle cx="24" cy="24" r="17"/><circle cx="24" cy="24" r="4.5"/><path d="M7.5 21L19.5 23M40.5 21L28.5 23M24 28.5V41"/>', ("amber", "boulevard", "digital", "dome", "drum", "vintage")),
+    "old-school": ('<circle cx="24" cy="24" r="17"/><circle cx="24" cy="24" r="4.5"/><path d="M7.5 21L19.5 23M40.5 21L28.5 23M24 28.5V41"/>', ("amber", "boulevard", "digital", "dome", "drum", "rally", "vintage")),
     "modern": ('<path d="M12 36A17 17 0 1 1 36 36Z"/><rect x="17.5" y="19" width="13" height="9.5" rx="3"/><path d="M7.5 22H17.5M30.5 22H40.5M20.5 28.5L18.5 36M27.5 28.5L29.5 36"/>', ("bronze", "carbon", "floating", "skeleton", "stealth", "steel", "tourer", "turbine")),
-    "vehicles": ('<path d="M24 6V42M17 14H31M9 27C10 36 17 41 24 42C31 41 38 36 39 27M9 27L5.5 32M9 27L14 30.5M39 27L42.5 32M39 27L34 30.5"/><circle cx="24" cy="6" r="3"/>', ("bridge", "bullet", "cockpit", "steam", "submarine")),
-    "fantasy": ('<path d="M31 8A17 17 0 1 0 40 31A14 14 0 0 1 31 8z"/><path d="M39 9V17M35 13H43"/>', ("atlas", "chronograph", "deco", "hifi", "jukebox", "station", "tubes")),
+    "vehicles": ('<path d="M24 6V42M17 14H31M9 27C10 36 17 41 24 42C31 41 38 36 39 27M9 27L5.5 32M9 27L14 30.5M39 27L42.5 32M39 27L34 30.5"/><circle cx="24" cy="6" r="3"/>', ("airship", "bridge", "bullet", "cockpit", "speedboat", "steam", "submarine", "tram")),
+    "fantasy": ('<path d="M31 8A17 17 0 1 0 40 31A14 14 0 0 1 31 8z"/><path d="M39 9V17M35 13H43"/>', ("atlas", "chronograph", "control", "deco", "hifi", "jukebox", "station", "tubes")),
 }
 DARK = {"back": '<div style="width:178px;height:600px;border-radius:26px 0 0 26px;background:#15181c;box-shadow:inset 1px 0 0 #353b42"></div>',
         "front": "#eceff3", "quiet": "#98a1ab", "tile": "#2b3138", "mark": "#eceff3"}
@@ -51,7 +51,7 @@ def named_tile(picture, title, style, in_use):
     width, height = TILE
     ring = f'box-shadow:inset 0 0 0 3px {style["mark"]}' if in_use else "box-shadow:inset 0 0 0 1px #ffffff2e"
     return (f'<div style="position:relative;width:{width}px;height:{height}px;border-radius:14px;overflow:hidden;background:#0c0d0f">{picture}'
-            f'<div style="position:absolute;top:60px;width:{width}px;font:600 12px/20px Look;letter-spacing:.4px;text-align:center;color:#f2ede2">{title}</div>'
+            f'<div style="position:absolute;top:60px;width:{width}px;font:600 12px/20px Look;letter-spacing:{.4 if len(title) < 12 else 0}px;text-align:center;color:#f2ede2">{title}</div>'
             f'<div style="position:absolute;inset:0;border-radius:14px;{ring}"></div></div>')
 
 

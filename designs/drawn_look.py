@@ -225,6 +225,10 @@ class DrawnLook:
     def lamp_size(self, radius):
         return (2 * (radius + self.room_for_light),) * 2
 
+    def size_of_lamp(self, name, radius):
+        """For a look some of whose lamps light up more than themselves."""
+        return self.lamp_size(radius)
+
     def signs(self, layout):
         """What lights up in a box of its own, as (name, how it is drawn, box)."""
         return ([("limit", self.limit, layout.limit)] if self.limit_lights_up(layout) else []) + ([("brake", self.brake, layout.brake)] if layout.brake else [])
@@ -288,7 +292,7 @@ class DrawnLook:
             yield file(f"{layout.name}_{name}"), *middle(*box[2:], drawn)
         for places, radius in ((layout.lamps, layout.lamp_radius), (layout.turns, layout.turn_radius)):
             for name in places:
-                yield file(f"{layout.name}_{name}"), *middle(*self.lamp_size(radius), self.lamp(name, radius, theme, True))
+                yield file(f"{layout.name}_{name}"), *middle(*self.size_of_lamp(name, radius), self.lamp(name, radius, theme, True))
         for name, sign, box in self.signs(layout):
             yield file(f"{layout.name}_{name}"), *middle(*box[2:], sign(*box[2:], theme, True))
         whole, middles = layout.all_gears()
@@ -311,8 +315,8 @@ class DrawnLook:
         file = lambda name: self.file(mode, f"{layout.name}_{name}")
         lamps = {}
         for places, radius in ((layout.lamps, layout.lamp_radius), (layout.turns, layout.turn_radius)):
-            width, height = self.lamp_size(radius)
-            lamps |= {name: (file(name), (x - width // 2, y - height // 2, width, height)) for name, (x, y) in places.items()}
+            sizes = {name: self.size_of_lamp(name, radius) for name in places}
+            lamps |= {name: (file(name), (x - sizes[name][0] // 2, y - sizes[name][1] // 2, *sizes[name])) for name, (x, y) in places.items()}
         hands, needles = self.hands(layout, theme), {}
         for name, (hub, rests_at) in layout.needles.items():
             hand = hands[name]

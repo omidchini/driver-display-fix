@@ -19,10 +19,11 @@ ON_ITS_OWN = ["-target", "arm-linux-musleabihf", "-static", "-s"]
 INSIDE_THE_INTERFACE = ["-target", "arm-linux-gnueabihf.2.28"]
 PROGRAMS = {"relay": ["relay.c", "correct.c", "message.c"], "demo": ["-DDEMO", "relay.c", "correct.c", "message.c", "demo.c"], "relay_test": ["relay_test.c"], "trial": ["trial.c", "interface.c"],
             "restart": ["restart.c", "interface.c"]}
-LIBRARY = "starter", "extras", "wheels", "night", "themes", "screens"
+LIBRARY = "starter", "extras", "wheels", "night", "themes", "screens", "phone_window"
 LOOKS, SCREENS = "looks", "screens"
 AT_RANDOM = "random"
 TILE = "theme.png"
+PHONE_WINDOW = "phone_window.txt"
 OWN_NUMBERS = "colours.txt", "battery.txt"
 INTERFACE = "libzkgui.so"
 STICK, MEMORY = "/mnt/usb1", "/tmp"
@@ -50,13 +51,16 @@ def group_of(look):
     return next((group for group, (_, looks) in GROUPS.items() if look in looks), None)
 
 
-def settings_starting_from(folder, look=None, group=None):
+def settings_starting_from(folder, look=None, group=None, build=BUILD):
     """The interface reads its settings from a stick or from memory before it reads its own.
     The starter fills the folder in memory before the interface opens a screen."""
     screens = {"resPath": f"{MEMORY}/{SCREENS}/", "ownScreens": own_screens_of(look, folder)} if look else {}
     group = group or group_of(look)
     if group:
         screens["group"] = group
+    window = build / (look or "") / PHONE_WINDOW
+    if look and window.exists():
+        screens["phoneWindow"] = window.read_text(encoding="ascii").strip()
     return json.dumps({**SETTINGS, "startupLibPath": f"{folder}/starter.so", **screens}, indent=1)
 
 

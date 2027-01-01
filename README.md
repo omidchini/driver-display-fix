@@ -43,7 +43,7 @@ You need a Windows PC, an empty USB stick of up to 32 GB, and about 10 minutes.
 
 ## The looks
 
-Twenty-six looks, each inspired by the style of a time or a place and made from scratch, with no name, logo or picture of a car maker. **ORIGINAL** keeps the maker's look and only corrects the values. With **RANDOM**, the
+Thirty-one looks, each inspired by the style of a time or a place and made from scratch, with no name, logo or picture of a car maker. **ORIGINAL** keeps the maker's look and only corrects the values. With **RANDOM**, the
 display shows another look at every start: of all looks, or only of one group. The brass, leather, glass, wood and rust in most of them are calculated, with light that is followed ray by ray, and not photographed.
 
 **A watch without a back**
@@ -66,7 +66,7 @@ In stealth and bronze, a small car takes the place of the speed while a door is 
 
 **Not in the pictures yet**
 
-Four more: a car of 1937 with turned metal and red lacquer, a dashboard of 1960 under one glass dome, numbers on turning drums from the 1970s, and a hi-fi amplifier with lit meters.
+Nine more: a car of 1937 with turned metal and red lacquer, a dashboard of 1960 under one glass dome, numbers on turning drums from the 1970s, a rally car, a hi-fi amplifier with lit meters, a control room with a lit diagram of the energy, an airship, an old tram, and a speedboat.
 
 **Stars and machines**
 

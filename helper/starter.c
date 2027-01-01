@@ -3,10 +3,12 @@
  * It puts the screens of the look together in memory, from the maker's files on the display and our own beside this library.
  * On a display with another version of the interface it does nothing but leave a note.
  * It also stands in front of a few of the interface's functions, to fill the parts our own look adds to its screens,
- * loads the font of that look, lets the sidebar switch to another look, and sets the colours of the panel.
+ * loads the font of that look, lets the sidebar switch to another look, sets the colours of the panel,
+ * and gives the phone's picture the place and the size the look has for it.
  */
 #define _GNU_SOURCE
 #include "night.h"
+#include "phone_window.h"
 #include "screens.h"
 #include "themes.h"
 #include <dlfcn.h>
@@ -49,6 +51,8 @@
 /* Everything here was made for interface 1.0.7 UI02. In another one the car's values lie elsewhere. */
 enum { KNOWN_INTERFACE_SIZE = 602628 };
 static const uint32_t KNOWN_INTERFACE_SUM = 0xC5B40FA1;
+enum { PHONE_LINK = 0x72014 }; /* From the start of the interface in memory. */
+enum { PHONE_PICTURE = 95001 };
 
 enum { SECONDS_TO_WATCH_PHONE_ADDRESSES = 120 };
 enum { TICK = 90, TICK_MILLISECONDS = 20 };
@@ -271,6 +275,8 @@ static struct {
 static listener latest;
 static struct theme_picker theme_picker;
 static void *open_sidebar;
+static void *screen_beside_phone;
+static listener listener_beside_phone;
 static bool (*is_open)(const void *screen);
 
 static void *interface(void) {
@@ -360,6 +366,7 @@ static void open_screen(listener own, void *screen) {
 
 void UNREGISTER(listener own) {
     call_maker(NAME_OF(UNREGISTER), own);
+    if (own == listener_beside_phone) screen_beside_phone = NULL;
     for (struct open_screen *open = screens; own && open < screens + 4; open++)
         if (open->own == own) *open = (struct open_screen){0};
 }
@@ -374,6 +381,38 @@ static bool tick(const char *function, void *listener_in_screen, int id) {
     }
     bool (*own)(void *, int) = (bool (*)(void *, int))makers_own(function);
     return own && own(listener_in_screen, id);
+}
+
+static const struct phone_window *phone_window(void) {
+    static bool looked, found;
+    static struct phone_window window;
+    char settings[256], text[64];
+    if (!looked) found = interface_is_known && next_to_this_library(SETTINGS, settings, sizeof settings) && read_setting(settings, PHONE_WINDOW, text, sizeof text) && read_phone_window(text, &window);
+    looked = true;
+    return found ? &window : NULL;
+}
+
+/* The interface asks for this after it has written down its window for the phone, and before it hands it over. */
+void *_ZN6lylink7ILyLink11getInstanceEv(void) {
+    void *(*own)(void) = (void *(*)(void))makers_own(__func__);
+    void *in_the_interface = makers_own("_Z13onPhoneHitDisv");
+    Dl_info library;
+    if (phone_window() && in_the_interface && dladdr(in_the_interface, &library)) place_phone_link((struct phone_link *)((char *)library.dli_fbase + PHONE_LINK), phone_window());
+    return own ? own() : NULL;
+}
+
+/* The maker's program makes the part behind which the phone's picture lies as wide as its own window, again and again. */
+static void place_phone_picture(void) {
+    const struct phone_window *window = phone_window();
+    void *part = window && screen_beside_phone && know_the_maker() ? maker.find_part(screen_beside_phone, PHONE_PICTURE) : NULL;
+    void (*set_place)(void *, const struct place *) = (void (*)(void *, const struct place *))makers_own("_ZN11ZKVideoView11setPositionERK14LayoutPosition");
+    if (part && set_place) set_place(part, &(struct place){window->left, window->top, window->width, window->height});
+}
+
+void _Z13onPhoneHitDisv(void) {
+    void (*own)(void) = (void (*)(void))makers_own(__func__);
+    if (own) own();
+    place_phone_picture();
 }
 
 /* The maker's program calls this whenever it changes the screen beside the phone between day and night. */
@@ -398,7 +437,13 @@ static void create(const char *function, void *screen) {
     if (latest && know_the_maker()) open_screen(latest, screen);
 }
 
-void _ZN17phonelinkActivity8onCreateEv(void *screen) { create(__func__, screen); }
+void _ZN17phonelinkActivity8onCreateEv(void *screen) {
+    screen_beside_phone = screen;
+    create(__func__, screen);
+    listener_beside_phone = latest;
+    place_phone_picture();
+}
+
 void _ZN15daymodeActivity8onCreateEv(void *screen) { create(__func__, screen); }
 void _ZN17nightmodeActivity8onCreateEv(void *screen) { create(__func__, screen); }
 

@@ -6,7 +6,7 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
-from build_helper import MEMORY, SETTINGS, STICK, built_looks, own_screens_of, settings_of, settings_starting_from
+from build_helper import MEMORY, PHONE_WINDOW, SETTINGS, STICK, built_looks, own_screens_of, settings_of, settings_starting_from
 
 CAPTURED = pathlib.Path(__file__).resolve().parent.parent / "captures" / "2026-12-26_first" / "res" / "etc" / "EasyUI.cfg"
 
@@ -27,6 +27,14 @@ class Settings(unittest.TestCase):
         self.assertEqual({"cockpit": "vehicles", "original": None, "random": None, "vintage": "old-school", **{f"random_{group}": group for group in ("old-school", "modern", "vehicles", "fantasy")}},
                          {name: settings.get("group") for name, settings in files.items()})
         self.assertEqual({"/mnt/usb1/screens/random/"}, {settings["ownScreens"] for name, settings in files.items() if name.startswith("random")})
+
+    def test_a_look_can_bring_its_own_window_for_the_phone(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for look in ("plain", "other"):
+                pathlib.Path(folder, look).mkdir()
+            pathlib.Path(folder, "plain", PHONE_WINDOW).write_text("440 84 720 432\n", encoding="ascii")
+            windows = [json.loads(settings_starting_from(STICK, look, build=pathlib.Path(folder))).get("phoneWindow") for look in ("plain", "other", None)]
+            self.assertEqual(["440 84 720 432", None, None], windows)
 
     def test_offers_only_looks_with_a_tile(self):
         with tempfile.TemporaryDirectory() as folder:
