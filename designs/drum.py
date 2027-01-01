@@ -13,7 +13,7 @@ WHEELS = Wheels("drum", {"speed": (84, 164), "panel_speed": (62, 122), "value": 
                 {"Odometer": {6: "tenth"}, "TripCounter": {4: "tenth"}}, {"Odometer": (6, "dot", .42), "TripCounter": (4, "dot", .42), "Clock": (2, "colon", .42)})
 LAMPS = "low", "side", "high", "fog", "hold", "wheel", "belt", "brake"
 DOORS = dict(zip(("left_front", "hood", "right_front", "left_back", "trunk", "right_back"), ("FL", "F", "FR", "RL", "T", "RR")))
-PANE, STEPS = (48, 52), 7
+PANE, STEPS = (42, 45), 7
 RED = "#ff3a22"
 
 
@@ -40,7 +40,7 @@ class Drums:
 
 DRUMS = {"full": Drums(Drum(556, 488, 1), Drum(262, 238, 1), Drum(1100, 238, -1), (306, 306), (120, 120), (2.7, 3.8, 4.3), 29, 24),
          "panel": Drums(Drum(42, 492, 1), Drum(42, 236, 1), Drum(298, 236, -1), (176, 350), (86, 52), (2.2, 2.6, 3.0), 22, 17)}
-CELL = {"full": (76, 38), "panel": (44, 32)}
+CELL = {"full": (72, 34), "panel": (44, 32)}
 SATELLITE = {"full": (90, 66), "panel": (74, 57)}
 DAY = dict(light1="-.45,-.72,.60", size1=".55,.18", colour1="5.2,5.1,5.0", light2=".94,-.05,.55", size2=".09,.6", colour2="2.8,3.0,3.4", room=".040,.042,.048", ceiling=".55,.56,.58", eye="900.", soft="true")
 NIGHT = brighter(dict(light1="-.45,-.72,.60", size1=".55,.10", colour1=".75,.85,1.05", light2=".94,-.05,.55", size2=".07,.6", colour2=".7,.8,1.1", room=".010,.011,.015", ceiling=".05,.055,.07", eye="900.", soft="true"), 2.4)
@@ -54,9 +54,9 @@ class TurningDrum(NumberDrums, Real, DrawnLook):
     room_for_light = 5
     front, quiet, mark = "#fff1dc", "#f0d9bb", "#ff8a1e"
     full = Layout("full", FULL, WHEELS.places(Speed=((806, 306), "speed"), SpeedLimit=((988, 307), "limit"), PowerCounter=((434, 306), "value"), Battery=((1168, 306), "value"), Odometer=((360, 490), "small"), TripCounter=((524, 490), "small"), RangeCounter=((1054, 490), "small"), Outside=((1150, 490), "small"), Clock=((1254, 490), "small")),
-                  {name: (800 + round((at - 3.5) * 94) + (10 if at > 3 else -10), 134) for at, name in enumerate(LAMPS)}, 20, {"left": (367, 134), "right": (1233, 134)}, 20,
+                  {name: (800 + round((at - 3.5) * 88) + (8 if at > 3 else -8), 144) for at, name in enumerate(LAMPS)}, 20, {"left": (396, 144), "right": (1204, 144)}, 20,
                   (948, 266, 80, 80), (676, 464, 62, 50), ((1500, 310), 66), (100, 310))
-    panel = Layout("panel", PANEL, WHEELS.places(Speed=((304, 176), "panel_speed"), SpeedLimit=((472, 177), "panel_limit"), PowerCounter=((210, 350), "panel_value"), Battery=((366, 350), "panel_value"), TripCounter=((223, 558), "panel"), Outside=((306, 558), "panel"), RangeCounter=((371, 558), "panel")),
+    panel = Layout("panel", PANEL, WHEELS.places(Speed=((304, 176), "panel_speed"), SpeedLimit=((472, 177), "panel_limit"), PowerCounter=((210, 350), "panel_value"), Battery=((366, 350), "panel_value"), TripCounter=((229, 558), "panel"), Outside=((306, 558), "panel"), RangeCounter=((365, 558), "panel")),
                    {name: (288 + round((at - 3.5) * 51) + (4 if at > 3 else -4), 52) for at, name in enumerate(LAMPS)}, 16, {"left": (55, 52), "right": (521, 52)}, 16,
                    (437, 142, 70, 70), (188, 464, 50, 42), ((496, 520), 57), (80, 520))
 
@@ -187,12 +187,12 @@ class TurningDrum(NumberDrums, Real, DrawnLook):
 
     def scene(self, theme):
         """Six panes that light up red for an open door, and seven bars that get shorter towards the car ahead."""
-        places = {name: ((at % 3 - 1) * 55, (at // 3 - .5) * 58 - 14) for at, name in enumerate(DOORS)}
+        places = {name: ((at % 3 - 1) * 48, (at // 3 - .5) * 51 - 10) for at, name in enumerate(DOORS)}
         pane = lambda at, fill: rect(at[0] - PANE[0] / 2, at[1] - PANE[1] / 2, *PANE, fill=fill, rx=6)
-        sign = lambda name, colour: type_(DOORS[name], (places[name][0], places[name][1] + 2), 27, colour, 600, 86)
+        sign = lambda name, colour: type_(DOORS[name], (places[name][0], places[name][1] + 2), 24, colour, 600, 86)
         bar = lambda step, fill: rect(-(56 - step * 5), 42 - step * 18, 2 * (56 - step * 5), 12, fill=fill, rx=4)
         return Scene(self.shapes(theme), "".join(bar(step, "#2c2018") for step in range(STEPS)), "".join(pane(at, "#1b1716") + sign(name, theme["quiet"]) for name, at in places.items()),
-                     {name: shining(pane(at, RED)) + sign(name, "#ffffff") for name, at in places.items()}, [shining(bar(step, theme["orange"])) for step in range(STEPS)], area=(-64, -74, 128, 136), doors_area=(-86, -74, 172, 136))
+                     {name: shining(pane(at, RED)) + sign(name, "#ffffff") for name, at in places.items()}, [shining(bar(step, theme["orange"])) for step in range(STEPS)], area=(-64, -74, 128, 136), doors_area=(-76, -74, 152, 136))
 
 
 if __name__ == "__main__":

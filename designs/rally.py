@@ -89,8 +89,8 @@ class Rally(Bench):
     full = Layout("full", FULL, WHEELS.places(Speed=((800, 302), "speed"), PowerCounter=((508, 199), "value"), Battery=((1092, 199), "value"), RangeCounter=((508, 352), "range"), Odometer=((212, 136), "trip"), TripCounter=((212, 250), "trip"), Clock=((1388, 136), "trip"), Outside=((1388, 250), "trip"), SpeedLimit=((1092, 349), "limit")),
                   lamps_of(COCKPITS["full"], 21, (444, 504, 1096, 1156), 530), 21, {"left": (612, 530), "right": (988, 530)}, 26, (1047, 303, 90, 90), (676, 499, 62, 62), ((800, 448), 100), doors_at(COCKPITS["full"]),
                   {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), ((800, 214), -130)), "PowerNeedle": ((508, 146), -130), "BatteryNeedle": ((1092, 146), -130)})
-    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 248), "panel_speed"), PowerCounter=((70, 158), "panel_small"), Battery=((506, 158), "panel_small"), RangeCounter=((62, 226), "panel"), TripCounter=((74, 306), "panel"), Outside=((502, 306), "panel"), SpeedLimit=((514, 223), "panel_limit")),
-                   lamps_of(COCKPITS["panel"], 17, (34, 82, 494, 542), 570), 17, {"left": (152, 570), "right": (424, 570)}, 19, (482, 190, 64, 64), (196, 548, 46, 44), ((288, 522), 100), doors_at(COCKPITS["panel"]),
+    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 248), "panel_speed"), PowerCounter=((70, 158), "panel_small"), Battery=((506, 158), "panel_small"), RangeCounter=((70, 226), "panel"), TripCounter=((70, 306), "panel"), Outside=((506, 306), "panel"), SpeedLimit=((506, 223), "panel_limit")),
+                   lamps_of(COCKPITS["panel"], 17, (34, 82, 494, 542), 570), 17, {"left": (152, 570), "right": (424, 570)}, 19, (474, 190, 64, 64), (196, 548, 46, 44), ((288, 522), 100), doors_at(COCKPITS["panel"]),
                    {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), ((288, 176), -130)), "PowerNeedle": ((70, 72), -130), "BatteryNeedle": ((506, 72), -130)})
 
     def materials(self, theme):
@@ -176,9 +176,6 @@ class Rally(Bench):
         name = f"{layout.name}{round(x)}"
         soft = f'<filter id="soft-{name}"><feGaussianBlur stdDeviation="2"/></filter><mask id="switch-{name}" maskUnits="userSpaceOnUse" x="0" y="0" width="1600" height="600">' + rect(x - wide / 2 + 5, switches.pivot - half + 5, wide - 10, 2 * half - 10, fill="#fff", filter=f"url(#soft-{name})") + "</mask>"
         return f'<svg x="{x - wide / 2 - at[0]}" y="{switches.pivot - half - at[1]}" width="{wide}" height="{2 * half}" viewBox="{x - wide / 2} {switches.pivot - half} {wide} {2 * half}">{soft}<g mask="url(#switch-{name})">{shown(whole, 0, 0, *size)}</g></svg>'
-
-    def layout_of(self, radius):
-        return self.full if radius in (self.full.lamp_radius, self.full.turn_radius) else self.panel
 
     def size_of_lamp(self, name, radius):
         return COCKPITS[self.layout_of(radius).name].switches.light_box(radius)[1] if name in LIGHTS else super().size_of_lamp(name, radius)

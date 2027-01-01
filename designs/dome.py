@@ -15,11 +15,11 @@ WHEELS = Wheels("dome", {"speed": (44, 78), "panel_speed": (31, 54), "total": (1
 # The middle of the dome and the radius of its glass. Everything under it is measured for the large one.
 DOMES, DRAWN_FOR = {"full": ((800, 500), 462), "panel": ((288, 296), 262)}, 462
 SPEED, MOST_SPEED = 84, 240
-WINDOW, WINDOW_TURNED, OUTSIDE, CLOCK_RADIUS = 26, 53, 120, 104
+WINDOW, WINDOW_TURNED, OUTSIDE, CLOCK_RADIUS = 24, 55, 120, 104
 CLOCK, OUTSIDE_AT = (144, 456), (1456, 456)
 DOORS, DISTANCES = ("FL", "F", "FR", "RL", "T", "RR"), tuple("1234567")
 OPEN = "left_front", "hood", "right_front", "left_back", "trunk", "right_back"
-PADDLES, PADDLE_HIGH = 228, 74
+PADDLES, PADDLE_HIGH, GLASS = 224, 70, 4.5
 HUB = {"full": 112, "panel": 126}
 BUTTON = {"full": (44, 40), "panel": (39, 40)}
 SIDES = -1, 1
@@ -53,16 +53,16 @@ def bent(at, r, a, b, wide, colour):
 def paddle(names, number):
     """The middle and the width of one paddle in its row, which is drawn around (0, 0)."""
     step = PADDLES / len(names)
-    return -PADDLES / 2 + (number + .5) * step, step - 7
+    return -PADDLES / 2 + (number + .5) * step, step - 5
 
 
 def sign_on_a_paddle(names, number, colour):
-    return type_(names[number], (paddle(names, number)[0], -3), 16, colour, 600, 88)
+    return type_(names[number], (paddle(names, number)[0], 1), 17, colour, 600, 88)
 
 
 def glass_of_a_paddle(names, number, colour):
     middle, width = paddle(names, number)
-    return rect(middle - width / 2 + 5, -19, width - 10, 30, fill=colour, rx=3)
+    return rect(middle - width / 2 + GLASS, GLASS - PADDLE_HIGH / 2, width - 2 * GLASS, PADDLE_HIGH - 2 * GLASS, fill=colour, rx=3)
 
 
 def lit_paddle(names, number, pane, ink):
@@ -79,11 +79,11 @@ class Dome(NumberDrums, Real, DrawnLook):
     dials = f"speed 0 {MOST_SPEED} {2 * SPEED} power -80 80 {2 * WINDOW} battery 0 100 {2 * WINDOW} temperature -20 40 {2 * OUTSIDE}"
     room_for_light = 4
     front, quiet, mark = "#f4f3ec", "#cfe3e4", "#ffd27a"
-    full = Layout("full", FULL, WHEELS.places(Speed=((800, 476), "speed"), SpeedLimit=((800, 541), "limit"), Odometer=((800, 231), "total"), TripCounter=((759, 288), "small"), RangeCounter=((847, 288), "small"), PowerCounter=((652, 424), "small"), Battery=((948, 424), "small")),
+    full = Layout("full", FULL, WHEELS.places(Speed=((800, 476), "speed"), SpeedLimit=((800, 541), "limit"), Odometer=((800, 236), "total"), TripCounter=((766, 291), "small"), RangeCounter=((852, 291), "small"), PowerCounter=((652, 424), "small"), Battery=((948, 424), "small")),
                   {name: (800 + side * (236 + 62 * at), 546) for side, names in zip(SIDES, (("low", "side", "high", "fog"), ("hold", "wheel", "belt", "brake"))) for at, name in enumerate(names)}, 21, {"left": (646, 546), "right": (954, 546)}, 24,
                   (761, 522, 78, 38), (700, 340, 50, 40), ((1456, 263), 100), (144, 263),
                   {"SpeedNeedle": ((800, 500), -SPEED), "PowerNeedle": ((800, 500), -WINDOW_TURNED - WINDOW), "BatteryNeedle": ((800, 500), WINDOW_TURNED - WINDOW), "TemperatureNeedle": (OUTSIDE_AT, -OUTSIDE), "HourHand": (CLOCK, 0), "MinuteHand": (CLOCK, 0)})
-    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 284), "panel_speed"), SpeedLimit=((288, 332), "panel_limit"), TripCounter=((288, 160), "small"), PowerCounter=((203, 251), "tiny"), Battery=((373, 251), "tiny"), Outside=((84, 556), "panel"), RangeCounter=((492, 556), "panel")),
+    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 284), "panel_speed"), SpeedLimit=((288, 332), "panel_limit"), TripCounter=((288, 160), "small"), PowerCounter=((234, 214), "tiny"), Battery=((342, 214), "tiny"), Outside=((84, 556), "panel"), RangeCounter=((492, 556), "panel")),
                    {name: (288 + side * (100 + 44 * at), 328) for side, names in zip(SIDES, (("low", "side", "high", "fog"), ("hold", "wheel", "belt", "brake"))) for at, name in enumerate(names)}, 17, {"left": (32, 34), "right": (544, 34)}, 20,
                    (258, 318, 60, 28), (200, 533, 44, 40), ((432, 428), 105), (144, 428),
                    {"SpeedNeedle": ((288, 296), -SPEED), "PowerNeedle": ((288, 296), -WINDOW_TURNED - WINDOW), "BatteryNeedle": ((288, 296), WINDOW_TURNED - WINDOW)})
@@ -109,7 +109,7 @@ class Dome(NumberDrums, Real, DrawnLook):
         ends = 640 if full else C[1] + 74
         def half(inner, outer, low, high, name, soft, below):
             s.add(f"ext(max(ring(q-{v2(*C)},{inner:.1f},{outer:.1f}),q.y-{below:.1f}),p.z,{low:.1f},{high:.1f},{soft:.1f})", name, C)
-        half(R + 14 * k, R + 74 * k if full else R + 22, -20, 46 * k, "hide", 24 * k, ends)
+        half(R + 14 * k, R + 56 * k if full else R + 22, -20, 46 * k, "hide", 24 * k, ends)
         half(R, R + 14 * k, -20, 40 * k, "chrome", 5 * k, ends)
         # Beside the phone there are other parts below the dome, so there it stands on the padding instead of in it.
         up = 0 if full else 10
@@ -154,7 +154,7 @@ class Dome(NumberDrums, Real, DrawnLook):
     def middle(self, s, C, k, theme, layout):
         """The counters on a black wedge, the push buttons for the gears, and the speed on the hub."""
         full = layout.name == "full"
-        wedge = [(C[0] + x * (1 if full else .88), C[1] - y * k) for x, y in ((-106, 304), (106, 304), (86, 184), (-86, 184))] if full else [(C[0] - 62, 120), (C[0] + 62, 120), (C[0] + 54, 184), (C[0] - 54, 184)]
+        wedge = [(C[0] + x, C[1] - y) for x, y in ((-100, 300), (100, 300), (94, 182), (-94, 182))] if full else [(C[0] - 58, 128), (C[0] + 58, 128), (C[0] + 54, 184), (C[0] - 54, 184)]
         s.poly(wedge, -10, 44 * k, "hub", 10 * k, 3 * k)
         for name, title in (("Odometer", "TOTAL KM"), ("TripCounter", "TRIP KM"), ("RangeCounter", "RANGE"), ("PowerCounter", ""), ("Battery", "")):
             if name not in layout.counters or name == "RangeCounter" and not full:
@@ -184,8 +184,8 @@ class Dome(NumberDrums, Real, DrawnLook):
         full = layout.name == "full"
         for side in SIDES:
             if full:
-                x = C[0] + side * 292
-                s.box(x - 208, 508, 416, 110, -10, 22, "brushed", 10, 4)
+                x = C[0] + side * 271
+                s.box(x - 229, 504, 458, 114, -10, 22, "brushed", 10, 4)
             else:
                 s.add(f"ext(max(max(disc(q-{v2(*C)},{R}.),box(q-{v2(C[0] + side * 150, C[1] + 34)},vec2(116.,31.),6.)),{C[1] + 4}.-q.y),p.z,-10.,14.,3.)", "brushed")
         for places, radius in ((layout.lamps, layout.lamp_radius), (layout.turns, layout.turn_radius)):
@@ -205,7 +205,9 @@ class Dome(NumberDrums, Real, DrawnLook):
         s.box(x - 120 * k, y - 47 * k, 240 * k, 94 * k, 0, 26, "key", 8, 3)
         for number in range(len(names)):
             middle, width = paddle(names, number)
-            s.code.append(f"{{ vec3 c=vec3(q-{v2(x + middle * k, y)},p.z-26.); c.z-=-c.y*.34; h=U(h,vec2(ext(box(c.xy,vec2({width / 2 * k:.1f},{PADDLE_HIGH / 2 * k:.1f}),5.),c.z,-20.,14.,4.)*.9,{s.of('chrome')}.)); }}")
+            wide, high = width * k, PADDLE_HIGH * k
+            s.box(x + middle * k - wide / 2, y - high / 2, wide, high, 0, 32, "chrome", 5, 3.5)
+            s.box(x + middle * k - wide / 2 + GLASS * k, y - high / 2 + GLASS * k, wide - 2 * GLASS * k, high - 2 * GLASS * k, 0, 33, "key", 3, .6)
         self.label(s, "DOORS" if side < 0 else "GAP AHEAD", (x, y + (64 if full else 59)), 104, theme)
 
     def label(self, s, title, at, width, theme):
@@ -262,8 +264,10 @@ class Dome(NumberDrums, Real, DrawnLook):
         return rect(2 - width / 2, 2 - height / 2, width - 4, height - 4, fill="none", stroke=RED if known else "#3a2420", stroke_width=4 if width > 70 else 3, rx=height / 2 - 2)
 
     def gear(self, letter, width, height, theme, chosen):
-        drawn = type_(letter, (0, 1), 26 if chosen else 21, theme["chosen"] if chosen else "#7c8789", 700 if chosen else 600, 100)
-        return shining(drawn) if chosen else drawn
+        if not chosen:
+            return type_(letter, (0, 1), 21, "#7c8789", 600, 100)
+        wide, tall = (side - 13 for side in BUTTON["full" if width == self.full.gears[2] else "panel"])
+        return shining(rect(-wide / 2, -tall / 2, wide, tall, fill=theme["chosen"], rx=4)) + type_(letter, (0, 1), 23, "#14181a", 700, 100)
 
     def hands(self, layout, theme):
         light_, night, k = self.light(theme), theme["shines"], DOMES[layout.name][1] / DRAWN_FOR

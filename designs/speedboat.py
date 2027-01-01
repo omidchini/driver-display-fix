@@ -1,4 +1,4 @@
-"""Builds the speedboat look, after varnished motor boats of the 1960s, into build/speedboat/ui: a white dashboard with a chrome edge on mahogany, turquoise dials, and a chrome gate with a red lever for the gears."""
+"""Builds the speedboat look, after varnished motor boats of the 1960s, into build/speedboat/ui: a white dashboard with a chrome edge on the dark, polished side of a hull, turquoise dials, and a chrome gate with a red lever for the gears."""
 import sys
 from dataclasses import dataclass
 
@@ -6,21 +6,30 @@ from assembly import FULL, PANEL, Wheels
 from bench import CHARGES, DEGREES, DOORS, MOST_SPEED, POWERS, SPEEDS, Bench, Dial, door_places
 from drawing import circle, rect, shining
 from drawn_look import Layout
-from forge import Forge, hand, kind, shown, stops, v2
+from forge import Forge, hand, kind, linear_colour, shown, stops, v2
 from round_window import Scene
-from vintage_pictures import walnut
 
 WHEELS = Wheels("speedboat", {"speed": (36, 56), "panel_speed": (30, 47), "value": (24, 37), "small": (18, 28), "limit": (14, 26), "panel": (18, 29), "panel_small": (13, 21), "panel_limit": (11, 21)},
                 {"Odometer": {6: "tenth"}, "TripCounter": {4: "tenth"}, "SpeedLimit": dict.fromkeys(range(3), "sign")}, {"Odometer": (6, "dot", .42), "TripCounter": (4, "dot", .42)})
-GEARS, STEPS, PLANK = "PRND", 7, 50
+GEARS, STEPS = "PRND", 7
 LIT = "#8ff2e4"
 THEMES = {
     "Day": dict(paper="#128c97", ink="#ffffff", middle="#f4f0e2", on_middle="#123438", label="#123438", on_wood="#fff0cc", digit="#f4f0e2", digit_tenth="#8a1d10", drum="#26262a", drum_tenth="#f4f0e2", sign_paper="#f4f0e2", sign_ink="#123438", quiet="#7d9292", lamp_off="#62706f", bar="#2f4b4c",
-                wood=(124, 56, 24), joint="#ecd9ae", dashboard="#efe9da", paper_glows=0, shines=False),
+                wood=("#2c0c06", "#7c3216"), dashboard="#efe9da", paper_glows=0, shines=False),
     "Night": dict(paper="#0c6f78", ink="#e8fbf6", middle="#8fc4bd", on_middle="#0a2427", label="#bfe9e4", on_wood="#e3c48e", digit="#e6f6ea", digit_tenth="#8a1d10", drum="#17191c", drum_tenth="#b9cfc4", sign_paper="#bcd9d0", sign_ink="#0a2427", quiet="#61797a", lamp_off="#62706f", bar="#243f41",
-                  wood=(84, 36, 14), joint="#a98f62", dashboard="#6f7f80", paper_glows=.40, shines=True),
+                  wood=("#200905", "#562310"), dashboard="#6f7f80", paper_glows=.40, shines=True),
 }
 HOURS = [((hour / 12 + .5) % 1, hour or 12) for hour in (0, 3, 6, 9)]
+
+
+# Varnished mahogany: every plank has its own shade, with long fibres, short dark pores, and a narrow joint to the next one.
+MAHOGANY = """float plank=floor((p.y+8.)/60.),across=mod(p.y+8.,60.); float fibre=noise(vec2(p.y*.9+plank*17.,p.x*.010+plank*5.))*.6+noise(vec2(p.y*2.1,p.x*.022+plank))*.4;
+ float ribbon=noise(vec2(p.y*.07+plank*3.1,p.x*.022+plank*9.)),pore=smoothstep(.70,.92,noise(vec2(p.y*1.5+plank*7.,p.x*.055+plank*3.)));
+ m.colour=mix(vec3(%s),vec3(%s),clamp(.18+.62*fibre+.34*(ribbon-.5)+.34*(hash(vec2(plank,7.))-.5),0.,1.))*(1.-.38*pore); if(min(across,60.-across)<1.) m.colour=vec3(%s);"""
+
+
+def mahogany(dark, light):
+    return kind(dark, 0, .12, .45, more=MAHOGANY % tuple(",".join(map(str, linear_colour(colour))) for colour in (dark, light, "#160604")))
 
 
 @dataclass
@@ -41,9 +50,9 @@ class Gate:
 
 
 DASHBOARDS = {
-    "full": Dashboard([Dial((800, 250), 186, SPEEDS, 48, size=25, written_at=.69, edge=.96), Dial((416, 258), 126, POWERS, 32, size=21, written_at=.69, edge=.95), Dial((1184, 258), 126, CHARGES, 20, size=21, written_at=.69, red=(0, .15)),
-                       Dial((162, 258), 84, HOURS, 60, sweep=180, size=17, written_at=.69), Dial((1438, 258), 84, DEGREES, 12, size=14, written_at=.69)], ((800, 258), 752, 150, 120), 212, 60, 20),
-    "panel": Dashboard([Dial((288, 176), 148, SPEEDS, 48, size=20, written_at=.69, edge=.96), Dial((98, 330), 68, [POWERS[at] for at in (0, 2, 4, 6, 8)], 16, size=14, written_at=.69), Dial((478, 330), 68, CHARGES, 20, size=14, written_at=.69, red=(0, .15))], ((288, 330), 274, 84, 78), 170, 40, 15),
+    "full": Dashboard([Dial((800, 250), 186, SPEEDS, 48, size=25, written_at=.69, edge=.96), Dial((424, 258), 120, POWERS, 32, size=21, written_at=.69, edge=.95), Dial((1176, 258), 120, CHARGES, 20, size=21, written_at=.69, red=(0, .15)),
+                       Dial((156, 258), 76, HOURS, 60, sweep=180, size=17, written_at=.69), Dial((1444, 258), 76, DEGREES, 12, size=14, written_at=.69)], ((800, 258), 752, 150, 120), 212, 60, 20),
+    "panel": Dashboard([Dial((288, 176), 142, SPEEDS, 48, size=20, written_at=.69, edge=.96), Dial((98, 330), 66, [POWERS[at] for at in (0, 2, 4, 6, 8)], 16, size=14, written_at=.69), Dial((478, 330), 66, CHARGES, 20, size=14, written_at=.69, red=(0, .15))], ((288, 330), 274, 84, 78), 170, 40, 15),
 }
 GATES = {"full": Gate((800, 538), (160, 46)), "panel": Gate((288, 540), (112, 40))}
 MIDDLE = .52
@@ -62,21 +71,20 @@ class Speedboat(Bench):
     dials = f"speed 0 {MOST_SPEED} 260 power -80 80 260 battery 0 100 260 temperature -20 40 260"
     front, quiet, mark, behind_chosen = "#fff0cc", "#ecd9ae", "#5fe0d4", "#00000050"
     sidebar_trim, tile_view = "chrome", (580, 46, 440)
-    full = Layout("full", FULL, WHEELS.places(Speed=((800, 310), "speed"), SpeedLimit=((800, 381), "limit"), PowerCounter=((416, 306), "value"), Battery=((1184, 306), "value"), TripCounter=((250, 154), "small"), Odometer=((250, 378), "small"), Outside=((1350, 154), "small"), RangeCounter=((1350, 378), "small")),
-                  {name: (first + at * 62, 538) for first, names in ((338, LOW), (1076, HIGH)) for at, name in enumerate(names)}, 22, {"left": (594, 538), "right": (1006, 538)}, 25, (766, 346, 68, 68), gears_in(GATES["full"], 64, 72), ((1446, 538), 110), (154, 538),
-                  {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), ((800, 250), -130)), "PowerNeedle": ((416, 258), -130), "BatteryNeedle": ((1184, 258), -130), "TemperatureNeedle": ((1438, 258), -130), "HourHand": ((162, 258), 0), "MinuteHand": ((162, 258), 0)})
-    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 224), "panel_speed"), SpeedLimit=((288, 281), "panel_limit"), PowerCounter=((98, 359), "panel_small"), Battery=((478, 359), "panel_small"), TripCounter=((288, 384), "panel"), RangeCounter=((508, 70), "panel"), Outside=((68, 70), "panel")),
-                   {name: (288 + side * (31 + at * 62), 456) for side, names in ((-1, LOW[::-1]), (1, HIGH)) for at, name in enumerate(names)}, 20, {"left": (60, 150), "right": (516, 150)}, 22, (260, 253, 56, 56), gears_in(GATES["panel"], 44, 62), ((490, 540), 78), (86, 540),
+    full = Layout("full", FULL, WHEELS.places(Speed=((800, 306), "speed"), SpeedLimit=((800, 385), "limit"), PowerCounter=((424, 306), "value"), Battery=((1176, 306), "value"), TripCounter=((244, 150), "small"), Odometer=((244, 380), "small"), Outside=((1356, 150), "small"), RangeCounter=((1356, 380), "small")),
+                  {name: (first + at * 62, 538) for first, names in ((338, LOW), (1076, HIGH)) for at, name in enumerate(names)}, 22, {"left": (594, 538), "right": (1006, 538)}, 25, (766, 350, 68, 68), gears_in(GATES["full"], 64, 72), ((1446, 538), 110), (154, 538),
+                  {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), ((800, 250), -130)), "PowerNeedle": ((424, 258), -130), "BatteryNeedle": ((1176, 258), -130), "TemperatureNeedle": ((1444, 258), -130), "HourHand": ((156, 258), 0), "MinuteHand": ((156, 258), 0)})
+    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 220), "panel_speed"), SpeedLimit=((288, 281), "panel_limit"), PowerCounter=((98, 376), "panel_small"), Battery=((478, 376), "panel_small"), TripCounter=((288, 384), "panel"), RangeCounter=((508, 70), "panel"), Outside=((68, 70), "panel")),
+                   {name: (288 + side * (31 + at * 62), 456) for side, names in ((-1, LOW[::-1]), (1, HIGH)) for at, name in enumerate(names)}, 20, {"left": (60, 150), "right": (516, 150)}, 22, (262, 255, 52, 52), gears_in(GATES["panel"], 44, 62), ((490, 540), 78), (86, 540),
                    {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), ((288, 176), -130)), "PowerNeedle": ((98, 330), -130), "BatteryNeedle": ((478, 330), -130)})
 
     def materials(self, theme):
-        return {"hull": kind("#6d2a12", 0, .07, 1, painted=True), "dashboard": kind(theme["dashboard"], 0, .14, .9)}
+        return {"hull": mahogany(*theme["wood"]), "dashboard": kind(theme["dashboard"], 0, .14, .9)}
 
     def forged(self, theme, layout):
         full, dashboard = layout.name == "full", DASHBOARDS[layout.name]
         s = self.board_for(theme, layout, self.materials(theme), exposure=(1.5, 1.25))
         s.board("hull")
-        self.planks(s, theme, *layout.size)
         self.dashboard(s, dashboard)
         for at, dial in enumerate(dashboard.dials):
             s.sink(dial, theme, self.write, "chrome", dashboard.rim if not at else dashboard.rim * .7, 17 if full else 13, 6, RAISED)
@@ -107,13 +115,6 @@ class Speedboat(Bench):
             yield self.write(("POWER", "BATTERY %")[at - 1] if full else ("KW", "%")[at - 1], (x, y - dial.radius * .32), 13 if full else 14, theme["on_middle"])
         elif at == 4:
             yield self.write("\u00b0C", (x, y + dial.radius * .36), 14, theme["on_middle"])
-
-    def planks(self, s, theme, width, height):
-        """Varnished mahogany with light joints."""
-        s.print(walnut(theme["wood"], width, height) + "".join(rect(0, y, width, 3, fill=theme["joint"]) for y in range(PLANK // 2, height, PLANK)))
-
-    def finish_sidebar(self, board, width, height):
-        self.planks(board, self.themes["Day"], width, height)
 
     def dashboard(self, s, board):
         """White lacquer with a chrome edge, which swells around the dial of the speed."""
@@ -149,7 +150,7 @@ class Speedboat(Bench):
         for part, r in zip(("Power", "Battery"), others):
             found[f"{part}Needle"] = red(part.lower(), r * .86, r * .05, r * .09)
         if name == "full":
-            found |= {"HourHand": red("hour", 44, 5.6, 7, .12), "MinuteHand": red("minute", 68, 4.4, 7, .12), "TemperatureNeedle": red("outside", 70, 4.2, 7)}
+            found |= {"HourHand": red("hour", 40, 5.6, 7, .12), "MinuteHand": red("minute", 62, 4.4, 7, .12), "TemperatureNeedle": red("outside", 63, 4.2, 7)}
         return found
 
     def scene(self, theme):

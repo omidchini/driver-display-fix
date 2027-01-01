@@ -7,6 +7,7 @@ import unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
 from build_helper import MEMORY, PHONE_WINDOW, SETTINGS, STICK, built_looks, own_screens_of, settings_of, settings_starting_from
+from sidebar import GROUPS, RESTING
 
 CAPTURED = pathlib.Path(__file__).resolve().parent.parent / "captures" / "2026-12-26_first" / "res" / "etc" / "EasyUI.cfg"
 
@@ -24,7 +25,7 @@ class Settings(unittest.TestCase):
     def test_every_group_gets_an_entry_random(self):
         """They show the same tile and the same sidebar, so they share a folder."""
         files = {name: json.loads(text) for name, text in settings_of(["cockpit", "original", "random", "vintage"], STICK)}
-        self.assertEqual({"cockpit": "vehicles", "original": None, "random": None, "vintage": "old-school", **{f"random_{group}": group for group in ("old-school", "modern", "vehicles", "fantasy")}},
+        self.assertEqual({"cockpit": "vehicles", "original": "digital", "random": None, "vintage": "old-school", **{f"random_{group}": group for group in ("old-school", "modern", "digital", "vehicles", "fantasy")}},
                          {name: settings.get("group") for name, settings in files.items()})
         self.assertEqual({"/mnt/usb1/screens/random/"}, {settings["ownScreens"] for name, settings in files.items() if name.startswith("random")})
 
@@ -43,6 +44,17 @@ class Settings(unittest.TestCase):
             for name in ("plain", "another"):
                 pathlib.Path(folder, name, "ui", "theme.png").touch()
             self.assertEqual(["another", "plain"], built_looks(pathlib.Path(folder)))
+
+    def test_a_look_that_rests_is_not_offered(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for name in ("plain", RESTING[0]):
+                pathlib.Path(folder, name, "ui").mkdir(parents=True)
+                pathlib.Path(folder, name, "ui", "theme.png").touch()
+            self.assertEqual(["plain"], built_looks(pathlib.Path(folder)))
+
+    def test_a_look_either_rests_or_stands_in_one_group(self):
+        grouped = [look for _, looks in GROUPS.values() for look in looks]
+        self.assertEqual(len({*grouped, *RESTING}), len(grouped) + len(RESTING))
 
 
 if __name__ == "__main__":

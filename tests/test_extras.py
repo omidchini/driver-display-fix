@@ -26,9 +26,10 @@ SPEED_LINES, LIMIT_LINES, POWER_LINES = range(50621, 50670), range(50801, 50832)
 TOO_FAST = 50118
 DISTANCE_WHEELS = range(90141, 90144)
 SMALL_DIAL_BRIDGE = 50119
-READY, NEUTRAL_SIGN, STANDING_IN_NEUTRAL, SPEED_WINDOW = 50120, 50149, 50150, 110115
+READY, NEUTRAL_SIGN, STANDING_IN_NEUTRAL, RUNNING, REVERSING, SPEED_WINDOW = 50120, 50149, 50150, 50158, 50159, 110115
 BATTERY_LOW, FROST, MUCH_POWER = 50134, 50135, 50136
-SPEED_TAPE, BATTERY_TAPE, TEMPERATURE_COLUMN, RANGE_COLUMN = 50133, 50137, 50138, 50139
+SPEED_TAPE, BATTERY_TAPE, TEMPERATURE_COLUMN, RANGE_COLUMN, SPEED_COLUMN = 50133, 50137, 50138, 50139, 50140
+ROLLING_WHEEL = 90117
 LIGHT_NEEDLE, LIGHT_COUNTER, LIGHT_WINDOW = 90116, range(50294, 50297), 110122
 DISTANCE_OVER_THE_SPEED = 50100
 SPEED_BARS, POWER_BARS, BATTERY_BARS, TEMPERATURE_BARS = range(50501, 50549), range(50561, 50577), range(50581, 50596), range(50841, 50857)
@@ -817,6 +818,19 @@ class Extras(Helper, unittest.TestCase):
             self.settle(speed=speed, battery=battery)
             self.assertEqual(tops, (self.places[SPEED_TAPE].top, self.places[BATTERY_TAPE].top))
 
+    def test_the_cover_of_the_speed_rises_out_of_its_window(self):
+        """Its lower half is clear, so the coloured column behind it shows as high as the speed."""
+        self.open(*self.slide(SPEED_COLUMN, 240, 480))
+        for speed, top in ((0, 0), (60, -60), (240, -240), (255, -240)):
+            self.settle(speed=speed)
+            self.assertEqual(top, self.places[SPEED_COLUMN].top)
+
+    def test_beside_a_hand_the_bars_of_the_temperature_fill_from_the_cold_end(self):
+        self.open(TEMPERATURE_NEEDLE, *TEMPERATURE_BARS[4:])
+        for temperature, lit in ((-20, []), (-12, [255, 153]), (0, [255] * 4), (7, [255] * 5 + [102]), (60, [255] * 12)):
+            self.settle(temperature=temperature)
+            self.assertEqual(lit + [0] * (12 - len(lit)), self.lights(TEMPERATURE_BARS[4:]), temperature)
+
     def test_the_marks_for_temperature_and_range_climb_their_scales(self):
         """The mark lies in the middle of a strip that rises out of its window. The look says where both scales begin and end."""
         self.written = MakerString(b"temperature -20 40 1 range 0 600 1", 0)
@@ -891,6 +905,36 @@ class Extras(Helper, unittest.TestCase):
         for gear, speed, wanted in ((PARK, 0, False), (REVERSE, 0, True), (NEUTRAL, 0, False), (DRIVE, 0, True), (DRIVE, 1, False), (REVERSE, 3, False)):
             self.car(gear=gear, speed=speed)
             self.assertEqual(wanted, self.visible[READY], (gear, speed))
+
+    def test_running_shines_only_while_the_car_rolls_forward_in_drive(self):
+        self.open(RUNNING)
+        for gear, speed, wanted in ((PARK, 0, False), (DRIVE, 0, False), (DRIVE, 1, True), (NEUTRAL, 30, False), (REVERSE, 3, False)):
+            self.car(gear=gear, speed=speed)
+            self.assertEqual(wanted, self.visible[RUNNING], (gear, speed))
+
+    def test_the_sign_for_reverse_shines_whether_the_car_rolls_or_not(self):
+        self.open(REVERSING)
+        for gear, speed, wanted in ((REVERSE, 0, True), (REVERSE, 3, True), (DRIVE, 3, False), (NEUTRAL, 0, False), (PARK, 0, False)):
+            self.car(gear=gear, speed=speed)
+            self.assertEqual(wanted, self.visible[REVERSING], (gear, speed))
+
+    def rounds_in_a_second(self, **values):
+        self.open(ROLLING_WHEEL)
+        self.car(after=0.02, **values)
+        seen = []
+        for _ in range(51):
+            self.car(after=0.02, **values)
+            seen.append(self.angle.get(ROLLING_WHEEL, 0))
+        return sum((after - before + 180) % 360 - 180 for before, after in zip(seen, seen[1:])) / 360
+
+    def test_a_wheel_rolls_as_fast_as_the_car_and_backwards_in_reverse(self):
+        self.assertAlmostEqual(1, self.rounds_in_a_second(gear=DRIVE, speed=100), delta=.02)
+        self.assertAlmostEqual(.5, self.rounds_in_a_second(gear=DRIVE, speed=50), delta=.02)
+        self.assertAlmostEqual(.3, self.rounds_in_a_second(gear=NEUTRAL, speed=30), delta=.02)
+        self.assertAlmostEqual(-.1, self.rounds_in_a_second(gear=REVERSE, speed=10), delta=.02)
+
+    def test_a_wheel_rests_while_the_car_stands(self):
+        self.assertEqual(0, self.rounds_in_a_second(gear=DRIVE, speed=0))
 
     def test_the_sign_for_neutral_shines_whether_the_car_rolls_or_not(self):
         self.open(NEUTRAL_SIGN)

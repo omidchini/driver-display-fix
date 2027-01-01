@@ -13,6 +13,7 @@ from build_helper import STICK
 from sidebar import GROUPS
 from tests import test_correct
 from tests.test_look import MAKER
+from tests.test_themes import MOST_THEMES
 
 READY = all((package.BUILD / "stick" / package.SCREENS / look).exists() for look in package.INCLUDED)
 COPY_OF_THE_DISPLAY = MAKER.parent.parent
@@ -52,7 +53,10 @@ class Package(unittest.TestCase):
     def test_every_look_with_dials_belongs_to_a_group(self):
         """The first page would get too long otherwise."""
         alone = {name for name in self.files if name.startswith("looks/") and "group" not in json.loads(self.files[name])}
-        self.assertEqual({"looks/original.cfg", "looks/random.cfg"}, alone)
+        self.assertEqual({"looks/random.cfg"}, alone)
+
+    def test_the_sidebar_has_room_for_every_entry(self):
+        self.assertLess(sum(name.startswith("looks/") for name in self.files), MOST_THEMES)
 
     def test_the_battery_file_and_the_examples_can_be_read(self):
         library = ctypes.CDLL(str(test_correct.LIBRARY))

@@ -5,8 +5,8 @@
 /* Where the interface looks for its screens, and where our own part of them lies. The interface does not know the second. */
 #define OWN_SCREENS "ownScreens"
 
-enum { MOST_THEMES = 48, TILES = 6, MAKERS_BUTTONS = 3, LONGEST_PATH = 512 };
-enum { NO_GROUP = -1, OLD_SCHOOL, MODERN, VEHICLES, FANTASY, GROUPS };
+enum { MOST_THEMES = 64, TILES = 6, MAKERS_BUTTONS = 3, LONGEST_PATH = 512 };
+enum { NO_GROUP = -1, OLD_SCHOOL, MODERN, DIGITAL, VEHICLES, FANTASY, GROUPS };
 
 struct theme {
     char settings[LONGEST_PATH], picture[LONGEST_PATH];

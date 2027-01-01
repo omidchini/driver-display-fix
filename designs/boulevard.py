@@ -19,8 +19,8 @@ FULL_PLATES, PANEL_PLATES = {"TOTAL KM": (238, 442, 194, 68), "TRIP KM": (1168, 
 # The block of red lacquer that holds the lamps and the gears: left, top, width, height.
 BLOCKS = {"full": (474, 509, 652, 68), "panel": (190, 508, 196, 72)}
 SHEET = {"full": (22, 22, 1556, 556), "panel": (14, 14, 548, 572)}
-NIGHT = brighter(dict(light1="-.50,-.70,.62", size1=".45,.12", colour1="1.7,1.35,.95", light2=".94,-.05,.55", size2=".08,.5", colour2=".8,.85,1.1", room=".011,.011,.013", ceiling=".11,.09,.07", eye="900."), 1.9)
-DAY = dict(light1="-.50,-.70,.62", size1=".50,.24", colour1="5.0,4.9,4.7", light2=".94,-.05,.55", size2=".10,.6", colour2="2.6,2.8,3.1", room=".055,.056,.058", ceiling=".70,.70,.70", eye="900.")
+NIGHT = brighter(dict(light1="-.56,-.62,.62", size1=".36,.14", colour1="1.25,1.0,.70", light2=".56,-.62,.62", size2=".36,.14", colour2="1.25,1.0,.70", room=".011,.011,.013", ceiling=".11,.09,.07", eye="900."), 1.9)
+DAY = dict(light1="-.56,-.62,.62", size1=".40,.24", colour1="3.6,3.5,3.35", light2=".56,-.62,.62", size2=".40,.24", colour2="3.6,3.5,3.35", room=".055,.056,.058", ceiling=".70,.70,.70", eye="900.")
 THEMES = {
     "Day": dict(cream="#f3e6c2", ink="#1a120c", ring_ink="#f7ecd0", red="#b5201a", black="#0c0b0b", card="#0d0c0c", digit="#f9efd6", tenth="#b3201c", drum="#26221e", drum_tenth="#f3e6c2", drum_sign="#f3e6c2", green="#2f7d4f", amber="#c97a14", shines=False),
     "Night": dict(cream="#d8ac74", ink="#170c04", ring_ink="#ffd08a", red="#8e130d", black="#0a0808", card="#0a0808", digit="#ffd99c", tenth="#8a1208", drum="#1b140e", drum_tenth="#d8ac74", drum_sign="#d8ac74", green="#1f5a38", amber="#8a4a08", shines=True),

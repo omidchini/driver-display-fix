@@ -1,11 +1,12 @@
-"""Builds the control look, after the control rooms of old power stations, into build/control/ui: pale green panels whose one lit diagram leads from the battery over the gears to the wheels."""
+"""Builds the control look, after the control rooms of old power stations, into build/control/ui: riveted panels of dark green enamel whose one lit diagram leads from the battery over the gears to the wheels."""
+import math
 import sys
 from dataclasses import dataclass
 
 from assembly import FULL, PANEL, Wheels
-from bench import AMBER, CHARGES, DEGREES, MOST_SPEED, POWERS, SPEEDS, Bench, Dial, door_places, numbered
-from drawing import circle, path, rect, shining
-from drawn_look import Bars, Column, Layout
+from bench import AMBER, CHARGES, DEGREES, MOST_SPEED, POWERS, SPEEDS, Bench, Dial, Meter, door_places, numbered
+from drawing import circle, path, placed, rect, shining
+from drawn_look import Bars, Column, Hand, Layout, moved
 from forge import hand, kind
 from number_drums import drum_behind, turned_away
 from round_window import Number, Scene, Strip
@@ -14,44 +15,17 @@ from vintage_pictures import point
 WHEELS = Wheels("control", {"speed": (35, 56), "panel_speed": (28, 45), "value": (22, 36), "small": (19, 30), "panel_small": (15, 25), "total": (18, 28), "clock": (25, 40), "panel": (18, 29), "limit": (28, 52), "panel_limit": (21, 39)},
                 {"Odometer": {6: "tenth"}, "TripCounter": {4: "tenth"}, "SpeedLimit": dict.fromkeys(range(3), "sign")}, {"Odometer": (6, "dot", .42), "TripCounter": (4, "dot", .42), "Clock": (2, "colon", .42)})
 LIVE, CHARGING, SAFE = "#ffc45e", "#4fe07a", "#4fe07a"
+STATES = {"Ready": "#4fe07a", "Running": "#4fe07a", "Neutral": AMBER, "Reverse": "#fff0d2"}
+# Enamel that was wiped for decades: cloudy, with faint runs downwards.
+ENAMEL = "float w=cloud(p.xy*.012); m.colour*=.86+.28*w; m.rough+=.12*w; m.colour*=1.-.20*smoothstep(.52,.8,cloud(p.xy*vec2(.05,.012)+9.)); m.colour*=.96+.08*noise(p.xy*.9);"
 MOST_RANGE, CELLS, STEPS = 600, 15, 7
 RANGES = [(value / MOST_RANGE, value) for value in range(0, MOST_RANGE + 1, 200)]
 GAPS = [(step / (STEPS - 1), step + 1) for step in range(STEPS)]
 DOOR_KEY, DOOR_STEP = 38, 46
 THEMES = {
-    "Day": dict(paper="#f3f1e4", ink="#15191a", label="#1d2c25", digit="#f6edd8", digit_tenth="#8a1d10", drum="#26262a", drum_tenth="#f6ecd0", sign_paper="#f3f1e4", sign_ink="#15191a", quiet="#8fa097", lamp_off="#62676c", duct="#3b4a42", paper_glows=0, shines=False),
-    "Night": dict(paper="#e9d6a4", ink="#15130c", label="#d9e8c9", digit="#ffe2a6", digit_tenth="#8a1d10", drum="#1d1c1a", drum_tenth="#e9d6a4", sign_paper="#c9b27c", sign_ink="#15130c", quiet="#8a9a8e", lamp_off="#62676c", duct="#2c3a33", paper_glows=.42, shines=True),
+    "Day": dict(paper="#f3f1e4", ink="#15191a", label="#eef0d8", digit="#f6edd8", digit_tenth="#8a1d10", drum="#26262a", drum_tenth="#f6ecd0", sign_paper="#f3f1e4", sign_ink="#15191a", quiet="#8fa097", lamp_off="#62676c", duct="#3b4a42", paper_glows=0, shines=False),
+    "Night": dict(paper="#e9d6a4", ink="#15130c", label="#eef0d8", digit="#ffe2a6", digit_tenth="#8a1d10", drum="#1d1c1a", drum_tenth="#e9d6a4", sign_paper="#c9b27c", sign_ink="#15130c", quiet="#8a9a8e", lamp_off="#62676c", duct="#2c3a33", paper_glows=.42, shines=True),
 }
-
-
-@dataclass
-class Meter:
-    """An edgewise meter: the window, and how far the mark keeps away from both ends. A wide one runs from left to right."""
-    title: str
-    box: tuple
-    marks: list
-    minor: int
-    size: int = 17
-    margin: int = 12
-
-    def lies(self):
-        return self.box[2] > self.box[3]
-
-    def way(self):
-        return max(self.box[2:]) - 2 * self.margin
-
-    def at(self, share):
-        left, top, width, height = self.box
-        return left + self.margin + share * self.way() if self.lies() else top + height - self.margin - share * self.way()
-
-    def strip(self):
-        """The mark stands once on a strip that is longer than the window by the way it runs: in a tall one at its foot, in a lying one at its right end."""
-        width, height = self.box[2:]
-        if self.lies():
-            x = width - self.margin
-            return (width + self.way(), height), pointer(f"M{x} {height * .96:.1f}V{height * .58:.1f}", f"M{x - 6} {height}H{x + 6}L{x} {height * .60:.1f}Z")
-        y = height - self.margin
-        return (width, height + self.way()), pointer(f"M{width * .96:.1f} {y}H{width * .58:.1f}", f"M{width} {y - 7}V{y + 7}L{width * .56:.1f} {y}Z")
 
 
 @dataclass
@@ -76,21 +50,19 @@ class Diagram:
     tap: tuple
     rim: int
     wide: int
-
-
-def pointer(shadow, shape):
-    return path(shadow, fill="none", stroke="#000", stroke_width=7, opacity=".28", transform="translate(2 3)") + path(shape, fill="#d0281a", stroke="#7d130a", stroke_width=.8)
+    # The signs for the states: the middle of all, how many stand in a row, and each one's width and height.
+    states: tuple
 
 
 DIAGRAMS = {
-    "full": Diagram(Dial((800, 212), 172, SPEEDS, 48, title=("km/h", -.34)), Dial((500, 200), 88, POWERS, 32, size=17, written_at=.68, title=("kW", -.26)), (1100, 200), 75, (440, 336, 120, 84), (1040, 336, 120, 84), (350, 446, 114, 108), (1190, 500), 50, 500,
-                    ((478, 690), (910, 1124)), ((534, 586, 638), (954, 1006, 1058)), 1.0, (500, 1100), (306, 494), 15, 6),
-    "panel": Diagram(Dial((288, 168), 138, SPEEDS, 48, title=("km/h", -.36)), Dial((82, 138), 58, [(0, ""), POWERS[2], POWERS[4], POWERS[6], (1, "")], 16, size=15, written_at=.60), (494, 138), 54, (30, 224, 104, 62), (442, 224, 104, 62), (40, 314, 84, 76), (494, 352), 32, 352,
-                     ((134, 196), (380, 456)), ((154, 178), (400, 424)), .72, (82, 494), (210, 312), 11, 5),
+    "full": Diagram(Dial((800, 212), 172, SPEEDS, 48, title=("km/h", -.34)), Dial((500, 200), 88, POWERS, 32, size=17, written_at=.71, title=("kW", -.26)), (1100, 200), 75, (440, 336, 120, 84), (1040, 336, 120, 84), (350, 446, 114, 108), (1190, 500), 50, 500,
+                    ((478, 690), (910, 1124)), ((534, 586, 638), (954, 1006, 1058)), 1.0, (500, 1100), (306, 494), 15, 6, ((800, 569), 4, 76, 26)),
+    "panel": Diagram(Dial((288, 148), 122, SPEEDS, 48, title=("km/h", -.36)), Dial((74, 126), 54, [(0, ""), POWERS[2], POWERS[4], POWERS[6], (1, "")], 16, size=15, written_at=.60), (502, 126), 50, (26, 200, 96, 56), (454, 200, 96, 56), (36, 284, 76, 72), (502, 320), 30, 320,
+                     ((122, 198), (378, 456)), ((144, 172), (404, 432)), .72, (74, 502), (188, 280), 11, 5, ((288, 451), 2, 66, 21)),
 }
 METERS = {
     "full": {"BatteryColumn": Meter("BATTERY", (1476, 74, 64, 250), CHARGES, 20), "RangeColumn": Meter("RANGE", (1338, 74, 64, 250), RANGES, 24), "TemperatureColumn": Meter("OUTSIDE", (198, 74, 64, 250), DEGREES, 12), "gap": Meter("GAP AHEAD", (60, 74, 64, 250), GAPS, 6)},
-    "panel": {"gap": Meter("GAP AHEAD", (404, 469, 148, 58), GAPS, 6, 16)},
+    "panel": {"gap": Meter("GAP AHEAD", (404, 464, 148, 54), GAPS, 6, 16)},
 }
 UNITS = {"RangeCounter": "km", "Battery": "%", "Outside": "\u00b0C"}
 LOW, HIGH = ("low", "side", "high", "fog"), ("hold", "wheel", "belt", "brake")
@@ -99,17 +71,17 @@ LOW, HIGH = ("low", "side", "high", "fog"), ("hold", "wheel", "belt", "brake")
 class Control(Bench):
     name, title, fonts, themes, wheels = "control", "CONTROL ROOM", {"Saira": "saira.ttf"}, THEMES, WHEELS
     dials = f"speed 0 {MOST_SPEED} 260 power -80 80 260 temperature -20 40 1 range 0 {MOST_RANGE} 1"
-    front, quiet, mark, behind_chosen = "#15231c", "#22342b", "#b5301a", "#10201830"
+    front, quiet, mark, behind_chosen = "#f2f3e0", "#c9d4c0", "#ffad33", "#05100a60"
     tile_view, sidebar_trim = (436, 30, 728), "trim"
-    full = Layout("full", FULL, WHEELS.places(Speed=((800, 302), "speed"), PowerCounter=((500, 250), "small"), SpeedLimit=((1100, 201), "limit"), Outside=((230, 368), "value"), RangeCounter=((1370, 368), "value"), Battery=((1508, 368), "value"), Odometer=((654, 428), "total"), TripCounter=((946, 428), "total"), Clock=((230, 487), "clock")),
-                  {name: (1367 + 48 * at, y) for names, y in ((LOW, 462), (HIGH, 512)) for at, name in enumerate(names)}, 19, {"left": (372, 62), "right": (1228, 62)}, 23, (1025, 125, 150, 150), (696, 473, 52, 54), ((92, 200), 100), (92, 487),
-                  {"SpeedNeedle": ((800, 212), -130), "PowerNeedle": ((500, 200), -130)})
-    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 244), "panel_speed"), PowerCounter=((82, 172), "panel_small"), SpeedLimit=((494, 139), "panel_limit"), Battery=((74, 411), "panel"), TripCounter=((288, 425), "panel"), RangeCounter=((486, 411), "panel"), Outside=((288, 492), "panel")),
-                   {name: (288 + round((at - 3.5) * 54), 564) for at, name in enumerate(LOW + HIGH)}, 17, {"left": (36, 36), "right": (540, 36)}, 17, (440, 84, 108, 108), (204, 330, 42, 44), ((478, 498), 100), (98, 497),
-                   {"SpeedNeedle": ((288, 168), -130), "PowerNeedle": ((82, 138), -130)})
+    full = Layout("full", FULL, WHEELS.places(Speed=((800, 302), "speed"), PowerCounter=((500, 255), "small"), SpeedLimit=((1100, 201), "limit"), Outside=((230, 368), "value"), RangeCounter=((1370, 368), "value"), Battery=((1508, 368), "value"), Odometer=((654, 428), "total"), TripCounter=((946, 428), "total"), Clock=((230, 487), "clock")),
+                  {name: (1361 + 52 * at, y) for names, y in ((LOW, 460), (HIGH, 513)) for at, name in enumerate(names)}, 19, {"left": (372, 62), "right": (1228, 62)}, 23, (1025, 125, 150, 150), (696, 473, 52, 54), ((92, 200), 100), (92, 487),
+                  {"SpeedNeedle": ((800, 212), -130), "PowerNeedle": ((500, 200), -130), "RollingWheel": ((1190, 500), 0)})
+    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 214), "panel_speed"), PowerCounter=((74, 158), "panel_small"), SpeedLimit=((502, 127), "panel_limit"), Battery=((74, 384), "panel"), TripCounter=((288, 391), "panel"), RangeCounter=((502, 384), "panel"), Outside=((288, 518), "panel")),
+                   {name: (288 + round((at - 3.5) * 54), 564) for at, name in enumerate(LOW + HIGH)}, 17, {"left": (36, 36), "right": (540, 36)}, 17, (452, 76, 100, 100), (208, 299, 40, 42), ((478, 491), 100), (98, 490),
+                   {"SpeedNeedle": ((288, 148), -130), "PowerNeedle": ((74, 126), -130), "RollingWheel": ((502, 320), 0)})
 
     def materials(self, theme):
-        return {"panel": kind("#a9c2ae", 0, .34, .45, painted=True), "lid": kind("#17191a", 0, .3, .5), "trim": kind("#c9ccce", 1, .28, grain=3, amount=.05), "duct": kind("#14201a", 0, .5, .2, painted=True)}
+        return {"panel": kind("#2b6450" if theme["shines"] else "#1f4a3a", 0, .30, .7, painted=True, more=ENAMEL), "lid": kind("#17191a", 0, .3, .5), "trim": kind("#c9ccce", 1, .28, grain=3, amount=.05), "duct": kind("#14201a", 0, .5, .2, painted=True)}
 
     def forged(self, theme, layout):
         full, d, label = layout.name == "full", DIAGRAMS[layout.name], theme["label"]
@@ -118,6 +90,8 @@ class Control(Bench):
         if full:
             for x in (322, 1278):
                 s.box(x - 3, -10, 6, 620, -6, 4, "trim", 1, 1)
+        for y in (11, layout.size[1] - 11) if full else ():
+            s.rivets(y, 0, 40, 3.2, "trim")
         for x in (18, 304, 340, 1260, 1296, 1582) if full else (14, 562):
             for y in (18, 582) if full else (586,):
                 s.screw(x, y, 6 if full else 4.5, 0, "trim", (x + y) % 180)
@@ -128,9 +102,11 @@ class Control(Bench):
         s.disc(x, y, d.power.radius + d.rim - 3, -10, 18, "lid", 4)
         s.disc(x, y, d.power.radius - 2, -10, 20, "cell", 1)
         s.parts.append(("limit", "circle", (x, y, d.power.radius + d.rim - 3)))
-        for box in (d.signs, d.switch):
+        for box in (d.signs, d.switch, self.around_the_states(d)):
             self.housing(s, box)
         self.battery_and_wheels(s, d)
+        for name, (x, y, wide, high) in self.state_boxes(d).items():
+            s.over += rect(x, y, wide, high, fill="#1c2620", rx=3) + self.state(name, (x + wide / 2, y + high / 2), high, "#647f6a")
         left, top, step, high = layout.gears
         s.box(left - 6, top - 9, 4 * step + 12, high + 18, 0, 14, "lid", 9, 3)
         for at in range(4):
@@ -160,6 +136,41 @@ class Control(Bench):
         s.over += f'<g transform="translate({x} {y})">{self.switch(wide, high, closed=True)}</g>'
         for (x, y, wide, high), (text, _) in zip(self.sign_boxes(d), self.SIGNS):
             s.over += rect(x, y, wide, high, fill="#1c2620", rx=4) + self.write(text, (x + wide / 2, y + high / 2 + 1), high * .56, "#55705b", 700, 90)
+
+    def state_boxes(self, d):
+        """The lit signs READY, RUNNING, NEUTRAL and REVERSE as (left, top, width, height)."""
+        (x, y), columns, wide, high = d.states
+        rows, gap = len(STATES) // columns, 4
+        return {name: (x + (at % columns - columns / 2) * (wide + gap) + gap / 2, y + (at // columns - rows / 2) * (high + gap) + gap / 2, wide, high) for at, name in enumerate(STATES)}
+
+    def around_the_states(self, d):
+        (x, y), columns, wide, high = d.states
+        width, height = columns * (wide + 4) + 12, len(STATES) // columns * (high + 4) + 12
+        return x - width / 2, y - height / 2, width, height
+
+    def state(self, name, at, high, colour):
+        return self.write(name.upper(), (at[0], at[1] + 1), high * .56, colour, 700, 95)
+
+    def shining_signs(self, layout, theme):
+        """A state lights its sign, and in N the line to the wheels is open."""
+        d, found = DIAGRAMS[layout.name], {}
+        for name, (x, y, wide, high) in self.state_boxes(d).items():
+            drawn, box = shining(rect(x, y, wide, high, fill=STATES[name], rx=3)) + self.state(name, (x + wide / 2, y + high / 2), high, "#10160f"), (x - 3, y - 3, wide + 6, high + 6)
+            more, reach = self.open_line(d) if name == "Neutral" else ("", box)
+            drawn, box = drawn + more, self.around_both(box, reach)
+            found[name] = box, moved(drawn, (-box[0] - box[2] / 2, -box[1] - box[3] / 2))
+        return found
+
+    def around_both(self, one, other):
+        left, top = (math.floor(min(one[axis], other[axis])) for axis in (0, 1))
+        right, bottom = (math.ceil(max(one[axis] + one[axis + 2], other[axis] + other[axis + 2])) for axis in (0, 1))
+        return left, top, right - left, bottom - top
+
+    def open_line(self, d):
+        """A switch that stands open on the line between the gears and the wheels."""
+        k, x, y = d.arrow, d.arrows[1][len(d.arrows[1]) // 2], d.line
+        drawn = circle(x, y, 19 * k, fill="#0b0c0e", stroke=AMBER, stroke_width=3 * k) + path(f"M{x - 15 * k} {y}H{x - 8 * k}L{x + 6 * k} {y - 10 * k}M{x + 8 * k} {y}H{x + 15 * k}", fill="none", stroke=AMBER, stroke_width=3.4 * k, stroke_linecap="round")
+        return shining(drawn), (x - 24 * k, y - 24 * k, 48 * k, 48 * k)
 
     def joints(self, d):
         """The short ducts from the dial of the speed to its neighbours, from rim to rim."""
@@ -193,16 +204,22 @@ class Control(Bench):
         s.parts.append(("wheel", "circle", (x, y, r + 11)))
         s.disc(x, y, r + 11, 0, 14, "lid", 5)
         s.disc(x, y, r, 0, 15, "cell", 1)
-        s.over += self.wheel_sign(d, "#4a5650")
+        s.over += self.rim_of_the_wheel(d, "#4a5650")
 
     def cells(self, d):
         x, y, w, h = d.cells
         step = (w - 24) / CELLS
         return [(round(x + 12 + at * step), y + 15, round(step) - 1, h - 30) for at in range(CELLS)]
 
-    def wheel_sign(self, d, colour):
-        r = d.wheel_radius
-        return circle(*d.wheel, r * .80, fill="none", stroke=colour, stroke_width=r * .14) + circle(*d.wheel, r * .18, fill=colour) + "".join(path("M{} {}L{:.1f} {:.1f}".format(*d.wheel, *point(d.wheel, r * .78, turned)), stroke=colour, stroke_width=r * .08) for turned in range(0, 360, 72))
+    def rim_of_the_wheel(self, d, colour):
+        return circle(*d.wheel, d.wheel_radius * .82, fill="none", stroke=colour, stroke_width=d.wheel_radius * .14)
+
+    def spokes(self, d):
+        """What turns inside the rim with the car. One colour serves for driving and charging, because the picture of a needle cannot change."""
+        r = d.wheel_radius * .72
+        spoke = path(f"M{-r * .10:.1f} 0L{-r * .15:.1f} {-r:.1f}H{r * .15:.1f}L{r * .10:.1f} 0Z", fill="#dfe6da")
+        half = math.ceil(r) + 2
+        return Hand("".join(placed(spoke, 0, 0, 1, turned) for turned in range(0, 360, 72)) + circle(0, 0, r * .28, fill="#dfe6da") + circle(0, 0, r * .12, fill="#1a201d"), half, half, half)
 
     def energy(self, d, colour):
         """What runs from the battery to the wheels, and up to the dial of the power. The sign in between stays free."""
@@ -223,6 +240,18 @@ class Control(Bench):
         blade = f"M{x} {foot}V{top}" if closed else f"M{x} {foot}L{x + 30 * k:.1f} {top + 8 * k:.1f}"
         drawn = path(f"M{x} 8V{top}M{x} {foot}V{high - 8}{blade}", fill="none", stroke=colour, stroke_width=round(7 * k, 1), stroke_linecap="round") + "".join(circle(x, y, 7.5 * k, fill=colour) for y in (top, foot))
         return rect(6, 6, wide - 12, high - 12, fill="#0b0c0e", rx=5) + shining(drawn)
+
+    def around_the_alarm(self, d):
+        (x, y), r = d.limit, d.power.radius + d.rim + 4
+        return x - r, y - r, 2 * r, d.tap[1] - y + r
+
+    def alarm(self, d):
+        """Too fast: the switch opens, the line above it turns red, the one below goes out, and the limit gets a red rim."""
+        left, top, width, _ = self.around_the_alarm(d)
+        x, y, wide, high = d.switch
+        line = lambda first, last, colour: rect(d.taps[1] - d.wide / 2, first, d.wide, last - first, fill=colour)
+        rim = circle(*d.limit, d.power.radius + d.rim / 2 - 2, fill="none", stroke="#ff3a26", stroke_width=d.rim * .36)
+        return moved(shining(rim + line(d.tap[0], y, "#ff3a26")) + line(y + high, d.tap[1], "#33423a") + moved(self.switch(wide, high, closed=False), (x, y)), (-left, -top))
 
     def meter(self, s, meter, theme):
         x, y, w, h = meter.box
@@ -272,16 +301,15 @@ class Control(Bench):
         pictures, driving, charging = {}, [], []
         for places, kind_, colour, back, sign in ((driving, "drive", LIVE, False, 0), (charging, "charge", CHARGING, True, 1)):
             (x, y, wide, high), (text, lit) = self.sign_boxes(d)[sign], self.SIGNS[sign]
-            pictures[f"{kind_}1"] = whole(self.energy(d, colour) + self.arrows(d, 0, colour, back) + self.wheel_sign(d, colour)) + f'<g transform="translate({-left} {-top})">{shining(rect(x, y, wide, high, fill=lit, rx=4))}{self.write(text, (x + wide / 2, y + high / 2 + 1), high * .56, "#1a0c02", 700, 90)}</g>'
+            pictures[f"{kind_}1"] = whole(self.energy(d, colour) + self.arrows(d, 0, colour, back) + self.rim_of_the_wheel(d, colour)) + f'<g transform="translate({-left} {-top})">{shining(rect(x, y, wide, high, fill=lit, rx=4))}{self.write(text, (x + wide / 2, y + high / 2 + 1), high * .56, "#1a0c02", 700, 90)}</g>'
             places.append((box, f"{kind_}1"))
             for number in rows[1:]:
                 pictures[f"{kind_}{number + 1}"] = alone(self.arrows(d, number, colour, back))
                 places.append((beside, f"{kind_}{number + 1}"))
-        x, y, wide, high = d.switch
         cells = [((cx - 3, cy - 3, cw + 6, ch + 6), "cell") for cx, cy, cw, ch in self.cells(d)]
         cell = shining(rect(3, 3, cells[0][0][2] - 6, cells[0][0][3] - 6, fill=CHARGING, rx=1))
         return {"PowerBar": numbered(charging[::-1] + driving, pictures, 16, 9 - len(charging)), "BatteryBar": Bars(cells, {"cell": cell}), "LimitLine": self.limit_marks(d.speed, 9 if layout.name == "full" else 8),
-                "TooFastSign": Bars([(d.switch, "too_fast")], {"too_fast": self.switch(wide, high, closed=False)})}
+                "TooFastSign": Bars([(self.around_the_alarm(d), "too_fast")], {"too_fast": self.alarm(d)})}
 
     def gear(self, letter, width, height, theme, chosen):
         back = shining(rect(5 - width / 2, 2 - height / 2, width - 10, height - 4, fill=AMBER, rx=4)) if chosen else ""
@@ -290,7 +318,7 @@ class Control(Bench):
     def hands(self, layout, theme):
         night, d = theme["shines"], DIAGRAMS[layout.name]
         one = lambda name, r, wide, hub: hand(f"control-{layout.name}-{name}-{night}", r * .88, wide, hub, self.light(theme), "#c8281a", "black", .9 if night else None, .17, .35)
-        return {"SpeedNeedle": one("speed", d.speed.radius, d.speed.radius * .045, d.speed.radius * .11), "PowerNeedle": one("power", d.power.radius, d.power.radius * .06, d.power.radius * .12)}
+        return {"SpeedNeedle": one("speed", d.speed.radius, d.speed.radius * .045, d.speed.radius * .11), "PowerNeedle": one("power", d.power.radius, d.power.radius * .06, d.power.radius * .12), "RollingWheel": self.spokes(d)}
 
     def door_places(self, layout):
         return door_places(DOOR_STEP, DOOR_STEP if layout.name == "full" else DOOR_STEP - 2)

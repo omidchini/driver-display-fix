@@ -43,8 +43,8 @@ You need a Windows PC, an empty USB stick of up to 32 GB, and about 10 minutes.
 
 ## The looks
 
-Thirty-one looks, each inspired by the style of a time or a place and made from scratch, with no name, logo or picture of a car maker. **ORIGINAL** keeps the maker's look and only corrects the values. With **RANDOM**, the
-display shows another look at every start: of all looks, or only of one group. The brass, leather, glass, wood and rust in most of them are calculated, with light that is followed ray by ray, and not photographed.
+Forty looks, each inspired by the style of a time or a place and made from scratch, with no name, logo or picture of a car maker. **ORIGINAL** keeps the maker's look and only corrects the values. With **RANDOM**, the
+display shows another look at every start: of all looks, or only of one group. The groups are old-school, modern, digital, vehicles and fantasy. The brass, leather, glass, wood and rust in most of them are calculated, with light that is followed ray by ray, and not photographed.
 
 **A watch without a back**
 
@@ -62,11 +62,11 @@ In every look, the speed limit stands close to the speed. From 5 km/h over the l
 
 ![Stealth, carbon, bronze, turbine, floating dial, turned steel, grand tourer, digital and amber, by day on the left and by night on the right](docs/cars.webp)
 
-In stealth and bronze, a small car takes the place of the speed while a door is open.
+In stealth and bronze, a small car takes the place of the speed while a door is open. Turbine is part of the source here, but not of the download.
 
 **Not in the pictures yet**
 
-Nine more: a car of 1937 with turned metal and red lacquer, a dashboard of 1960 under one glass dome, numbers on turning drums from the 1970s, a rally car, a hi-fi amplifier with lit meters, a control room with a lit diagram of the energy, an airship, an old tram, and a speedboat.
+Nineteen more: a car of 1937 with turned metal and red lacquer, a dashboard of 1960 under one glass dome, numbers on turning drums from the 1970s, a rally car, a hi-fi amplifier with lit meters, a control room of green enamel with a lit diagram of the energy and a wheel that turns with the car, an airship, an old tram, a speedboat, a dial of 1939 with a glowing glass bead in place of the needle, a speed that climbs a column as in cars of 1959, tubes of rose gold on quilted leather, five dials in silver rims on carbon, a dome of glass lit from inside between two wings, a wall of dots of light, a screen of 1985 with a road in it, gold on black lacquer, a space capsule with a globe, and a moon buggy in golden foil, whose switches flip with the doors and the lights.
 
 **Stars and machines**
 
@@ -124,7 +124,7 @@ values since the car updates of late 2026.
 
 - **Any display or car other than the one this was made for.** There it starts from the stick, and Android Auto works beside the looks of version 1.0.
 - The looks with calculated light at night on the road. They have been on one short drive by day; otherwise they were seen with made-up values, while parked. Beside Android Auto, only `jukebox` and `skeleton` have been tried.
-- The four looks without a picture above. They have not been on a display yet.
+- The nineteen looks without a picture above. They have not been on a display yet.
 - Apple CarPlay, and long drives with this version.
 - The red warning and the speed limit on the road. So far they were seen with made-up values, while parked.
 - The power value. It moves with the car, but nobody has compared it with the real one.
@@ -132,7 +132,7 @@ values since the car updates of late 2026.
 
 ## Your own look
 
-New dials are welcome, and there is room for more than 30 looks on the stick.
+New dials are welcome, and there is still room on the stick.
 
 1. [Show your idea](https://github.com/omidchini/driver-display-fix/issues/new?template=new-look.yml), so that two people don't draw the same. A drawing on paper is enough.
 2. Build it from the plain example. You need Python, Chrome and the display from above, because the look is built on top of the screens in your own display. You can also let an AI agent build it: give it
@@ -152,5 +152,8 @@ display helps just as much.
 
 The code, the looks, the films and the texts are under the [MIT licence](LICENSE). The fonts in `fonts` are under the SIL Open Font License 1.1: [Inter](fonts/OFL.txt), [Saira](fonts/saira-OFL.txt),
 [EB Garamond](fonts/garamond-OFL.txt), [Josefin Sans](fonts/josefin-OFL.txt) and [Rokkitt](fonts/rokkitt-OFL.txt). The maker's programs, screens and pictures are not included and not covered.
+
+The moon in the star atlas and the Earth in the space capsule come from NASA's Scientific Visualization Studio: the [CGI Moon Kit](https://science.nasa.gov/svs/cgi-moon-kit), the [Earth by day](https://science.nasa.gov/svs/equirectangular-projected-earth-for-largest-3)
+(visualization by Greg Shirah, Blue Marble data courtesy of Reto Stockli, NASA/GSFC) and the [Earth at night](https://science.nasa.gov/svs/earth-at-night-2012) (Robert Simmon, data of the satellite Suomi NPP). NASA does not endorse this project.
 
 If something here should not be public, please open an issue.

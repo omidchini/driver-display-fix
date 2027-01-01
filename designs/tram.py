@@ -16,8 +16,8 @@ WHEELS = Wheels("tram", {"speed": (36, 58), "panel_speed": (28, 45), "value": (2
 GEARS, STEPS, CONTACTS = "PRND", 7, 17
 LIT, BRAKING, DRIVING = "#ffc45e", "#2f9b62", "#d0442a"
 THEMES = {
-    "Day": dict(paper="#f6f0df", ink="#1b1712", label="#3c3423", on_wood="#f6e2b4", enamel_ink="#f7ead0", digit="#f4ead0", digit_tenth="#8a1d10", drum="#26262a", drum_tenth="#f4ead0", sign_paper="#f6f0df", sign_ink="#1b1712", quiet="#8fa396", lamp_off="#62676c", bar="#33503f", wood=(134, 82, 40), paper_glows=0, shines=False),
-    "Night": dict(paper="#e2c48c", ink="#1c1208", label="#d9b878", on_wood="#d9b878", enamel_ink="#ffdf9c", digit="#ffe0a4", digit_tenth="#8a1d10", drum="#1c1a18", drum_tenth="#d8b884", sign_paper="#d8bd88", sign_ink="#1c1208", quiet="#728578", lamp_off="#62676c", bar="#2c4437", wood=(96, 56, 26), paper_glows=.42, shines=True),
+    "Day": dict(paper="#f6f0df", ink="#1b1712", label="#3c3423", on_wood="#f6e2b4", enamel_ink="#f7ead0", plate_ink="#2b1c08", digit="#f4ead0", digit_tenth="#8a1d10", drum="#26262a", drum_tenth="#f4ead0", sign_paper="#f6f0df", sign_ink="#1b1712", quiet="#8fa396", lamp_off="#62676c", bar="#33503f", wood=(134, 82, 40), paper_glows=0, shines=False),
+    "Night": dict(paper="#e2c48c", ink="#1c1208", label="#d9b878", on_wood="#d9b878", enamel_ink="#ffdf9c", plate_ink="#ffdf9c", digit="#ffe0a4", digit_tenth="#8a1d10", drum="#1c1a18", drum_tenth="#d8b884", sign_paper="#d8bd88", sign_ink="#1c1208", quiet="#728578", lamp_off="#62676c", bar="#2c4437", wood=(96, 56, 26), paper_glows=.42, shines=True),
 }
 HOURS = [((hour / 12 + .5) % 1, hour or 12) for hour in (0, 3, 6, 9)]
 
@@ -40,8 +40,8 @@ class Place:
 
 
 PLACES = {
-    "full": Place(Dial((800, 236), 192, SPEEDS, 48, size=29, title=("KM / H", -.34)), (290, 238), Dial((1310, 238), 166, CHARGES, 20, size=29, title=("BATTERY %", -.36), red=(0, .15)), 1.0, 116, POWERS, 27, 448, (800, 640), 158, 122, 20),
-    "panel": Place(Dial((288, 148), 122, SPEEDS, 48, title=("KM / H", -.34)), (104, 312), Dial((472, 312), 76, CHARGES[::2], 20, size=17, written_at=.66, red=(0, .15)), .46, 98, [POWERS[0], POWERS[2], POWERS[4], POWERS[6], POWERS[8]], 17, 424, (288, 640), 134, 102, 13),
+    "full": Place(Dial((800, 236), 180, SPEEDS, 48, size=27, title=("KM / H", -.34)), (290, 238), Dial((1310, 238), 166, CHARGES, 20, size=29, title=("BATTERY %", -.36), red=(0, .15)), 1.0, 116, POWERS, 27, 448, (800, 640), 158, 122, 18),
+    "panel": Place(Dial((288, 148), 122, SPEEDS, 48, title=("KM / H", -.34)), (104, 312), Dial((472, 312), 76, CHARGES[::2], 20, size=17, written_at=.66, title=("%", -.38), red=(0, .15)), .46, 98, [POWERS[0], POWERS[2], POWERS[4], POWERS[6], POWERS[8]], 17, 424, (288, 640), 134, 102, 13),
 }
 CLOCK, OUTSIDE = Dial((538, 376), 44, HOURS, 60, sweep=180, size=15, written_at=.60), Dial((1062, 376), 44, DEGREES[::2], 12, size=15, written_at=.56)
 TURNED = 26
@@ -59,10 +59,10 @@ class Tram(Bench):
     dials = f"speed 0 {MOST_SPEED} 260 power -80 80 260 battery 0 100 260 temperature -20 40 260"
     front, quiet, mark, behind_chosen = "#2b2315", "#40361f", "#a32a16", "#2b231526"
     sidebar_trim, tile_view = "brass", (86, 34, 408)
-    full = Layout("full", FULL, WHEELS.places(Speed=((800, 334), "speed"), PowerCounter=((290, 384), "value"), Battery=((1310, 322), "battery"), RangeCounter=((538, 92), "range"), Odometer=((444, 562), "total"), TripCounter=((1156, 562), "total"), SpeedLimit=((1062, 94), "limit")),
+    full = Layout("full", FULL, WHEELS.places(Speed=((800, 326), "speed"), PowerCounter=((290, 384), "value"), Battery=((1310, 322), "battery"), RangeCounter=((538, 92), "range"), Odometer=((444, 562), "total"), TripCounter=((1156, 562), "total"), SpeedLimit=((1062, 94), "limit")),
                   {name: (first + at * 54, 482) for first, names in ((363, LOW), (1075, HIGH)) for at, name in enumerate(names)}, 19, {"left": (578, 536), "right": (1022, 536)}, 23, (1024, 54, 76, 76), (700, 500, 50, 100), ((1464, 525), 100), (136, 525),
                   {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), ((800, 236), -130)), "PowerNeedle": ((290, 238), -130), "BatteryNeedle": ((1310, 238), -130), "TemperatureNeedle": ((1062, 376), -130), "HourHand": ((538, 376), 0), "MinuteHand": ((538, 376), 0)})
-    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 211), "panel_speed"), PowerCounter=((104, 381), "panel_small"), Battery=((472, 354), "panel_small"), RangeCounter=((60, 62), "panel"), TripCounter=((288, 334), "panel"), Outside=((288, 390), "panel"), SpeedLimit=((516, 56), "panel_limit")),
+    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 211), "panel_speed"), PowerCounter=((104, 375), "panel_small"), Battery=((472, 354), "panel_small"), RangeCounter=((60, 62), "panel"), TripCounter=((288, 330), "panel"), Outside=((288, 392), "panel"), SpeedLimit=((516, 56), "panel_limit")),
                    {name: (288 + side * (76 + at * 50), 456) for side, names in ((-1, LOW[::-1]), (1, HIGH)) for at, name in enumerate(names)}, 17, {"left": (60, 134), "right": (516, 134)}, 17, (483, 22, 66, 66), (202, 500, 43, 100), ((494, 540), 68), (82, 540),
                    {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), ((288, 148), -130)), "PowerNeedle": ((104, 312), -130), "BatteryNeedle": ((472, 312), -130)})
 
@@ -139,6 +139,7 @@ class Tram(Bench):
                 s.disc(x, y, 7.2 * inner, 30 * k, 41 * k, "copper", 3 * k)
         s.code.append(f"{{ vec2 e=q-{v2(*C)}; float a=atan(e.y,e.x); h=U(h,vec2(ext(length(e)-{60 * inner:.1f}-{3 * inner:.1f}*clamp(cos(a*20.)*1.6,-1.,1.),p.z,{20 * k:.1f},{42 * k:.1f},2.)*.7,{s.of('cast')}.)); }}")
         s.disc(*C, 46 * inner, 30 * k, 56 * k, "turned", 5 * k)
+        s.over += self.write("KW", point(C, 86 * inner, 180), max(20 * inner, 12), theme["plate_ink"])
 
     def gear_plate(self, s, place):
         r = place.gear_plate

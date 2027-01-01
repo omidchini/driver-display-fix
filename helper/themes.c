@@ -18,7 +18,7 @@
 enum { NOT_SHOWN = -1, THEME_BUTTON = 20003, FIRST_TILE = 20011, TILE_THAT_TURNS = TILES - 1, LONGEST_SETTINGS = 4096, LONGEST_NAME = 64, MOST_FILES = 64 };
 enum { FULL_STRENGTH = 255, GREY = 90 };
 static const int MAKERS_OWN[MAKERS_BUTTONS] = {20001, 20002, 20004};
-static const char *const GROUP_NAMES[GROUPS] = {"old-school", "modern", "vehicles", "fantasy"};
+static const char *const GROUP_NAMES[GROUPS] = {"old-school", "modern", "digital", "vehicles", "fantasy"};
 
 bool read_setting(const char *settings, const char *name, char *value, size_t size) {
     char text[LONGEST_SETTINGS], quoted[LONGEST_NAME];

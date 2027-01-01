@@ -23,14 +23,14 @@ COUNTERS = {"Odometer": (test_wheels.ODOMETER, 7), "TripCounter": (test_wheels.T
 SLIDERS = {"HorizonBall": "HORIZON_BALL", "UsingColumn": "USING_COLUMN", "ChargingColumn": "CHARGING_COLUMN", "BatteryColumn": "BATTERY_COLUMN",
            "DistanceTape": "DISTANCE_TAPE", "DistancePulse": "DISTANCE_PULSE", "Phosphor": "PHOSPHOR", "BatteryPictures": "BATTERY_PICTURES",
            "PowerBall": "POWER_BALL", "RisingCharge": "RISING_CHARGE", "PowerTape": "POWER_TAPE", "SpeedTape": "SPEED_TAPE", "BatteryTape": "BATTERY_TAPE",
-           "TemperatureColumn": "TEMPERATURE_COLUMN", "RangeColumn": "RANGE_COLUMN"}
+           "TemperatureColumn": "TEMPERATURE_COLUMN", "RangeColumn": "RANGE_COLUMN", "SpeedColumn": "SPEED_COLUMN"}
 NEEDLES = {"SpeedNeedle": "SPEED_NEEDLE", "PowerNeedle": "POWER_NEEDLE", "BatteryNeedle": "BATTERY_NEEDLE", "TemperatureNeedle": "TEMPERATURE_NEEDLE",
            "HourHand": "HOUR_HAND", "MinuteHand": "MINUTE_HAND", "RadarBeam": "RADAR_BEAM", "LimitStop": "LIMIT_STOP", "LitStop": "LIT_STOP", "DistanceNeedle": "DISTANCE_NEEDLE",
-           "PowerWheel1": "FIRST_POWER_WHEEL", "PowerWheel2": "SECOND_POWER_WHEEL", "SpeedWheel1": "FIRST_SPEED_WHEEL", "SpeedWheel2": "SECOND_SPEED_WHEEL", "RangeNeedle": "RANGE_NEEDLE", "LightNeedle": "LIGHT_NEEDLE"}
+           "PowerWheel1": "FIRST_POWER_WHEEL", "PowerWheel2": "SECOND_POWER_WHEEL", "SpeedWheel1": "FIRST_SPEED_WHEEL", "SpeedWheel2": "SECOND_SPEED_WHEEL", "RangeNeedle": "RANGE_NEEDLE", "LightNeedle": "LIGHT_NEEDLE", "RollingWheel": "ROLLING_WHEEL"}
 PANEL_CAR = {"DoorLeftFront": "OWN_LEFT_FRONT", "DoorRightFront": "OWN_RIGHT_FRONT", "DoorLeftBack": "OWN_LEFT_BACK", "DoorRightBack": "OWN_RIGHT_BACK",
              "DoorTrunk": "OWN_TRUNK", "DoorHood": "OWN_HOOD", "Distance": "DISTANCE", "NightPictures": "NIGHT_PICTURES", "DoorsStay": "DOORS_STAY", "DoorsOverTheSpeed": "DOORS_OVER_THE_SPEED", "BrakeLight": "BRAKE_LIGHT", "Neon1": "SECOND_COLOUR", "Neon2": "THIRD_COLOUR",
              "MoreBrakeLight1": "SECOND_BRAKE_LIGHT", "MoreBrakeLight2": "THIRD_BRAKE_LIGHT", "DistanceOnlyWhileSet": "DISTANCE_ONLY_WHILE_SET", "WheelBridge1": "WHEEL_BRIDGE", "WheelBridge2": "SMALL_DIAL_BRIDGE", "TooFastSign1": "TOO_FAST",
-             "Ready": "READY", "BatteryLow": "BATTERY_LOW", "Frost": "FROST", "MuchPower": "MUCH_POWER", "Neutral": "NEUTRAL_SIGN", "StandingInNeutral": "STANDING_IN_NEUTRAL", "DistanceOverTheSpeed": "DISTANCE_OVER_THE_SPEED"}
+             "Ready": "READY", "BatteryLow": "BATTERY_LOW", "Frost": "FROST", "MuchPower": "MUCH_POWER", "Neutral": "NEUTRAL_SIGN", "StandingInNeutral": "STANDING_IN_NEUTRAL", "Running": "RUNNING", "Reverse": "REVERSING", "DistanceOverTheSpeed": "DISTANCE_OVER_THE_SPEED"}
 numbered = lambda **rows: {f"{name}{number}": part for name, row in rows.items() for number, part in enumerate(row, 1)}
 DISTANCE_WHEELS = numbered(DistanceWheel=test_extras.DISTANCE_WHEELS)
 DISTANCE_MARKS, DISTANCE_ECHOES = numbered(DistanceMark=test_extras.DISTANCE_MARKS), numbered(DistanceEcho=test_extras.DISTANCE_ECHOES)

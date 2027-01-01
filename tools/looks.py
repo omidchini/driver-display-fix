@@ -19,17 +19,17 @@ SHEET_WIDTH = 1600
 MIDDLE, CENTRE, RIGHT = 36, 37, 38
 FILLED_BY_THE_HELPER = {"Neon1": 50112, "Neon2": 50113, "Trip": 50101, "Time": 50102, "Temperature": 50103, "Power": 50104, "Charging": 50105, "Road": 50106,
                         "Horizon": 50107, "NightPictures": 50108, "DoorsStay": 50109, "DoorCar": 50110, "BrakeLight": 50111, "WheelBridge1": 50114, "WheelBridge2": 50119,
-                        "DistanceOnlyWhileSet": 50115, "DistanceOverTheSpeed": 50100, "Ready": 50120, "BatteryLow": 50134, "Frost": 50135, "MuchPower": 50136, "Neutral": 50149, "StandingInNeutral": 50150, "MoreBrakeLight1": 50116, "MoreBrakeLight2": 50117, "TooFastSign1": 50118, "Dials": 50121, "DoorLeftFront": 50141, "DoorRightFront": 50142,
+                        "DistanceOnlyWhileSet": 50115, "DistanceOverTheSpeed": 50100, "Ready": 50120, "BatteryLow": 50134, "Frost": 50135, "MuchPower": 50136, "Neutral": 50149, "StandingInNeutral": 50150, "Running": 50158, "Reverse": 50159, "MoreBrakeLight1": 50116, "MoreBrakeLight2": 50117, "TooFastSign1": 50118, "Dials": 50121, "DoorLeftFront": 50141, "DoorRightFront": 50142,
                         "DoorLeftBack": 50143, "DoorRightBack": 50144, "DoorTrunk": 50145, "DoorHood": 50146, "Distance": 50147, "DoorsOverTheSpeed": 50148,
                         **{f"{name}{number + 1}": first + number for name, first in (("DistanceMark", 50151), ("DistanceEcho", 50191)) for number in range(7)}}
 BARS = {"SpeedBar": (50501, 48), "PowerBar": (50561, 16), "BatteryBar": (50581, 15), "SpeedLine": (50621, 49), "LimitLine": (50801, 31), "PowerLine": (50861, 33), "TemperatureBar": (50841, 16)}
 FILLED_BY_THE_HELPER |= {f"{name}{number + 1}": first + number for name, (first, count) in BARS.items() for number in range(count)}
 NIGHT_NEEDLES = 20
 NEEDLES = {"SpeedNeedle": 90101, "PowerNeedle": 90102, "BatteryNeedle": 90103, "TemperatureNeedle": 90104, "HourHand": 90105, "MinuteHand": 90106, "RadarBeam": 90107,
-           "LimitStop": 90108, "LitStop": 90109, "DistanceNeedle": 90110, "PowerWheel1": 90111, "PowerWheel2": 90112, "SpeedWheel1": 90113, "SpeedWheel2": 90114, "RangeNeedle": 90115, "LightNeedle": 90116} | {f"DistanceWheel{number}": 90140 + number for number in range(1, 4)}
+           "LimitStop": 90108, "LitStop": 90109, "DistanceNeedle": 90110, "PowerWheel1": 90111, "PowerWheel2": 90112, "SpeedWheel1": 90113, "SpeedWheel2": 90114, "RangeNeedle": 90115, "LightNeedle": 90116, "RollingWheel": 90117} | {f"DistanceWheel{number}": 90140 + number for number in range(1, 4)}
 NEEDLES |= {f"{name}Night": number + NIGHT_NEEDLES for name, number in NEEDLES.items()}
 SLIDERS = {"HorizonBall": 50122, "UsingColumn": 50123, "ChargingColumn": 50124, "BatteryColumn": 50125,
-           "DistanceTape": 50126, "DistancePulse": 50127, "Phosphor": 50128, "BatteryPictures": 50129, "PowerBall": 50130, "RisingCharge": 50131, "PowerTape": 50132, "SpeedTape": 50133, "BatteryTape": 50137, "TemperatureColumn": 50138, "RangeColumn": 50139}
+           "DistanceTape": 50126, "DistancePulse": 50127, "Phosphor": 50128, "BatteryPictures": 50129, "PowerBall": 50130, "RisingCharge": 50131, "PowerTape": 50132, "SpeedTape": 50133, "BatteryTape": 50137, "TemperatureColumn": 50138, "RangeColumn": 50139, "SpeedColumn": 50140}
 SLIDER_WINDOWS, FRONTS = 110131, 50
 DIGITS = "01234567890"
 COUNTERS = {"Odometer": (50201, [DIGITS] * 7), "TripCounter": (50211, [DIGITS] * 5), "RangeCounter": (50221, [DIGITS] * 3),

@@ -36,7 +36,7 @@ class Car:
 
 
 CARS = {
-    "full": Car(Dial((800, 292), 208, SPEEDS, 48, title=("KM / H", -.36)), 292, 252, (284, 594), 424, 25, 23, (1316, 196), 1.0, 34),
+    "full": Car(Dial((800, 292), 208, SPEEDS, 48, size=29, title=("KM / H", -.36)), 292, 252, (284, 594), 424, 25, 23, (1316, 196), 1.0, 34),
     "panel": Car(Dial((288, 322), 146, SPEEDS, 48, title=("KM / H", -.36)), 206, 178, (146, 296), 236, 15, 14, (430, 68), .55, 25),
 }
 LOW, HIGH = ("low", "side", "high", "fog"), ("hold", "wheel", "belt", "brake")
@@ -75,7 +75,7 @@ class Airship(Bench):
     full = Layout("full", FULL, WHEELS.places(Speed=((800, 394), "speed"), PowerCounter=((192, 350), "value"), Clock=((376, 350), "clock"), Battery=((1224, 350), "value"), RangeCounter=((1408, 350), "value"), Odometer=((170, 502), "total"), TripCounter=((1430, 502), "total"), Outside=((FULL_OUTSIDE[0], FULL_OUTSIDE[1] - 5), "round"), SpeedLimit=((FULL_LIMIT[0], FULL_LIMIT[1] + 1), "limit")),
                   FULL_LAMPS, 18, FULL_TURNS, 20, sign_box(FULL_LIMIT, 34), gear_box(CARS["full"], 57, 56), ((1210, 492), 100), (400, 492),
                   {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), ((800, 292), -130)), "PowerNeedle": ((284, 594), -TUBE_TURNS)})
-    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 394), "panel_speed"), PowerCounter=((62, 164), "panel"), TripCounter=((62, 214), "panel_trip"), Battery=((514, 164), "panel"), RangeCounter=((514, 214), "panel"), Outside=((PANEL_OUTSIDE[0], PANEL_OUTSIDE[1] - 4), "panel_round"), SpeedLimit=((PANEL_LIMIT[0], PANEL_LIMIT[1] + 1), "panel_limit")),
+    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 394), "panel_speed"), PowerCounter=((62, 161), "panel"), TripCounter=((62, 219), "panel_trip"), Battery=((514, 161), "panel"), RangeCounter=((514, 219), "panel"), Outside=((PANEL_OUTSIDE[0], PANEL_OUTSIDE[1] - 4), "panel_round"), SpeedLimit=((PANEL_LIMIT[0], PANEL_LIMIT[1] + 1), "panel_limit")),
                    PANEL_LAMPS, 14, PANEL_TURNS, 15, sign_box(PANEL_LIMIT, 25), gear_box(CARS["panel"], 40, 40), ((486, 528), 78), (90, 528),
                    {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), ((288, 322), -130)), "PowerNeedle": ((146, 296), -TUBE_TURNS)})
 
@@ -114,12 +114,12 @@ class Airship(Bench):
         return s
 
     def frame(self, s, full):
-        """Girders with round holes, riveted to plates where they meet."""
+        """Girders with round holes, riveted to plates where they meet. They run on behind the round plate of the dial."""
         if full:
+            for y in (24, 576):
+                self.girder(s, (-20, y), (1620, y), 17)
             for side in (-1, 1):
                 across = lambda way, side=side: 800 + side * way
-                for y, inner in ((24, 110), (576, 250)):
-                    self.girder(s, (across(820), y), (across(inner), y), 17, beside=CARS["full"])
                 for x in (770, 262):
                     self.girder(s, (across(x), 24), (across(x), 576), 15)
                 self.girder(s, (across(770), 410), (across(262), 410), 12)
@@ -134,12 +134,10 @@ class Airship(Bench):
             for y in (8, 592):
                 self.joint(s, x, y, 15)
 
-    def girder(self, s, start, end, wide, step=44, hole=10, beside=None):
-        """It ends where the round plate of the dial begins, if there is one beside it."""
+    def girder(self, s, start, end, wide, step=44, hole=10):
         (x1, y1), (x2, y2) = start, end
         turned, long = math.degrees(math.atan2(y2 - y1, x2 - x1)), math.dist(start, end)
-        plate = f"d=max(d,{beside.plate}.-length(q-{v2(*beside.dial.at)})); " if beside else ""
-        s.code.append(f"{{ vec2 e=turn({-turned:.2f})*(q-{v2((x1 + x2) / 2, (y1 + y2) / 2)}); if(abs(e.y)<{wide + 14}.){{ float d=ext(box(e,{v2(long / 2, wide)},3.),p.z,0.,20.,3.); d=max(d,-ext(length(vec2(mod(e.x,{step}.)-{step / 2:.1f},e.y))-{hole}.,p.z,6.,40.,1.)); {plate}h=U(h,vec2(d*.8,{s.of('girder')}.)); }} else h.x=min(h.x,abs(e.y)-{wide + 4}.); }}")
+        s.code.append(f"{{ vec2 e=turn({-turned:.2f})*(q-{v2((x1 + x2) / 2, (y1 + y2) / 2)}); if(abs(e.y)<{wide + 14}.){{ float d=ext(box(e,{v2(long / 2, wide)},3.),p.z,0.,16.,3.); d=max(d,-ext(length(vec2(mod(e.x,{step}.)-{step / 2:.1f},e.y))-{hole}.,p.z,4.,40.,1.)); h=U(h,vec2(d*.8,{s.of('girder')}.)); }} else h.x=min(h.x,abs(e.y)-{wide + 4}.); }}")
 
     def joint(self, s, x, y, half):
         s.box(x - half, y - half, 2 * half, 2 * half, 0, 24, "girder", 8, 3)
@@ -177,8 +175,8 @@ class Airship(Bench):
             x, y, w, _ = layout.counters[name][1]
             yield text, (x + w / 2, y - 13)
         if full:
-            yield "CHARGING", (184, 94)
-            yield "DRIVING", (384, 94)
+            yield "CHARGING", (184, 128)
+            yield "DRIVING", (384, 128)
 
     def bars(self, layout, theme):
         """Each cell of the ship is cut to the shape of its hull."""
@@ -221,7 +219,7 @@ class Airship(Bench):
         """Seven bars that rise with the distance. The doors have keys of the same height."""
         car, doors = self.key_signs(self.door_places(), 40, 38, 20, theme["quiet"])
         bar = lambda step, colour: rect(-84 + step * 25, 41 - 20 - step * 10, 17, 20 + step * 10, fill=colour, rx=3)
-        behind = "".join(bar(step, theme["bar"]) for step in range(STEPS)) + self.label("GAP", (-64, -30), theme["label"], 14)
+        behind = "".join(bar(step, theme["bar"]) for step in range(STEPS)) + self.label("GAP", (-70, -30), theme["label"], 14)
         return Scene(self.shapes(theme), behind, car, doors, [shining(bar(step, "#ff9a1e")) for step in range(STEPS)], area=(-92, -46, 184, 92), doors_area=(-74, -46, 148, 92))
 
 

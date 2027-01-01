@@ -10,7 +10,7 @@ import subprocess
 import sys
 
 from changes import write_own_part
-from sidebar import GROUPS
+from sidebar import GROUPS, RESTING
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 BUILD = ROOT / "build"
@@ -38,8 +38,8 @@ def compile_c(output, *arguments):
 
 
 def built_looks(build):
-    """Those with a tile, because without one the sidebar does not offer a look."""
-    return sorted(tile.parent.parent.name for tile in build.glob(f"*/ui/{TILE}"))
+    """Those with a tile, because without one the sidebar does not offer a look, and without those that rest."""
+    return sorted({tile.parent.parent.name for tile in build.glob(f"*/ui/{TILE}")} - {*RESTING})
 
 
 def own_screens_of(look, folder):

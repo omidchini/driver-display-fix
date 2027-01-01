@@ -1,10 +1,11 @@
 """What looks share whose instruments sink into a board: dials, windows with number drums, square keys, edgewise meters and lamps, all with real light."""
 import functools
+import math
 from dataclasses import dataclass
 
 from drawing import circle, icon, kilowatts_at, light, path, placed, rect, shining, ticks
 from drawn_look import LAMP_COLOURS, Bars, DrawnLook
-from forge import SHADE, Forge, Real, brighter, kind, v2
+from forge import SHADE, Forge, Real, brighter, kind, shown, v2
 from number_drums import NumberDrums
 from rays import STUDIO
 from too_fast import LIMIT_LINES
@@ -13,8 +14,10 @@ from vintage_pictures import GREEN, point
 RED, AMBER = "#ff3b24", "#ffb640"
 MOST_SPEED = 240
 DOORS = dict(zip(("left_front", "hood", "right_front", "left_back", "trunk", "right_back"), ("FL", "F", "FR", "RL", "T", "RR")))
-DAY = STUDIO | dict(soft="true")
-NIGHT = brighter(dict(light1="-.45,-.72,.60", size1=".55,.10", colour1=".75,.85,1.05", light2=".94,-.05,.55", size2=".07,.6", colour2=".7,.8,1.1", room=".010,.011,.015", ceiling=".05,.055,.07", eye="900.", soft="true"), 2.4)
+# The same lamp on both sides, so that no half is brighter or colder than the other.
+BOTH_SIDES = dict(light1="-.56,-.62,.62", light2=".56,-.62,.62", soft="true")
+DAY = STUDIO | BOTH_SIDES | dict(size1=".40,.20", colour1="3.8,3.75,3.65", size2=".40,.20", colour2="3.8,3.75,3.65")
+NIGHT = brighter(BOTH_SIDES | dict(size1=".40,.12", colour1=".62,.68,.84", size2=".40,.12", colour2=".62,.68,.84", room=".010,.011,.015", ceiling=".05,.055,.07", eye="900."), 2.4)
 ARROW = "M-15 0L2 -13V-5H15V5H2V13Z"
 SPEEDS = [(value / MOST_SPEED, value) for value in range(0, MOST_SPEED + 1, 20)]
 POWERS = [(at / 8, kilowatts_at(at * 20 - 80)) for at in range(9)]
@@ -54,21 +57,55 @@ def door_places(across, down):
     return {name: ((at % 3 - 1) * across, (at // 3 - .5) * down) for at, name in enumerate(DOORS)}
 
 
+def pointer(shadow, shape):
+    return path(shadow, fill="none", stroke="#000", stroke_width=7, opacity=".28", transform="translate(2 3)") + path(shape, fill="#d0281a", stroke="#7d130a", stroke_width=.8)
+
+
+@dataclass
+class Meter:
+    """An edgewise meter: the window, and how far the mark keeps away from both ends. A wide one runs from left to right."""
+    title: str
+    box: tuple
+    marks: list
+    minor: int
+    size: int = 17
+    margin: int = 12
+
+    def lies(self):
+        return self.box[2] > self.box[3]
+
+    def way(self):
+        return max(self.box[2:]) - 2 * self.margin
+
+    def at(self, share):
+        left, top, width, height = self.box
+        return left + self.margin + share * self.way() if self.lies() else top + height - self.margin - share * self.way()
+
+    def strip(self):
+        """The mark stands once on a strip that is longer than the window by the way it runs: in a tall one at its foot, in a lying one at its right end."""
+        width, height = self.box[2:]
+        if self.lies():
+            x = width - self.margin
+            return (width + self.way(), height), pointer(f"M{x} {height * .96:.1f}V{height * .58:.1f}", f"M{x - 6} {height}H{x + 6}L{x} {height * .60:.1f}Z")
+        y = height - self.margin
+        return (width, height + self.way()), pointer(f"M{width * .96:.1f} {y}H{width * .58:.1f}", f"M{width} {y - 7}V{y + 7}L{width * .56:.1f} {y}Z")
+
+
 class Board(Forge):
     """over is drawn on the finished picture, so it stays sharp."""
     over = ""
 
     def sink(self, dial, theme, write, rim, wide=12, up=12, deep=8, z=0):
         """A dial in the board, without its needle. z is the height of what it sinks into."""
-        (x, y), r, ink = dial.at, dial.radius, theme["ink"]
+        (x, y), r, ink, line = dial.at, dial.radius, theme["ink"], theme.get("line", theme["ink"])
         self.holes.append((x, y, r))
         self.parts.append((f"dial at {round(x)},{round(y)}", "circle", (x, y, r + wide)))
         if z:
             self.code.append(f"h.x=max(h.x,-ext(disc(q-{v2(x, y)},{r:.1f}),p.z,{z - deep - 4:.1f},200.,.5));")
         self.ring(x, y, r - 1, r + wide, z - 30, z + up, rim, wide * .36)
         self.disc(x, y, r, z - 30, z - deep, "paper", .3)
-        drawn = ticks(dial.at, r * dial.edge, r * (dial.edge - .055), [dial.angle(at / dial.minor) for at in range(dial.minor + 1)], max(1.3, r * .009), ink)
-        drawn += ticks(dial.at, r * dial.edge, r * (dial.edge - .10), [dial.angle(share) for share, _ in dial.marks], max(2.4, r * .020), ink)
+        drawn = ticks(dial.at, r * dial.edge, r * (dial.edge - .055), [dial.angle(at / dial.minor) for at in range(dial.minor + 1)], max(1.3, r * .009), line)
+        drawn += ticks(dial.at, r * dial.edge, r * (dial.edge - .10), [dial.angle(share) for share, _ in dial.marks], max(2.4, r * .020), line)
         drawn += "".join(write(text, point(dial.at, r * dial.written_at, dial.angle(share)), dial.size or r * .155, ink, turned=dial.angle(share) if dial.turned else 0) for share, text in dial.marks)
         if dial.red:
             drawn += bent(dial.at, r * (dial.edge - .02), *map(dial.angle, dial.red), r * .04, "#d9321c")
@@ -91,6 +128,15 @@ class Board(Forge):
         """A square key in a rim of its own, around its middle."""
         self.box(x - wide / 2 - 3, y - high / 2 - 3, wide + 6, high + 6, -10, up, rim, 7, 3)
         self.box(x - wide / 2, y - high / 2, wide, high, -10, up + 2, name, 5, 1)
+
+    def lever(self, x, y, up, k, z=0):
+        """A switch on a black plate, whose lever gets thicker towards its tip and comes forward."""
+        way = -19 * k if up else 19 * k
+        with self.near(x - 17 * k, y - 31 * k, 34 * k, 62 * k):
+            self.box(x - 17 * k, y - 31 * k, 34 * k, 62 * k, z - 2, z + 4, "black", 5 * k, 1.5)
+            self.poly([point((x, y), 11.5 * k, turn) for turn in range(0, 360, 60)], z, z + 9 * k, "lever", 1, 1.5)
+            self.ring(x, y, 4 * k, 8 * k, z, z + 13 * k, "lever", 1.5)
+            self.code.append(f"{{ float t=clamp((q.y-{y:.2f})/({way:.2f}),0.,1.); h=U(h,vec2((length(vec3(q-vec2({x:.2f},{y:.2f}+{way:.2f}*t),p.z-({z + 10 * k:.2f}+{14 * k:.2f}*t)))-{3.4 * k:.2f}-{3.2 * k:.2f}*t)*.8,{self.of('lever')}.)); }}")
 
     def round_hole(self, x, y, r, rim, edge=5, z=0):
         self.holes.append((x, y, r))
@@ -137,6 +183,9 @@ class Bench(NumberDrums, Real, DrawnLook):
             for x, y in places.values():
                 s.round_hole(x, y, radius, rim, edge, z)
 
+    def layout_of(self, radius):
+        return self.full if radius in (self.full.lamp_radius, self.full.turn_radius) else self.panel
+
     def lamp(self, name, radius, theme, on):
         colour = LAMP_COLOURS[name] if on else theme["lamp_off"]
         drawn = placed(path(ARROW, fill=GREEN if on else colour), 0, 0, radius / 24) if name in ("left", "right") else icon(name, (0, 0), radius * self.lamps_reach, colour)
@@ -152,7 +201,8 @@ class Bench(NumberDrums, Real, DrawnLook):
         return self.number(sign, width, height, theme, "")
 
     def wheel(self, width, height, theme, face):
-        return rect(0, 0, width, height, fill=theme["sign_paper"]) if face == "sign" else super().wheel(width, height, theme, face)
+        """The numbers of the sign have nothing behind them, because the sign is round and they stand close to its ring."""
+        return "" if face == "sign" else super().wheel(width, height, theme, face)
 
     def limit(self, width, height, theme, known):
         """A round sign with a red ring, which is grey while no limit is known."""
@@ -175,6 +225,47 @@ class Bench(NumberDrums, Real, DrawnLook):
             places.append(((round(x) - half, round(y) - half, 2 * half, 2 * half), f"limit_{value}"))
             drawn[f"limit_{value}"] = placed(path("M0 1L-6.5 -8H6.5Z", fill=RED), half + x - round(x), half + y - round(y), half / 9, angle)
         return Bars(places, drawn)
+
+
+@dataclass
+class TurnedDial(Dial):
+    """Its scale is turned to one side, as on a dial that stands partly behind another."""
+    turned_by: float = 0
+
+    def angle(self, share):
+        return super().angle(share) + self.turned_by
+
+
+class SwitchedBench(Bench):
+    """A bench whose board is calculated twice: forged(..., all_lit=True) shows it with everything lit or switched on, and what is lit is cut out of that one."""
+    def lit(self, layout, theme, points, around, soft=0):
+        """The piece of the lit board within these points, drawn around another point. With soft it fades out at its edge, so that no edge shows where the light differs."""
+        whole = self.forged(theme, layout, all_lit=True).picture(f"{self.name}-{layout.name}-{'Night' if theme['shines'] else 'Day'}-lit", self.passes, tuple(self.fonts.values()))
+        name = "piece" + "".join(f"{round(number * 10)}".replace("-", "m") for place in points[:2] for number in place)
+        outline = path("M" + "L".join(f"{x:.2f} {y:.2f}" for x, y in points) + "Z")
+        cut = f'<mask id="{name}"><g fill="#fff" style="filter:blur({soft}px)">{outline}</g></mask>' if soft else f'<clipPath id="{name}">{outline}</clipPath>'
+        return f'<g transform="translate({-around[0]} {-around[1]})">{cut}<g {"mask" if soft else "clip-path"}="url(#{name})">{shown(whole, 0, 0, *layout.size)}</g></g>'
+
+    def piece(self, layout, theme, points):
+        """Such a piece as a bar: its box, and what it shows."""
+        left, top = (math.floor(min(place[axis] for place in points)) for axis in (0, 1))
+        right, bottom = (math.ceil(max(place[axis] for place in points)) for axis in (0, 1))
+        return (left, top, right - left, bottom - top), self.lit(layout, theme, points, (left, top))
+
+
+class LitBench(Bench):
+    """A bench whose numbers shine out of a display. They fade into each other, without drums behind them."""
+    speed_ink = "digit"
+
+    def wheel(self, width, height, theme, face):
+        return ""
+
+    def roundness(self, width, height):
+        return ""
+
+    def number(self, sign, width, height, theme, face):
+        drawn = super().number(sign, width, height, theme, face)
+        return shining(drawn) if theme["shines"] and face != "sign" else drawn
 
 
 def numbered(places, drawn, count, first=1):

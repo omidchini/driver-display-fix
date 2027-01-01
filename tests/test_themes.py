@@ -16,7 +16,7 @@ LIBRARY = ROOT / "build" / "themes.dll"
 THEME_BUTTON = 20003
 MAKERS_BUTTONS = [20001, 20002, 20004]
 TILES = list(range(20011, 20017))
-MOST_THEMES = 48
+MOST_THEMES = 64
 NO_GROUP = -1
 FULL = 255
 
@@ -346,11 +346,10 @@ class ThemePicker(Folder):
     def test_every_group_fits_on_the_first_page_and_is_known_to_the_helper(self):
         for group in GROUPS:
             self.offer(f"one_of_{group}", group=group)
-        self.offer("original")
         self.offer_random("fantasy")
         self.open("random")
         self.press(THEME_BUTTON)
-        self.assertEqual([*(group.upper() for group in GROUPS), "random", "original"], self.offered())
+        self.assertEqual([*(group.upper() for group in GROUPS), "random"], self.offered())
 
     def test_the_group_of_the_look_in_use_is_marked(self):
         self.open_groups()

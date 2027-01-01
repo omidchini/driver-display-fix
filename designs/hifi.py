@@ -4,6 +4,7 @@ import sys
 from dataclasses import dataclass
 
 from assembly import FULL, PANEL, Wheels
+from bench import BOTH_SIDES
 from drawing import SHADOW, icon, kilowatts_at, light, path, placed, rect, shining, ticks, written
 from drawn_look import LAMP_COLOURS, Bars, DrawnLook, Layout
 from forge import SHADE, Forge, Real, brighter, far_hand, hand, kind, v2
@@ -33,12 +34,12 @@ class Meter:
 
 
 METERS = {"full": dict(speed=Meter((530, 36, 540, 250), (800, 400), 276, 204, 16, 23), power=Meter((98, 56, 372, 210), (284, 350), 224, 158, 16, 20), battery=Meter((1130, 56, 372, 210), (1316, 350), 224, 158, 16, 20)),
-          "panel": dict(speed=Meter((40, 24, 496, 216), (288, 318), 238, 176, 12, 20), power=Meter((34, 270, 242, 122), (155, 458), 148, 106, 10, 15), battery=Meter((300, 270, 242, 122), (421, 458), 148, 106, 10, 15))}
-CELLS = {"full": ((62, 40), (54, 34)), "panel": ((40, 30), (40, 28))}
-KEY = {"full": (62, 104), "panel": (46, 54)}
+          "panel": dict(speed=Meter((40, 24, 496, 216), (288, 318), 238, 176, 12, 20), power=Meter((36, 273, 232, 115), (152, 452), 142, 102, 10, 14), battery=Meter((308, 273, 232, 115), (424, 452), 142, 102, 10, 14))}
+CELLS = {"full": ((62, 40), (54, 34)), "panel": ((36, 30), (40, 28))}
+KEY = {"full": (62, 104), "panel": (44, 54)}
 ROUND = 96
-DAY = dict(light1="-.45,-.72,.60", size1=".55,.18", colour1="5.2,5.1,5.0", light2=".94,-.05,.55", size2=".09,.6", colour2="2.8,3.0,3.4", room=".040,.042,.048", ceiling=".55,.56,.58", eye="900.", soft="true")
-NIGHT = brighter(dict(light1="-.45,-.72,.60", size1=".55,.10", colour1=".75,.85,1.05", light2=".94,-.05,.55", size2=".07,.6", colour2=".7,.8,1.1", room=".010,.011,.015", ceiling=".05,.055,.07", eye="900.", soft="true"), 2.4)
+DAY = BOTH_SIDES | dict(size1=".40,.18", colour1="3.6,3.55,3.5", size2=".40,.18", colour2="3.6,3.55,3.5", room=".040,.042,.048", ceiling=".55,.56,.58", eye="900.")
+NIGHT = brighter(BOTH_SIDES | dict(size1=".40,.12", colour1=".55,.62,.78", size2=".40,.12", colour2=".55,.62,.78", room=".010,.011,.015", ceiling=".05,.055,.07", eye="900."), 2.4)
 THEMES = {"Day": dict(paper=("#fff3cf", "#f4e3b4", "#dcc184"), ink="#231d14", red="#c8281a", lit="#74f5dd", ghost=.07, on_drum="#f3e9d4", tenth="#14110c", drum="#24262a", drum_tenth="#efe6d2", label="#14171a", letter="#17191b", lamp_off="#62696e", wood=(150, 92, 52), shines=False),
           "Night": dict(paper=("#5cc8ff", "#1595d6", "#0a5f95"), ink="#e9f7ff", red="#ff5a3c", lit="#74f5dd", ghost=.05, on_drum="#e2eef4", tenth="#0d1216", drum="#1a1f24", drum_tenth="#a9bcc6", label="#9fb6c4", letter="#dfe8f2", lamp_off="#62696e", wood=(104, 62, 36), shines=True)}
 
@@ -63,10 +64,10 @@ class HiFi(NumberDrums, Real, DrawnLook):
                   {name: (800 + side * 424 + (84 * (at % 2) - 42), 446 + 64 * (at // 2)) for side, names in ((-1, ("low", "side", "high", "fog")), (1, ("hold", "wheel", "belt", "brake"))) for at, name in enumerate(names)}, 21, {"left": (624, 356), "right": (976, 356)}, 20,
                   (744, 330, 112, 52), (660, 431, 70, 108), ((1044, 485), 74), (556, 485),
                   {"SpeedNeedle": ((800, 400), -SPEED), "PowerNeedle": ((284, 350), -SMALL), "BatteryNeedle": ((1316, 350), -SMALL), "TemperatureNeedle": ((1416, 436), -OUTSIDE), "HourHand": ((184, 436), 0), "MinuteHand": ((184, 436), 0)})
-    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 177), "panel_speed"), SpeedLimit=((288, 219), "panel_limit"), PowerCounter=((155, 376), "panel_value"), Battery=((421, 376), "panel_value"), TripCounter=((288, 513), "panel_drum"), Outside=((56, 570), "panel"), RangeCounter=((520, 570), "panel")),
-                   {name: (288 + round((at - 3.5) * 46), 569) for at, name in enumerate(("low", "side", "high", "fog", "hold", "wheel", "belt", "brake"))}, 16, {"left": (74, 54), "right": (502, 54)}, 17,
-                   (254, 203, 68, 31), (188, 412, 50, 58), ((477, 470), 74), (99, 470),
-                   {"SpeedNeedle": ((288, 318), -SPEED), "PowerNeedle": ((155, 458), -SMALL), "BatteryNeedle": ((421, 458), -SMALL)})
+    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 177), "panel_speed"), SpeedLimit=((288, 219), "panel_limit"), PowerCounter=((152, 371), "panel_value"), Battery=((424, 371), "panel_value"), TripCounter=((288, 517), "panel_drum"), Outside=((56, 572), "panel"), RangeCounter=((520, 572), "panel")),
+                   {name: (288 + round((at - 3.5) * 47), 572) for at, name in enumerate(("low", "side", "high", "fog", "hold", "wheel", "belt", "brake"))}, 16, {"left": (74, 54), "right": (502, 54)}, 17,
+                   (254, 203, 68, 31), (192, 418, 48, 58), ((477, 475), 72), (99, 475),
+                   {"SpeedNeedle": ((288, 318), -SPEED), "PowerNeedle": ((152, 452), -SMALL), "BatteryNeedle": ((424, 452), -SMALL)})
 
     def shapes(self, theme):
         return "<defs>" + light("weak", 2.4) + SHADOW + "</defs>" + SHADE
@@ -114,7 +115,7 @@ class HiFi(NumberDrums, Real, DrawnLook):
     def windows(self, layout):
         """The counters in windows of their own, as (title, middle, width, height)."""
         full = layout.name == "full"
-        for name, title, room in (("Odometer", "TOTAL KM", 196), ("TripCounter", "TRIP KM", 196 if full else 124), ("Outside", "\u00b0C", 62), ("RangeCounter", "RANGE", 62)):
+        for name, title, room in (("Odometer", "TOTAL KM", 172), ("TripCounter", "TRIP KM", 172 if full else 124), ("Outside", "\u00b0C", 62), ("RangeCounter", "RANGE", 62)):
             if name in layout.counters and not (full and name == "RangeCounter"):
                 x, y, w, h = layout.counters[name][1]
                 yield title, (x + w / 2, y + h / 2), room, 42 if full else 30
