@@ -65,8 +65,14 @@ class PhoneWindow(unittest.TestCase):
 
     def test_the_writing_is_as_large_in_every_window(self):
         makers = self.size_of_writing(self.placed(*MAKERS))
-        for size in ((640, 384), (720, 432), (800, 480)):
+        for size in ((640, 384), (720, 432), (800, 480), (450, 600), (400, 600), (340, 600)):
             self.assertAlmostEqual(self.size_of_writing(self.placed(0, 0, *size)), makers, delta=.03 * makers, msg=size)
+
+    def test_the_phone_learns_the_shape_of_the_window(self):
+        """The program for the phone works out from the millimetres how much its picture is stretched."""
+        for width, height in ((1024, 600), (640, 384), (450, 600), (400, 600), (340, 600)):
+            link = self.placed(0, 0, width, height)
+            self.assertAlmostEqual(link.millimetres_wide / link.millimetres_high, width / height, delta=.03 * width / height, msg=(width, height))
 
 
 if __name__ == "__main__":
