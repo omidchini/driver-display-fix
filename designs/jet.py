@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from assembly import FULL, PANEL, Wheels
 from bench import BARS, DEGREES, HARDEST, POWERS, SOFTEST, LitBench
 from drawing import icon, light, path, rect, shining
-from drawn_look import LAMP_COLOURS, Bars, Column, Layout, moved
+from drawn_look import LAMP_COLOURS, Bars, Column, Layout, moved, with_flat_tire
 from forge import kind, v2
 from jet_car import TurnedCamera, drawn, opened
 from number_drums import drum_behind, turned_away
@@ -215,7 +215,7 @@ class Jet(LitBench):
         for form in ("full", "panel"):
             layout = getattr(self, form)
             for group, places, size in (("lamp", layout.lamps, layout.lamp_radius), ("warning", layout.warnings, layout.warning_radius), ("turn", layout.turns, layout.turn_radius)):
-                if name in places and size == radius:
+                if name in with_flat_tire(places) and size == radius:
                     return form, group
         raise KeyError(name)
 

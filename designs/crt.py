@@ -22,7 +22,7 @@ THEMES = {
 }
 LOW, HIGH = ("low", "side", "high", "fog"), ("hold", "wheel", "belt", "brake")
 # The warnings are written one below the other on the wide screen.
-WRITTEN, WORDS = 14, {"snow": "ICE", "battery": "LOW BATTERY", "tire": "LOW TIRE", "cup": "TAKE A BREAK"}
+WRITTEN, WORDS = 14, {"snow": "ICE", "battery": "LOW BATTERY", "tire": "CHECK TIRES", "flat": "LOW TIRE", "cup": "TAKE A BREAK"}
 
 
 @dataclass

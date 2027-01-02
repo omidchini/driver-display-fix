@@ -46,7 +46,7 @@ CLOCK = {"Clock"}
 POWER_BAND = {f"PowerStep{number}" for number in range(1, 49)}
 LIT_NUMBERS = {"LitSpeed", "LitBattery", "LitOutside"}
 LIT_COUNTERS = LIT_NUMBERS | {"LitPower"}
-WARNINGS = {"Frost", "BatteryLow", "LowTire", "TakeABreak"}
+WARNINGS = {"Frost", "BatteryLow", "LowTire", "FlatTire", "TakeABreak"}
 ALWAYS = COUNTERS | LIT_NUMBERS | WARNINGS | {"Distance", "DoorsStay", *OWN_DOOR_PARTS}
 
 
@@ -645,7 +645,7 @@ class Stealth(CarOverTheSpeed, Fading, Instruments, unittest.TestCase):
 class Carbon(Fading, Instruments, unittest.TestCase):
     layer_at = (1209, 0)
     ours = ROOT / "build/carbon/ui"
-    added = added(N | {"SpeedNeedle", "Dials", "TooFastSign1", *SMALL_DIALS, "TireNeedle", "MoreBrakeLight1", "MoreBrakeLight2", "LowBatteryBar1", "FrostBar1", "LowTireLamp", "MuchPower", "DistanceOnlyWhileSet", "Clock"}, MARKS, full=CLOCK | {"BrakeLight", "DoorsOverTheSpeed"}, full_without={"DoorsStay"},
+    added = added(N | {"SpeedNeedle", "Dials", "TooFastSign1", *SMALL_DIALS, "TireNeedle", "MoreBrakeLight1", "MoreBrakeLight2", "LowBatteryBar1", "FrostBar1", "LowTireLamp", "FlatTireLamp", "MuchPower", "DistanceOnlyWhileSet", "Clock"}, MARKS, full=CLOCK | {"BrakeLight", "DoorsOverTheSpeed"}, full_without={"DoorsStay"},
                   beside_the_phone={"Time"} | at_night("SpeedNeedle", *SMALL_DIALS, "TireNeedle"))
     added["phonelink"] -= {"Outside", "Battery", "LitOutside", "LitBattery"}
 

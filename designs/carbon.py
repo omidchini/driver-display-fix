@@ -266,9 +266,9 @@ class Carbon(Real, DrawnLook):
         """The lamps in the arches. The signs of the warnings stand in the rows above."""
         found = super().shining_signs(layout, theme)
         tires, power = (TIRES_AT, POWER_AT) if layout is self.full else (P_TIRES, P_POWER)
-        for part, ((x, y), lens) in {"LowTireLamp": lamp_of("tires", tires), "MuchPower": lamp_of("power", power)}.items():
+        for (part, colour), ((x, y), lens) in {("LowTireLamp", "amber"): lamp_of("tires", tires), ("FlatTireLamp", "red"): lamp_of("tires", tires), ("MuchPower", "red"): lamp_of("power", power)}.items():
             room = round((1 + REACH) * lens)
-            found[part] = (round(x) - room, round(y) - room, 2 * room, 2 * room), lit_lens(x - round(x), y - round(y), lens, "red", "black")
+            found[part] = (round(x) - room, round(y) - room, 2 * room, 2 * room), lit_lens(x - round(x), y - round(y), lens, colour, "black")
         return found
 
     def wheel(self, width, height, theme, face):
@@ -279,7 +279,7 @@ class Carbon(Real, DrawnLook):
 
     def lamp(self, name, radius, theme, on):
         sign = moved(Real.lamp(self, name, radius * 1.18, theme | {"lamp_off": "#8b8e90" if not theme["shines"] else "#45484b"}, on), (0, radius * APART))
-        colour = {"high": "blue", "wheel": "blue", "belt": "red", "brake": "red", "fog": "amber", "snow": "blue", "battery": "red", "tire": "amber", "cup": "amber"}.get(name, "green")
+        colour = {"high": "blue", "wheel": "blue", "belt": "red", "brake": "red", "fog": "amber", "snow": "blue", "battery": "red", "tire": "amber", "flat": "red", "cup": "amber"}.get(name, "green")
         return sign + (lit_lens(0, -radius * APART, radius * LENS, colour, "black", reach=min(REACH, round((radius * (1 - APART) + ROOM_ABOVE[radius]) / (radius * LENS) - 1, 1))) if on else "")
 
     limit_is_printed = True

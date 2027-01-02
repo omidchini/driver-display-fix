@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from assembly import FULL, PANEL, Wheels
 from bench import LitBench
 from drawing import circle, icon, path, rect, shining, type_
-from drawn_look import LAMP_COLOURS, Bars, Layout
+from drawn_look import LAMP_COLOURS, WARNING_PARTS, Bars, Layout
 from forge import kind
 from round_window import Scene
 from segments import DIGIT, arrow, digit, dots, drums
@@ -259,7 +259,7 @@ class Road(LitBench):
     def lamp(self, name, radius, theme, on):
         if name in ("left", "right"):
             return shining(arrow(name, radius * .9, fill="#35d067")) if on else arrow(name, radius * .9, fill=theme["lamp_off"])
-        if name in WARNINGS:
+        if name in WARNING_PARTS:
             window = lambda **style: rect(-radius, -radius * .74, 2 * radius, radius * 1.48, rx=radius * .14, **style)
             return shining(window(fill=LAMP_COLOURS[name])) + icon(name, (0, 0), radius * 1.3, "#140a06", 3.8) if on else window(fill="none", stroke=theme["lamp_off"], stroke_width=1.4, opacity=.6) + icon(name, (0, 0), radius * 1.2, theme["lamp_off"])
         return super().lamp(name, radius, theme, on)

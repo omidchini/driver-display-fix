@@ -113,10 +113,10 @@ SKIN = "float w=cloud(p.xy*.02); m.colour*=.86+.28*w; m.rough+=.08*w;"
 FOLDS = {"full": "float e=abs(q.x-800.)-(286.-(q.y-96.)*.17); float skin=min(min(-3.-(100.-q.y)*.34,-3.-(q.y-486.)*.30),-3.-(e>0.?e*.035:-e*.16)); skin=min(skin,-3.-max(0.,abs(q.x-800.)*.55+(q.y-470.)*.9-420.)*.12);",
          "panel": "float e=abs(q.x-288.)-190.; float skin=min(min(-3.-(112.-q.y)*.30-abs(q.x-288.)*.05,-3.-(q.y-466.)*.22),-3.-max(0.,e)*.20);"}
 THEMES = {
-    "Day": dict(shines=False, skin=("#4b4f53", "#2f3235", "#202224", "#3a3d40", "#121314"), screen=("#141b2c", "#0a0e18"), orange="#ff8f62", green="#86f59a", white="#f4f8ff", quiet="#7f8ca6", red="#ff4646", cyan="#7fd4ff", ice=ICE, grid="#5f6f92"),
-    "Night": dict(shines=True, skin=("#2c2f32", "#1a1c1e", "#101213", "#222527", "#08090a"), screen=("#0a0f1a", "#04060b"), orange="#f07a4c", green="#6fe085", white="#d6e0f0", quiet="#53607a", red="#ff3a3a", cyan="#5fb8e6", ice=ICE, grid="#3a4763"),
+    "Day": dict(shines=False, skin=("#4b4f53", "#2f3235", "#202224", "#3a3d40", "#121314"), screen=("#141b2c", "#0a0e18"), orange="#ff8f62", amber="#ffb23a", green="#86f59a", white="#f4f8ff", quiet="#7f8ca6", red="#ff4646", cyan="#7fd4ff", ice=ICE, grid="#5f6f92"),
+    "Night": dict(shines=True, skin=("#2c2f32", "#1a1c1e", "#101213", "#222527", "#08090a"), screen=("#0a0f1a", "#04060b"), orange="#f07a4c", amber="#e89a2c", green="#6fe085", white="#d6e0f0", quiet="#53607a", red="#ff3a3a", cyan="#5fb8e6", ice=ICE, grid="#3a4763"),
 }
-LAMP_COLOURS = {"brake": "red", "belt": "red", "high": "cyan", "wheel": "cyan", "hold": "orange", "fog": "orange", "snow": "ice", "battery": "red", "tire": "orange", "cup": "orange"}
+LAMP_COLOURS = {"brake": "red", "belt": "red", "high": "cyan", "wheel": "cyan", "hold": "orange", "fog": "orange", "snow": "ice", "battery": "red", "tire": "amber", "flat": "red", "cup": "amber"}
 
 
 def cut_box(left, top, wide, tall, cut):

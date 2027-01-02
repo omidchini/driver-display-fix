@@ -32,7 +32,7 @@ SPEED_TAPE, BATTERY_TAPE, TEMPERATURE_COLUMN, RANGE_COLUMN, SPEED_COLUMN = 50133
 ROLLING_WHEEL = 90117
 LIGHT_NEEDLE, LIGHT_COUNTER, LIGHT_WINDOW = 90116, range(50294, 50297), 110122
 DISTANCE_OVER_THE_SPEED = 50100
-LOW_TIRE, TAKE_A_BREAK, POWER_FLAG, POWER_RAIL, LIMIT_TO_THE_END, TIRE_COLUMN, LOW_BATTERY_COLUMN, FROST_COLUMN, LOW_TIRE_LAMP, LIMIT_TO_THE_SPEED = range(50163, 50173)
+FLAT_TIRE, FLAT_TIRE_LAMP, LIMIT_TO_THE_SPEED, LOW_TIRE, TAKE_A_BREAK, POWER_FLAG, POWER_RAIL, LIMIT_TO_THE_END, TIRE_COLUMN, LOW_BATTERY_COLUMN, FROST_COLUMN, LOW_TIRE_LAMP = range(50160, 50172)
 TIRE_NEEDLE, TIRE_COUNTER, TIRE_WINDOW = 90118, (50297, 50298), 110125
 LIT_BATTERY, LIT_OUTSIDE, LIT_BATTERY_WINDOW, LIT_OUTSIDE_WINDOW = range(50611, 50614), range(50616, 50619), 110123, 110124
 POWER_COUNTER, LIT_POWER, LIT_POWER_WINDOW = range(50281, 50284), range(50604, 50607), 110126
@@ -1052,14 +1052,30 @@ class Extras(Helper, unittest.TestCase):
         self.written = MakerString(b"tire 2 4 100", 12)
         self.assertTrue(self.library.find_extras(self.at, ctypes.byref(self.maker), P(1)))
         for pressure, lit in ((150, 0), (200, 0), (240, 2), (300, 5), (400, 10), (430, 10)):
-            self.settle(tires=(pressure, 430, 430, 430))
+            self.settle(tires=(pressure, *[max(pressure, 360)] * 3))
             self.assertEqual([at < lit for at in range(10)], [self.visible[bar] for bar in TIRE_BARS], pressure)
 
-    def test_the_sign_for_a_low_tire_does_not_flicker(self):
-        self.open(LOW_TIRE, LOW_TIRE_LAMP)
-        for pressure, wanted in ((290, False), (289, True), (291, True), (294, True), (295, False), (291, False)):
-            self.car(tires=(pressure,) * 4)
-            self.assertEqual([wanted] * 2, [self.visible[LOW_TIRE], self.visible[LOW_TIRE_LAMP]], pressure)
+    def test_the_signs_for_the_tires_do_not_flicker(self):
+        signs = LOW_TIRE, LOW_TIRE_LAMP, FLAT_TIRE, FLAT_TIRE_LAMP
+        self.open(*signs)
+        for pressure, amber, red in ((290, False, False), (289, True, False), (291, True, False), (294, True, False), (295, False, False), (291, False, False),
+                                     (235, True, False), (234, False, True), (239, False, True), (240, True, False), (295, False, False),
+                                     (374, False, False), (375, True, False), (371, True, False), (370, False, False), (374, False, False)):
+            self.car(tires=(300, pressure, 300, 300))
+            self.assertEqual([amber, amber, red, red], [self.visible[sign] for sign in signs], pressure)
+
+    def test_a_flat_tire_matters_more_than_one_with_too_much_air(self):
+        self.open(LOW_TIRE, FLAT_TIRE)
+        for tires, amber, red in (((400, 300, 300, 300), True, False), ((400, 200, 300, 300), False, True), ((400, 0, 0, 0), True, False), ((0, 0, 0, 0), False, False)):
+            self.car(tires=tires)
+            self.assertEqual((amber, red), (self.visible[LOW_TIRE], self.visible[FLAT_TIRE]), tires)
+
+    def test_the_tire_with_too_much_air_shows_unless_another_one_is_low(self):
+        self.places |= {TIRE_WINDOW: Place(0, 0, 40, 30), **{strip: Place(0, 0, 20, 330) for strip in TIRE_COUNTER}}
+        self.open(TIRE_WINDOW, *TIRE_COUNTER)
+        for tires, shown in (((300, 310, 320, 330), "30"), ((300, 390, 320, 330), "39"), ((280, 390, 320, 330), "28"), ((300, 310, 320, 330), "30")):
+            self.settle(tires=tires)
+            self.assertEqual([-int(digit) * 30 for digit in shown], [self.places[strip].top for strip in TIRE_COUNTER], tires)
 
     def test_the_cup_comes_after_two_hours_of_driving_and_goes_after_a_rest(self):
         self.open(TAKE_A_BREAK)

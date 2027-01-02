@@ -15,8 +15,13 @@ struct extras {
         void *window;
         double share;
     } lit_speed, lit_battery, lit_outside, lit_power;
-    void *battery_low, *frost, *much_power, *low_tire, *low_tire_lamp, *take_a_break;
-    bool needs_much_power, tire_is_low;
+    void *battery_low, *frost, *much_power, *low_tire, *low_tire_lamp, *flat_tire, *flat_tire_lamp, *take_a_break;
+    bool needs_much_power;
+    /* shown is the pressure of the lowest tire, or of the fullest one if only that one is worth a look. */
+    struct tires {
+        bool low, flat, too_full;
+        int shown;
+    } tires;
     void *ready, *neutral_sign, *running_sign, *reverse_sign, *standing_in_neutral, *speed_window;
     void *makers_limit_sign, *limit_window;
     int limit;

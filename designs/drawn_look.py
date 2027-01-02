@@ -16,12 +16,16 @@ FONTS = pathlib.Path(__file__).resolve().parent.parent / "fonts"
 SIGNS = {"colon": ":", "dot": "."}
 GEARS = "PRND"
 LAMP_COLOURS = {"low": GREEN, "side": GREEN, "high": BLUE, "fog": AMBER, "hold": GREEN, "wheel": BLUE, "belt": RED, "brake": RED, "left": GREEN, "right": GREEN,
-                "snow": ICE, "battery": RED, "tire": AMBER, "cup": AMBER}
-# What the helper lights for frost, an almost empty battery, a soft tire, and after two hours of driving.
-WARNING_PARTS = {"snow": "Frost", "battery": "BatteryLow", "tire": "LowTire", "cup": "TakeABreak"}
+                "snow": ICE, "battery": RED, "tire": AMBER, "flat": RED, "cup": AMBER}
+# What the helper lights for frost, an almost empty battery, a tire with too little or too much air, a flat one, and after two hours of driving.
+WARNING_PARTS = {"snow": "Frost", "battery": "BatteryLow", "tire": "LowTire", "flat": "FlatTire", "cup": "TakeABreak"}
 # A car from above, 176 long around (0, 0): its outline and its windows.
 CAR = "M-23 -82Q0 -89 23 -82Q31 -79 32 -64L34 -20V24L33 66Q31 82 23 85Q0 90 -23 85Q-31 82 -33 66L-34 24V-20L-32 -64Q-31 -79 -23 -82Z"
 CAR_WINDOWS = "M-24 -34Q0 -46 24 -34L20 -10V24L24 44Q0 52 -24 44L-20 24V-10Z"
+
+
+def with_flat_tire(places):
+    return places | ({"flat": places["tire"]} if "tire" in places else {})
 
 
 @dataclass
@@ -82,6 +86,10 @@ class Layout:
     def lamp_groups(self):
         """All that is drawn as a lamp, as (places, radius)."""
         return (self.lamps, self.lamp_radius), (self.turns, self.turn_radius), (self.warnings, self.warning_radius or self.lamp_radius)
+
+    def lit_lamps(self):
+        """The same while they shine. The sign of the tires has a second colour in the same place."""
+        return tuple((with_flat_tire(places), radius) for places, radius in self.lamp_groups())
 
     def all_gears(self):
         """The box around them, and the middle of each inside it."""
@@ -331,7 +339,7 @@ class DrawnLook:
     def pictures_of(self, layout, theme, file, draw, middle):
         for name, (box, drawn) in self.shining_signs(layout, theme).items():
             yield file(f"{layout.name}_{name}"), *middle(*box[2:], drawn)
-        for places, radius in layout.lamp_groups():
+        for places, radius in layout.lit_lamps():
             for name in places:
                 yield file(f"{layout.name}_{name}"), *middle(*self.size_of_lamp(name, radius), self.lamp(name, radius, theme, True))
         for name, sign, box in self.signs(layout):
@@ -354,7 +362,7 @@ class DrawnLook:
     def face(self, layout, mode):
         theme = self.themes[mode]
         file = lambda name: self.file(mode, f"{layout.name}_{name}")
-        lamps, turns, warnings = ({name: (file(name), (x - wide // 2, y - high // 2, wide, high)) for name, (x, y) in places.items() for wide, high in (self.size_of_lamp(name, radius),)} for places, radius in layout.lamp_groups())
+        lamps, turns, warnings = ({name: (file(name), (x - wide // 2, y - high // 2, wide, high)) for name, (x, y) in places.items() for wide, high in (self.size_of_lamp(name, radius),)} for places, radius in layout.lit_lamps())
         hands, needles = self.hands(layout, theme), {}
         for name, (hub, rests_at) in layout.needles.items():
             hand = hands[name]

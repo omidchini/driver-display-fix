@@ -196,6 +196,7 @@ SYMBOLS = {
     "left": ('<path d="M4 16L20 4V11H44V21H20V28Z" fill="currentColor"/>', GREEN),
     "right": ('<path d="M44 16L28 4V11H4V21H28V28Z" fill="currentColor"/>', GREEN),
 }
+SYMBOLS["flat"] = SYMBOLS["tire"][0], RED
 
 
 def lamp_ink(on):

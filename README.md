@@ -58,7 +58,7 @@ In the middle, the steel wheels turn with the speed and the brass ones with the 
 
 In every look, the speed limit stands close to the speed. From 5 km/h over the limit, the speed turns red, and in most looks the scale is red from there on.
 
-Four lamps light up only when needed: a battery at 15 % or less, 3 °C or colder, a tire below 2.9 bar, and a cup of coffee after two hours of driving. A door that opens while you drive blinks.
+Four lamps light up only when needed: a battery at 15 % or less, 3 °C or colder, a tire below 2.9 or above 3.7 bar, and a cup of coffee after two hours of driving. The sign for the tires turns from orange to red at 2.3 bar or less. A door that opens while you drive blinks.
 
 **After sports cars and dashboards**
 
@@ -86,7 +86,7 @@ The pictures on this page show version 1.1. Most of these looks have been redraw
 | Power | Jumps between both ends of the scale | Kilowatts, estimated from the speed. The scale gives small powers more room, because normal driving needs less than 20 most of the time |
 | Mileage | An old value whenever the car is parked | The last right value the car sent; it never goes back |
 | Speed | 237 km/h while the car is switched off | 0 |
-| Tires | 0 until the car has driven | The last known pressure until a new one arrives. Some looks show the lowest of the four |
+| Tires | 0 until the car has driven | The last known pressure until a new one arrives. Some looks show the lowest of the four, or the fullest if it has too much air |
 | Phone link | The display takes the phone's address back after 30 seconds | The phone keeps it for 10 days |
 
 It only changes what this add-on display draws. It sends nothing to the car, and the car's own mileage is never touched.

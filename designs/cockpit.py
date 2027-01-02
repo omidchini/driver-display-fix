@@ -107,7 +107,7 @@ def scale(dial, angles, theme, fine, numbers, size, bands, reach=.67):
 
 PANEL_LAMP = (48, 25)
 GREEN, RED = "#48d27c", "#e2321f"
-COLOURS = {"low": GREEN, "side": GREEN, "high": BLUE, "fog": AMBER, "hold": GREEN, "wheel": BLUE, "belt": RED, "snow": "#4fb4ff", "battery": RED, "cup": AMBER, "tire": AMBER}
+COLOURS = {"low": GREEN, "side": GREEN, "high": BLUE, "fog": AMBER, "hold": GREEN, "wheel": BLUE, "belt": RED, "snow": "#4fb4ff", "battery": RED, "flat": RED, "cup": AMBER, "tire": AMBER}
 
 
 def roundness(width, height):

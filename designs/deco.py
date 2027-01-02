@@ -85,7 +85,7 @@ float ridges(vec2 q){ float down=ceil(q.y/46.)*46.-q.y,row=ceil(q.y/46.); float 
  return min(min(abs(l-45.3),abs(l-33.)),min(ends,next))-.5; }
 """
 RIDGES = "-smoothstep(0.,9.,ridges(q))"  # The brass lines stand a little higher than the marble between them, so that their edges catch the light.
-COLOURS = {"low": "#35c877", "side": "#35c877", "high": BLUE, "fog": AMBER, "hold": "#35c877", "wheel": BLUE, "belt": "#ff3b2f", "brake": "#ff3b2f", "snow": "#5fc4ff", "battery": "#ff3b2f", "cup": AMBER, "tire": AMBER}
+COLOURS = {"low": "#35c877", "side": "#35c877", "high": BLUE, "fog": AMBER, "hold": "#35c877", "wheel": BLUE, "belt": "#ff3b2f", "brake": "#ff3b2f", "snow": "#5fc4ff", "battery": "#ff3b2f", "cup": AMBER, "tire": AMBER, "flat": "#ff3b2f"}
 
 
 def roundness(width, height):

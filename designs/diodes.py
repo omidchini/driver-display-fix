@@ -15,7 +15,7 @@ WHEELS = Wheels("diodes", {"speed": (78, 138), "panel_speed": (56, 98), "value":
                 {"SpeedLimit": dict.fromkeys(range(3), "sign")}, {"Odometer": (6, "dot", .36), "TripCounter": (4, "dot", .36), "Clock": (2, "colon", .46)}, fades=True)
 RED, WHITE, SWEEP, STEPS, GHOST = "#ff2a1e", "#fff4ea", 125, 7, .05
 # What warns is a white sign on a red field. The gear is orange, so that it is not taken for a warning.
-ON_RED, ORANGE = ("belt", "brake", "battery", "tire", "snow", "cup"), "#ff8420"
+ON_RED, ORANGE = ("belt", "brake", "battery", "tire", "flat", "snow", "cup"), "#ff8420"
 THEMES = {
     "Day": dict(main=RED, dark="#3a0d0a", label="#ece6da", quiet="#7d554d", lamp_off="#7a726a", hide="#c9a877", sign_paper="#0d0a0a", sign_ink="#fff4ea", ink="#ece6da", paper="#0d0a0a", paper_glows=0, shines=False),
     "Night": dict(main="#f02a1e", dark="#300a08", label="#cfc7b8", quiet="#6b4841", lamp_off="#675f58", hide="#8f7650", sign_paper="#0d0a0a", sign_ink="#efe3d6", ink="#cfc7b8", paper="#0d0a0a", paper_glows=0, shines=True),
@@ -130,7 +130,7 @@ class Diodes(LitBench):
 
     def lamp(self, name, radius, theme, on):
         if on and name in ON_RED:
-            return shining(circle(0, 0, radius * .86, fill=RED)) + icon(name, (0, 0), radius * 1.15, WHITE, 3.6)
+            return shining(circle(0, 0, radius * .86, fill=ORANGE if name == "tire" else RED)) + icon(name, (0, 0), radius * 1.15, WHITE, 3.6)
         return super().lamp(name, radius, theme, on)
 
     def limit(self, width, height, theme, known):

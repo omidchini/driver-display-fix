@@ -10,7 +10,7 @@ import rays
 from assembly import FULL, PANEL, Face, Slider, Wheels, build, nothing_of
 from bulb import BLUE, GREEN, ORANGE, RED, bulbs, neon_column, width_of_signs
 from drawing import icon, kilowatts_at, path, radial, shining, sidebar_board, type_
-from drawn_look import LAMP_COLOURS, WARNING_PARTS
+from drawn_look import LAMP_COLOURS, WARNING_PARTS, with_flat_tire
 from forge import Forge, brighter, kind, medal, shown
 from looks import MAKER, Look
 from round_window import RoundWindow
@@ -175,7 +175,7 @@ def lens(name, radius, theme, burning):
         s.kinds["lens"] = kind(colour, 0, .12, .5, more=shine)
         s.ring(100, 100, 80, 99, -4, 12, "satin", 5)
         s.add("max(length(vec3(q-vec2(100.,100.),p.z+110.))-138.,length(q-vec2(100.,100.))-81.)*.9", "lens")
-    ink = theme["mark"] if not burning else "#fff" if name in ("belt", "brake", "high", "wheel", "battery") else "#1b0a04"
+    ink = theme["mark"] if not burning else "#fff" if name in ("belt", "brake", "high", "wheel", "battery", "flat") else "#1b0a04"
     glass = medal(f"lens-{colour[1:]}-{'on' if burning else 'off'}", (NIGHT if theme["shines"] else DAY) | {"soft": "true"}, ground="black", more=dome, passes=70)
     return f'<g transform="translate({middle} {middle}) scale({middle / 100:.4f})">{glass}</g>' + icon(name, (middle, middle), radius * 1.2, ink, 3.6)
 
@@ -293,7 +293,7 @@ def drawings():
         yield f"{MAKER}/{mode}Mode/P3.png", *PANEL, panel_background(theme)
         yield f"{OWN}/{mode}/background.png", *FULL, full_background(theme)
         for radius, places in ((LENS, FULL_LAMPS | FULL_WARNINGS), (SMALL_LENS, PANEL_LAMPS | PANEL_WARNINGS), (TURN, FULL_TURNS)):
-            for name in places:
+            for name in with_flat_tire(places):
                 box = 2 * radius + 10
                 yield f"{OWN}/{mode}/lens{radius}_{name}.png", box, box, svg(box, box, lens(name, radius, theme, True))
     strips, between = WHEELS.used(FULL_COUNTERS, PANEL_COUNTERS)
@@ -326,7 +326,7 @@ def around(places, radius, mode):
 
 
 def warnings(places, radius, mode):
-    return {WARNING_PARTS[name]: lamp for name, lamp in around(places, radius, mode).items()}
+    return {WARNING_PARTS[name]: lamp for name, lamp in around(with_flat_tire(places), radius, mode).items()}
 
 
 def columns(places):

@@ -51,7 +51,7 @@ Facts only: what is, and why; no history of how it got there.
 | `tools/plain.py` | The plain example look, a pattern for new ones |
 | `tools/sidebar.py` | The sidebar for every look; on its own it builds `original`, the maker's look with that sidebar, and the entry `random` |
 | `tools/preview.py` | Draws a screen on the PC from its real files with example values |
-| `tools/fill.py` | The same, but lets the real helper fill the screen from the car's values given, such as `speed=87 doors=128`, or `light=night` for the screen beside the phone. `distance_set_to=5` shows what comes when the distance is changed, `tires=230,290,290,290` a soft tire, and `driven=125` the sign for a break after that many minutes |
+| `tools/fill.py` | The same, but lets the real helper fill the screen from the car's values given, such as `speed=87 doors=128`, or `light=night` for the screen beside the phone. `distance_set_to=5` shows what comes when the distance is changed, `tires=230,290,290,290` a flat tire, `tires=270,290,290,290` a soft one, and `driven=125` the sign for a break after that many minutes |
 | `tools/film.py` | Films a look during a made-up trip: doors, distances, driving, braking, day and night. Such a film shows pictures of the maker wherever the look keeps them |
 | `designs/vintage.py`, `vintage_pictures.py`, `vintage_lettering.py`, `walnut.jpg` | The look with wood and round dials, after American cars of the late 1960s. Its gears, lamps and colours serve the others too |
 | `designs/deco.py` | The look after Art Deco halls and radios of the 1930s, with the font Saira |
@@ -212,7 +212,7 @@ The controller sends the speed about 10 times a second and the rest about once.
 - **Too fast:** from 5 km/h over the limit, every look in `designs/` warns (`TOO_FAST_FROM` in `helper/extras.c`), and it stops at 3 km/h over, so that it does not flicker. The display shows about 1 km/h more than
   the car. Only a limit that is on the screen counts. How reliable the limit is that the car sends has not been checked.
   A limit above 150 (`HIGHEST_LIMIT`) means a road without one: Tesla's data is said to hold 155 there. No recording of it yet.
-- **Warnings:** the helper lights `BatteryLow` from 15 % down, `Frost` from 3 degrees down, `LowTire` when a tire falls below 2.9 bar until it is back at 2.95, and `TakeABreak` after 2 hours in a gear. Only 15 minutes of rest start that time
+- **Warnings:** the helper lights `BatteryLow` from 15 % down, `Frost` from 3 degrees down, `LowTire` (amber) when a tire falls below 2.9 bar until it is back at 2.95, or rises above 3.7, `FlatTire` (red) in its place from 2.3 down, and `TakeABreak` after 2 hours in a gear. Only 15 minutes of rest start that time
   anew. The display knows nothing of the driver, only the time. Every look shows all four, on both screens, drawn in one style and placed evenly to both sides.
 - **An open door while driving** matters more than the speed. In a place of its own it blinks once a second. Where it lies over the speed (`DoorsOverTheSpeed`), both take turns, a second each, beginning with the door.
 - **Numbers fill their window:** battery and speed limit show a leading 0, power and outside temperature a plus or a minus.
@@ -358,7 +358,7 @@ and packs the screens again, always from the owner's own copy of the maker's fil
 
 - Every part of the maker keeps its id. The interface finds parts by id, and a missing one can crash it. A part that is not
   wanted gets hidden, or silenced (`silence`) if the interface shows it again and again.
-- Our own parts use the ids in `FILLED_BY_THE_HELPER`, `SLIDERS`, `COUNTERS` and `NEEDLES` in `tools/looks.py`; the same numbers stand in
+- Our own parts use the ids in `FILLED_BY_THE_HELPER`, `SLIDERS`, `COUNTERS` and `NEEDLES` in `tools/looks.py`. A slider's `front` takes the number 50 above it (`FRONTS`), so those must stay free. The same numbers stand in
   `helper/extras.c` and `helper/wheels.c`.
 - The interface swipes whole pages and places the brake sign itself at (125, 167). What must not move goes on the fixed layer
   (`keep_in_place`).
@@ -478,7 +478,7 @@ our own that the helper fills (`add` with `Power` and `Charging`).
   `bronze`, `floating`, `steel`, `redline`, `glass`, `lights`, `road`, `lacquer`, `jet`, `crt`, `diodes`, `grid`, `yellow`, `arc` and `wave`. The numbers of the others are cards, tubes, ink or drums. A look asks for the signs with `gear_sign` in its `Layout`, and for the N with `speed_ink`.
 - **The gears** stand in a row, or in a column from below. In the `Layout`, `from_above` turns the column around, `gears_in_pairs` makes two rows, and with `one_gear` only the chosen one shows.
 - **The brightness around the car** can have a hand (`LightNeedle`, `light` in `Dials`) and a number (`LightCounter`). No look uses them, because the value helps nobody. `brightness` in `helper/extras.c` makes 0 to 100 % of it.
-- **Lamps in the arches of `carbon`:** each arch has a black cell with a lamp, near the end where it matters: below the lowest number of the small scales, and high up on those of speed and power. `BatteryLow` shines below 15 %, `Frost` from 3 degrees down, `LowTireLamp` with the warning for a soft tire, `MuchPower` from 70 kW until it falls below 65, and `TooFastSign1` while the car is too fast.
+- **Lamps in the arches of `carbon`:** each arch has a black cell with a lamp, near the end where it matters: below the lowest number of the small scales, and high up on those of speed and power. `BatteryLow` shines below 15 %, `Frost` from 3 degrees down, `LowTireLamp` and `FlatTireLamp` with the signs for the tires, `MuchPower` from 70 kW until it falls below 65, and `TooFastSign1` while the car is too fast.
   Its hands end at the inner line of the arch, so they never cover a lamp. On the wide screen, an open door is also written out in words over the speed. The shadows of the nails that stop its hands fall away from the shining plates at night (`away_from`).
 - In `control`, the line from the battery to the wheels shines amber while the car takes power and green while it gives it back. Its arrows turn around with the power and get more with it. The switch in the line to the limit opens while the car is too fast (`TooFastSign1`).
   Four lit signs name the state: `Ready`, `Running` while the car rolls in D, `Neutral`, which also opens the line to the wheels, and `Reverse`. The spokes of the wheel are a needle, `RollingWheel`, which turns as fast as the car drives, backwards in R:
@@ -499,7 +499,7 @@ our own that the helper fills (`add` with `Power` and `Charging`).
 - All are drawn in true colours and then fitted to the panel (`fit_to_the_panel` in `assembly.py`): a little warmer, and the darkest shades lighter. Both were read off the real one, see On the real panel.
 - In `vintage`, the brake light fits only just below the cover of the swipe pages, with the same gap to the doors above as to the rim of the distance below. The maker's own speed limit shows nothing there, but the helper follows it: the limit stands on wheels in a small dial at the edge of the large one. No free font at hand has digits this tall and
   narrow, so `vintage_lettering.py` draws them line by line. The wood grain is a photo without its light and shadow. `bridge`, `station` and `tubes` use it too, each in its own shade (`walnut`).
-- Only the lowest of the four tires is shown, in bar, and only in the looks with a `TireCounter`, `TireNeedle`, `TireColumn` or `TireBar`. All others have just the warning.
+- Only one of the four tires is shown, the lowest, or the fullest while that is the only one that warns, in bar, and only in the looks with a `TireCounter`, `TireNeedle`, `TireColumn` or `TireBar`. All others have just the warning.
 - Chrome does not draw every picture exactly alike each time: two builds of the same source differ in about 49 pictures by a few shades.
 
 **Real light:** every look has a background, hands and signs with calculated light. `designs/rays.py` describes a scene as shapes with a height, and follows rays through it on the graphics card, in Chrome.
@@ -563,7 +563,7 @@ such a scale every 5 km/h, and the one 5 km/h above the limit shows. `PowerLine1
 `LitBattery` and `LitOutside` lie over the numbers as `LitSpeed` does (`LIT_NUMBERS` in `designs/assembly.py`). `LitPower` shows the power in green while the car charges, in looks whose `Wheels` have `charging_glows`.
 Where red numbers would be hard to read, `warned` in the look draws them otherwise: dark in a lit window in `cockpit` and `submarine` (`in_a_bright_window`), and white in `diodes` (`inked`).
 
-**The tires:** `TireCounter`, `TireNeedle` (`tire` in `Dials`, 2 to 4 bar, red up to 2.3, a fifth below the 2.9 from which `LowTire` warns) `TireColumn` and `TireBar1` to `TireBar10`, which fill the same scale, show the lowest of the four, `LowTireLamp` lights up with the warning in another place.
+**The tires:** `TireCounter`, `TireNeedle` (`tire` in `Dials`, 2 to 4 bar, red up to 2.3, a fifth below the 2.9 from which `LowTire` warns), `TireColumn` and `TireBar1` to `TireBar10`, which fill the same scale, show the lowest of the four. `LowTireLamp` and `FlatTireLamp` light up with the signs in another place. In a `Layout` only `tire` has a place, and `flat` shares it (`with_flat_tire` in `designs/drawn_look.py`). Limits: the maker's own screens warn from 2.3 bar down and above 4.0. Tesla's manual for the Model 3 has an amber sign for too little air and a red one for far too little, without numbers; a guide (sentrypro.app) says the first comes at 20 % below the recommended pressure. The manual also says that a tire loses 0.07 bar for every 6 degrees less.
 
 **The power in fine steps:** `PowerStep1` to `PowerStep48` fill a band: 16 for charging, green, and 32 for use, orange, always from zero on. Only a scale that is light itself has them, never a dial with a hand or a mark: no real one lights up behind its hand. Step 16 alone serves as a sign that the car charges. `PowerFlag` is a small flag that moves along the scale with its number, on the hidden part `PowerRail`.
 
@@ -622,7 +622,7 @@ They compile the correction, the demo, the needles and wheels, and the themes fo
 ## Not known
 
 - Whether another display or car variant works. What would be needed stands under Another display.
-- Whether the tire pressures agree with the car's own screen, and whether 2.9 bar is the right limit for every tire.
+- Whether the tire pressures agree with the car's own screen, and whether 2.9 bar is the right limit: a tire filled to 2.9 at 20 degrees has about 2.7 at 0, so the amber sign may come on cold mornings.
 - Whether the car's heading or the angle of its steering wheel could be shown. Neither is among the values the controller sends.
 - Whether Android Auto stays connected on every long drive; on the first one it did.
 - The other versions of the controller, and whether it would accept a changed program.

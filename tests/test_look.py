@@ -31,7 +31,7 @@ NEEDLES = {"SpeedNeedle": "SPEED_NEEDLE", "PowerNeedle": "POWER_NEEDLE", "Batter
 PANEL_CAR = {"DoorLeftFront": "OWN_LEFT_FRONT", "DoorRightFront": "OWN_RIGHT_FRONT", "DoorLeftBack": "OWN_LEFT_BACK", "DoorRightBack": "OWN_RIGHT_BACK",
              "DoorTrunk": "OWN_TRUNK", "DoorHood": "OWN_HOOD", "Distance": "DISTANCE", "NightPictures": "NIGHT_PICTURES", "DoorsStay": "DOORS_STAY", "DoorsOverTheSpeed": "DOORS_OVER_THE_SPEED", "BrakeLight": "BRAKE_LIGHT", "Neon1": "SECOND_COLOUR", "Neon2": "THIRD_COLOUR",
              "MoreBrakeLight1": "SECOND_BRAKE_LIGHT", "MoreBrakeLight2": "THIRD_BRAKE_LIGHT", "DistanceOnlyWhileSet": "DISTANCE_ONLY_WHILE_SET", "WheelBridge1": "WHEEL_BRIDGE", "WheelBridge2": "SMALL_DIAL_BRIDGE", "TooFastSign1": "TOO_FAST",
-             "Ready": "READY", "BatteryLow": "BATTERY_LOW", "Frost": "FROST", "MuchPower": "MUCH_POWER", "Neutral": "NEUTRAL_SIGN", "StandingInNeutral": "STANDING_IN_NEUTRAL", "Running": "RUNNING", "Reverse": "REVERSING", "LowTire": "LOW_TIRE", "LowTireLamp": "LOW_TIRE_LAMP", "TakeABreak": "TAKE_A_BREAK", "PowerFlag": "POWER_FLAG", "PowerRail": "POWER_RAIL", "LimitToTheEnd": "LIMIT_TO_THE_END", "LimitToTheSpeed": "LIMIT_TO_THE_SPEED", "DistanceOverTheSpeed": "DISTANCE_OVER_THE_SPEED"}
+             "Ready": "READY", "BatteryLow": "BATTERY_LOW", "Frost": "FROST", "MuchPower": "MUCH_POWER", "Neutral": "NEUTRAL_SIGN", "StandingInNeutral": "STANDING_IN_NEUTRAL", "Running": "RUNNING", "Reverse": "REVERSING", "LowTire": "LOW_TIRE", "LowTireLamp": "LOW_TIRE_LAMP", "FlatTire": "FLAT_TIRE", "FlatTireLamp": "FLAT_TIRE_LAMP", "TakeABreak": "TAKE_A_BREAK", "PowerFlag": "POWER_FLAG", "PowerRail": "POWER_RAIL", "LimitToTheEnd": "LIMIT_TO_THE_END", "LimitToTheSpeed": "LIMIT_TO_THE_SPEED", "DistanceOverTheSpeed": "DISTANCE_OVER_THE_SPEED"}
 numbered = lambda **rows: {f"{name}{number}": part for name, row in rows.items() for number, part in enumerate(row, 1)}
 DISTANCE_WHEELS = numbered(DistanceWheel=test_extras.DISTANCE_WHEELS)
 DISTANCE_MARKS, DISTANCE_ECHOES = numbered(DistanceMark=test_extras.DISTANCE_MARKS), numbered(DistanceEcho=test_extras.DISTANCE_ECHOES)
@@ -53,6 +53,18 @@ def pictures(part):
             yield from (sign["pic"] for sign in value)
         elif name == "picTab":
             yield from filter(None, value.values())
+
+
+class Numbers(unittest.TestCase):
+    def test_no_two_parts_of_our_own_share_a_number(self):
+        """The interface and the helper find parts by it, so the second one would never show."""
+        taken = [*((number, name) for table in (looks.FILLED_BY_THE_HELPER, looks.SLIDERS, looks.NEEDLES) for name, number in table.items()),
+                 *((number + looks.FRONTS, f"{name}Still") for name, number in looks.SLIDERS.items()),
+                 *((first + at, f"{name}{at + 1}") for name, (first, wheels) in looks.COUNTERS.items() for at in range(len(wheels)))]
+        owners = {}
+        for number, name in taken:
+            owners.setdefault(number, []).append(name)
+        self.assertEqual({}, {number: names for number, names in owners.items() if len(names) > 1})
 
 
 class Building(unittest.TestCase):

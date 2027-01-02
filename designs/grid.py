@@ -15,7 +15,7 @@ THEMES = {
     "Day": dict(main="#3df2e6", bright="#c4fff9", ghost=.11, amber="#ffb02e", red="#ff4b3a", green="#7dff5a", blue="#5aa2ff", ice="#8fd0ff", dark="#04090a", label="#a9c0be", lamp_off="#38524f", quiet="#3f7f79", floor=.20, paper="#04090a", ink="#a9c0be", paper_glows=0, shines=False),
     "Night": dict(main="#2acdc2", bright="#9be8e0", ghost=.07, amber="#e0962a", red="#e63d2e", green="#5fce48", blue="#4a86dc", ice="#78b0dc", dark="#030607", label="#7f9693", lamp_off="#2b403e", quiet="#316560", floor=.15, paper="#030607", ink="#7f9693", paper_glows=0, shines=True),
 }
-LAMPS = {"low": "green", "side": "green", "hold": "green", "left": "green", "right": "green", "high": "blue", "wheel": "blue", "fog": "amber", "belt": "red", "brake": "red", "snow": "ice", "battery": "red", "cup": "amber", "tire": "amber"}
+LAMPS = {"low": "green", "side": "green", "hold": "green", "left": "green", "right": "green", "high": "blue", "wheel": "blue", "fog": "amber", "belt": "red", "brake": "red", "snow": "ice", "battery": "red", "cup": "amber", "tire": "amber", "flat": "red"}
 SPEED_BARS, FAST, ROOM, LOW_BLOCKS = 48, 130, 6, 3  # The room around a bar is for its light.
 AMBER = {"PowerCounter": range(3)}
 WHEELS = Wheels("grid", {"speed": (131, 216), "panel_speed": (81, 132), "large": (42, 68), "middle": (29, 48), "small": (23, 38), "trip": (23, 38), "limit": (28, 46), "range": (26, 43), "panel_limit": (18, 30)},

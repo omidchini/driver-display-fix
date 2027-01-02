@@ -221,7 +221,7 @@ class Submarine(RedScale, Real, DrawnLook):
 
     def lamp(self, name, radius, theme, on):
         if theme["shines"]:
-            theme = theme | {"lamps": dict.fromkeys(LAMP_COLOURS, "#ff7a4a") | {name: LAMP_COLOURS[name] for name in ("left", "right", "brake", "belt", "snow", "battery", "cup", "tire")}, "lamp_off": "#2a0f0b"}
+            theme = theme | {"lamps": dict.fromkeys(LAMP_COLOURS, "#ff7a4a") | {name: LAMP_COLOURS[name] for name in ("left", "right", "brake", "belt", "snow", "battery", "cup", "tire", "flat")}, "lamp_off": "#2a0f0b"}
         return super().lamp(name, radius, theme, on)
 
     def wheel(self, width, height, theme, face):
