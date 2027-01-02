@@ -6,15 +6,16 @@ import sys
 from dataclasses import dataclass
 
 from assembly import FULL, PANEL, Wheels
-from bench import CHARGES, DOORS, MOST_SPEED, POWERS, SPEEDS, Dial, LitBench, SwitchedBench
-from drawing import path, rect, shining
+from bench import CHARGES, DOORS, POWERS, SPEEDS, LitBench, SwitchedBench
+from drawing import rect, shining
 from drawn_look import Bars, Layout
 from forge import kind, shown, v2
 from moon import phase
 from round_window import Scene
+from too_fast import LIMIT_LINES
 from vintage_pictures import point
 
-WHEELS = Wheels("lacquer", {"speed": (66, 132), "panel_speed": (50, 100), "value": (29, 58), "small": (20, 40), "limit": (18, 40), "panel": (17, 34), "panel_limit": (14, 30)},
+WHEELS = Wheels("lacquer", {"speed": (66, 132), "panel_speed": (50, 100), "value": (29, 58), "small": (20, 40), "limit": (20, 44), "panel": (17, 34), "panel_limit": (17, 38)},
                 {"SpeedLimit": dict.fromkeys(range(3), "sign")}, {"Odometer": (6, "dot", .46), "TripCounter": (4, "dot", .46), "Clock": (2, "colon", .46)}, fades=True)
 GOLD, PALE, SEAL, STEPS = "#e2b04a", "#f6e0a4", "#b3200f", 7
 THEMES = {
@@ -23,12 +24,18 @@ THEMES = {
 }
 TURN = 150
 FAN_STEP, FAN_RIBS, SLICES = 9.2, 8, 15
-LOW, HIGH = ("low", "side", "high", "fog"), ("hold", "wheel", "belt", "brake")
+LOW, HIGH = ("snow", "battery", "low", "side", "high", "fog"), ("hold", "wheel", "belt", "brake", "cup", "tire")
+LOW_SLICES, WARNINGS = 3, ("snow", "battery", "cup", "tire")
+places_of = lambda places, warn: {name: place for name, place in places.items() if (name in WARNINGS) == warn}
+FULL_LAMPS = {name: (first + at * 51, 538) for first, names in ((276, LOW), (1069, HIGH)) for at, name in enumerate(names)}
 WING, BODY = [(-18, -5), (-9, -9.5), (1, -1), (-8, -2)], [(-2.6, -3), (2.6, -3), (1.5, 9), (-1.5, 9)]
 GOOSE = WING, [(-x, y) for x, y in reversed(WING)], BODY
 
-# The moon is tinted like everything else that is not red.
-GILT = '<filter id="gilt" color-interpolation-filters="sRGB"><feColorMatrix values="1 0 0 0 0  0 .81 0 0 0  0 0 .47 0 0  0 0 0 1 0"/></filter>'
+# The moon is laid on in leaves of a few shades of gold, as a painter would do it. What is red is the gold of the lit board dyed.
+GILT = ('<filter id="gilt" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation=".7"/><feColorMatrix values=".4 .4 .2 0 0  .4 .4 .2 0 0  .4 .4 .2 0 0  0 0 0 1 0"/><feComponentTransfer>'
+        + "".join(f'<feFunc{channel} type="discrete" tableValues="{shades}"/>' for channel, shades in (("R", ".52 .60 .68 .76 .84 .90 .94"), ("G", ".34 .41 .48 .55 .63 .70 .76"), ("B", ".10 .13 .16 .20 .26 .32 .40"))) + "</feComponentTransfer></filter>")
+DYED = '<filter id="dyed" color-interpolation-filters="sRGB"><feColorMatrix values="1.1 0 0 0 0  .20 0 0 0 0  .08 0 0 0 0  0 0 0 1 0"/></filter>'
+VEIL = '<filter id="veil" color-interpolation-filters="sRGB"><feColorMatrix values="0 0 0 0 .86  0 0 0 0 .07  0 0 0 0 .03  .8 .8 0 0 -.3"/></filter>'
 
 
 @dataclass
@@ -48,7 +55,7 @@ class Painting:
 
 PAINTINGS = {
     "full": Painting((800, 276), 1.0, (350, 352), .95, (1166, 430, 345, 10, 15), [(1182, 122, -24, 92), (1182, 126, 14, 104), (1182, 128, 48, 78), (1182, 226, -12, 84), (1182, 230, 26, 90)], (86, 330), 1.0, [(58 + at * 46, 134 - at * 13) for at in range(STEPS)], 1.3),
-    "panel": Painting((288, 204), .76, (108, 442), .50, (438, 476, 112, 6, 8), [(446, 378, 8, 40), (446, 382, 42, 34)], (288, 396), .74, [(288 + (at - 3) * 27, 492 - 3 * (3 - abs(at - 3))) for at in range(STEPS)], .80),
+    "panel": Painting((288, 204), .76, (108, 442), .50, (438, 476, 112, 6, 8), [(446, 378, 8, 40), (446, 382, 42, 34)], (288, 396), .74, [(288 + (at - 3) * 27, 489 - 3 * (3 - abs(at - 3))) for at in range(STEPS)], .80),
 }
 
 
@@ -58,22 +65,23 @@ def petal(at):
 
 class Lacquer(LitBench, SwitchedBench):
     name, title, fonts, themes, wheels = "lacquer", "GOLD ON LACQUER", {"Garamond": "garamond.ttf"}, THEMES, WHEELS
+    limit_to_the_speed = True
     family, weight, label_size = "Garamond", 500, 15
     front, quiet, mark, behind_chosen = PALE, "#c9a252", "#ff6a4c", "#00000060"
     sidebar_trim, tile_view = "gold", (540, 30, 520)
-    full = Layout("full", FULL, WHEELS.places(Speed=((800, 254), "speed"), SpeedLimit=((800, 396), "limit"), PowerCounter=((350, 420), "value"), Battery=((1296, 318), "value"), RangeCounter=((1462, 318), "value"), Clock=((1462, 192), "small"), Outside=((1448, 236), "small"), Odometer=((166, 526), "small"), TripCounter=((1434, 526), "small")),
-                  {name: (first + at * 56, 538) for first, names in ((356, LOW), (1076, HIGH)) for at, name in enumerate(names)}, 20, {"left": (590, 538), "right": (1010, 538)}, 23, (760, 364, 80, 62), (648, 500, 76, 76), ((196, 95), 100), (86, 330))
+    full = Layout("full", FULL, WHEELS.places(Speed=((800, 250), "speed"), SpeedLimit=((800, 396), "limit"), PowerCounter=((350, 420), "value"), Battery=((1296, 318), "value"), RangeCounter=((1462, 318), "value"), Clock=((1462, 192), "small"), Outside=((1448, 236), "small"), Odometer=((150, 526), "small"), TripCounter=((1450, 526), "small")),
+                  places_of(FULL_LAMPS, False), 20, {"left": (596, 538), "right": (1004, 538)}, 27, (756, 363, 88, 66), (648, 500, 76, 76), ((196, 95), 100), (86, 330), warnings=places_of(FULL_LAMPS, True))
     panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 188), "panel_speed"), SpeedLimit=((288, 298), "panel_limit"), PowerCounter=((108, 475), "panel"), Battery=((522, 406), "panel"), RangeCounter=((522, 462), "panel"), TripCounter=((98, 562), "panel"), Clock=((478, 562), "panel"), Outside=((522, 34), "panel")),
-                   {name: (92 + 56 * at, 524) for at, name in enumerate(LOW + HIGH)}, 17, {"left": (36, 522), "right": (540, 522)}, 18, (256, 275, 64, 46), (200, 549, 44, 46), ((288, 490), 100), (288, 396))
+                   {name: (92 + 56 * at, 520) for at, name in enumerate(LOW[2:] + HIGH[:4])}, 17, {"left": (36, 520), "right": (540, 520)}, 21, (253, 272, 70, 52), (200, 549, 44, 46), ((288, 487), 100), (288, 396), warnings={"snow": (34, 34), "battery": (78, 34), "cup": (34, 78), "tire": (78, 78)})
 
     def materials(self, theme, layout):
         """The gold dust leaves out the numbers and the writing below them."""
         night = theme["shines"]
-        free = "".join(f" where*=smoothstep(4.,40.,box(p.xy-{v2(x + wide / 2, y + high / 2 + 8)},{v2(wide / 2, high / 2 + 10)},6.));" for x, y, wide, high in (box for _, box in layout.counters.values()))
+        free = "".join(f" where*=smoothstep(4.,40.,box(p.xy-{v2(x + wide / 2, y + high / 2 + 8)},{v2(wide / 2, high / 2 + 10)},6.));" for x, y, wide, high in (*(box for _, box in layout.counters.values()), *((x - 20, y - 28, 40, 40) for places, _ in layout.lamp_groups() for x, y in places.values())))
         painting = PAINTINGS[layout.name]
         x, foot, tall, _, half = painting.bamboo
         free += f" where*=smoothstep({182 * painting.k:.0f}.,{200 * painting.k:.0f}.,length(p.xy-{v2(*painting.circle)})); where*=smoothstep(4.,24.,box(p.xy-{v2(x - half - 24, foot - tall / 2)},{v2(24, tall / 2 + 12)},6.));"
-        lacquer = "float g=hash(floor(p.xy*.9)); float d=cloud(p.xy*.006+2.); float where=smoothstep(.45,.95,d);" + free + " if(g>1.-.13*where*where){ m.colour=vec3(.80,.50,.14); m.metal=.9; m.rough=.3; m.coat=.6; }"
+        lacquer = "float g=hash(floor(p.xy*1.25)); float d=cloud(p.xy*vec2(.0045,.008)+2.); float where=smoothstep(.40,.90,d);" + free + " if(g>1.-.34*where*where*where){ m.colour=vec3(.80,.50,.14); m.metal=.9; m.rough=.3; m.coat=.6; }"
         return {"lacquer": kind("#050406", 0, .30, .10, painted=True, more=lacquer), "gold": kind("#e0ab4a", 1, .22, more="float w=cloud(p.xy*.05); m.colour*=.75+.4*w; m.rough+=.12*w;" + (" m.shine=m.colour*.14;" if night else "")), "dull gold": kind("#5b431d", .9, .42, more="m.shine=vec3(.020,.013,.0045);" if night else ""),
                 "cinnabar": kind(SEAL, 0, .16, .9, more="m.shine=vec3(.28,.02,.01);" if night else "")}
 
@@ -97,7 +105,7 @@ class Lacquer(LitBench, SwitchedBench):
         left, top, wide, high = layout.gears
         if all_lit:
             for at in range(4):
-                s.disc(left + (at + .5) * wide, top + high / 2, min(wide, high) * .44, 0, 7, "cinnabar", 3)
+                s.disc(left + (at + .5) * wide, top + high / 2, min(wide, high) * .44, 0, 7, "gold", 3)
         if full:
             size = 2 * 56
             s.over += GILT + f'<g filter="url(#gilt)">{shown(phase(size, 1), 1462 - size / 2, 104 - size / 2, size, size)}</g>'
@@ -165,7 +173,15 @@ class Lacquer(LitBench, SwitchedBench):
         for name, pieces in (("SpeedBar", speed), ("PowerBar", power), ("BatteryBar", battery)):
             cut = [self.piece(layout, theme, points) for points in pieces]
             found[name] = Bars([(box, f"{name}{at}") for at, (box, _) in enumerate(cut)], {f"{name}{at}": drawn for at, (_, drawn) in enumerate(cut)})
-        return found | {"LimitLine": self.limit_marks(Dial(painting.circle, 183 * k, [], 0, sweep=TURN), 11 if layout.name == "full" else 9)}
+        dyed = lambda how, drawn, seen=1: f'{how}<g filter="url(#{how[12:16]})" opacity="{seen}">{drawn}</g>'
+        beyond = []
+        for value in LIMIT_LINES:
+            first, last = ((end if end <= 240 else 240) / 120 * TURN - TURN for end in (value, 240 if value == max(LIMIT_LINES) else value + 4.85))
+            turns = [first + (last - first) * step / 4 for step in range(5)]
+            beyond.append(self.piece(layout, theme, [point(painting.circle, 180 * k, angle) for angle in turns] + [point(painting.circle, 254 * k, angle) for angle in reversed(turns)]))
+        found["LimitLine"] = Bars([(box, f"limit_{value}") for value, (box, _) in zip(LIMIT_LINES, beyond)], {f"limit_{value}": dyed(VEIL, drawn, .62) for value, (_, drawn) in zip(LIMIT_LINES, beyond)})
+        low = [self.piece(layout, theme, points) for points in battery[:LOW_SLICES]]
+        return found | {"LowBatteryBar": Bars([(box, f"low_slice{at}") for at, (box, _) in enumerate(low)], {f"low_slice{at}": dyed(DYED, drawn) for at, (_, drawn) in enumerate(low)})}
 
     def limit(self, width, height, theme, known):
         """A red seal, as a painter stamps it on a picture."""
@@ -175,7 +191,7 @@ class Lacquer(LitBench, SwitchedBench):
 
     def gear(self, letter, width, height, theme, chosen):
         layout = self.full if width == self.full.gears[2] else self.panel
-        sign = self.write(letter, (0, 3), min(width, height) * .62, "#ffe9c4" if chosen else theme["quiet"], 600)
+        sign = self.write(letter, (0, 3), min(width, height) * .62, "#1d1004" if chosen else theme["quiet"], 600)
         if not chosen:
             return sign
         left, top, wide, high = layout.gears

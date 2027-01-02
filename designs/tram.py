@@ -4,20 +4,20 @@ import sys
 from dataclasses import dataclass
 
 from assembly import FULL, PANEL, Wheels
-from bench import CHARGES, DEGREES, DOORS, MOST_SPEED, POWERS, SPEEDS, Bench, Dial, bent, door_places
+from bench import CHARGES, DEGREES, DOORS, FREEZING, MOST_SPEED, POWERS, SPEEDS, Bench, Dial, bent, door_places
 from drawing import rect, shining, ticks
 from drawn_look import Layout
-from forge import Forge, hand, kind, made_hand, shown, stops, v2
+from forge import Forge, hand, kind, made_hand, shown, v2
 from round_window import Scene
 from vintage_pictures import point, walnut
 
-WHEELS = Wheels("tram", {"speed": (36, 58), "panel_speed": (28, 45), "value": (22, 36), "battery": (28, 46), "total": (20, 32), "range": (21, 34), "limit": (16, 31), "panel": (17, 27), "panel_small": (12, 20), "panel_limit": (14, 26)},
+WHEELS = Wheels("tram", {"speed": (42, 64), "panel_speed": (30, 48), "value": (24, 38), "battery": (28, 46), "total": (20, 32), "range": (24, 38), "limit": (21, 40), "panel": (19, 30), "panel_small": (17, 27), "panel_limit": (17, 33)},
                 {"Odometer": {6: "tenth"}, "TripCounter": {4: "tenth"}, "SpeedLimit": dict.fromkeys(range(3), "sign")}, {"Odometer": (6, "dot", .42), "TripCounter": (4, "dot", .42)})
 GEARS, STEPS, CONTACTS = "PRND", 7, 17
-LIT, BRAKING, DRIVING = "#ffc45e", "#2f9b62", "#d0442a"
+LIT = "#ffc45e"
 THEMES = {
-    "Day": dict(paper="#f6f0df", ink="#1b1712", label="#3c3423", on_wood="#f6e2b4", enamel_ink="#f7ead0", plate_ink="#2b1c08", digit="#f4ead0", digit_tenth="#8a1d10", drum="#26262a", drum_tenth="#f4ead0", sign_paper="#f6f0df", sign_ink="#1b1712", quiet="#8fa396", lamp_off="#62676c", bar="#33503f", wood=(134, 82, 40), paper_glows=0, shines=False),
-    "Night": dict(paper="#e2c48c", ink="#1c1208", label="#d9b878", on_wood="#d9b878", enamel_ink="#ffdf9c", plate_ink="#ffdf9c", digit="#ffe0a4", digit_tenth="#8a1d10", drum="#1c1a18", drum_tenth="#d8b884", sign_paper="#d8bd88", sign_ink="#1c1208", quiet="#728578", lamp_off="#62676c", bar="#2c4437", wood=(96, 56, 26), paper_glows=.42, shines=True),
+    "Day": dict(hot="#d3231a", paper="#f6f0df", ink="#1b1712", label="#3c3423", on_wood="#f6e2b4", enamel_ink="#f7ead0", plate_ink="#2b1c08", digit="#f4ead0", digit_tenth="#8a1d10", drum="#26262a", drum_tenth="#f4ead0", sign_paper="#f6f0df", sign_ink="#1b1712", quiet="#8fa396", lamp_off="#62676c", bar="#33503f", wood=(134, 82, 40), paper_glows=0, shines=False),
+    "Night": dict(hot="#c01c12", paper="#e2c48c", ink="#1c1208", label="#d9b878", on_wood="#d9b878", enamel_ink="#ffdf9c", plate_ink="#ffdf9c", digit="#ffe0a4", digit_tenth="#8a1d10", drum="#1c1a18", drum_tenth="#d8b884", sign_paper="#d8bd88", sign_ink="#1c1208", quiet="#728578", lamp_off="#62676c", bar="#2c4437", wood=(96, 56, 26), paper_glows=.42, shines=True),
 }
 HOURS = [((hour / 12 + .5) % 1, hour or 12) for hour in (0, 3, 6, 9)]
 
@@ -41,9 +41,9 @@ class Place:
 
 PLACES = {
     "full": Place(Dial((800, 236), 180, SPEEDS, 48, size=27, title=("KM / H", -.34)), (290, 238), Dial((1310, 238), 166, CHARGES, 20, size=29, title=("BATTERY %", -.36), red=(0, .15)), 1.0, 116, POWERS, 27, 448, (800, 640), 158, 122, 18),
-    "panel": Place(Dial((288, 148), 122, SPEEDS, 48, title=("KM / H", -.34)), (104, 312), Dial((472, 312), 76, CHARGES[::2], 20, size=17, written_at=.66, title=("%", -.38), red=(0, .15)), .46, 98, [POWERS[0], POWERS[2], POWERS[4], POWERS[6], POWERS[8]], 17, 424, (288, 640), 134, 102, 13),
+    "panel": Place(Dial((288, 148), 122, SPEEDS, 48, size=17, title=("KM / H", -.34)), (104, 312), Dial((472, 312), 76, CHARGES[::2], 20, size=15, written_at=.70, title=("%", -.38), red=(0, .15)), .46, 98, [POWERS[0], POWERS[2], POWERS[4], POWERS[6], POWERS[8]], 17, 424, (288, 640), 134, 102, 13),
 }
-CLOCK, OUTSIDE = Dial((538, 376), 44, HOURS, 60, sweep=180, size=15, written_at=.60), Dial((1062, 376), 44, DEGREES[::2], 12, size=15, written_at=.56)
+CLOCK, OUTSIDE = Dial((538, 376), 50, HOURS, 60, sweep=180, size=17, written_at=.62), Dial((1062, 376), 50, DEGREES[::2], 12, size=17, written_at=.58, blue=FREEZING)
 TURNED = 26
 LOW, HIGH = ("low", "side", "high", "fog"), ("hold", "wheel", "belt", "brake")
 SIGN = -100, -55, 200, 110
@@ -55,16 +55,18 @@ def on_controller(share):
 
 class Tram(Bench):
     name, title, fonts, themes, wheels = "tram", "OLD TRAM", {"Rokkitt": "rokkitt.ttf"}, THEMES, WHEELS
-    family, weight, label_size = "Rokkitt", 700, 13
+    family, weight, label_size, limit_to_the_end = "Rokkitt", 700, 13, True
     dials = f"speed 0 {MOST_SPEED} 260 power -80 80 260 battery 0 100 260 temperature -20 40 260"
     front, quiet, mark, behind_chosen = "#2b2315", "#40361f", "#a32a16", "#2b231526"
     sidebar_trim, tile_view = "brass", (86, 34, 408)
-    full = Layout("full", FULL, WHEELS.places(Speed=((800, 326), "speed"), PowerCounter=((290, 384), "value"), Battery=((1310, 322), "battery"), RangeCounter=((538, 92), "range"), Odometer=((444, 562), "total"), TripCounter=((1156, 562), "total"), SpeedLimit=((1062, 94), "limit")),
-                  {name: (first + at * 54, 482) for first, names in ((363, LOW), (1075, HIGH)) for at, name in enumerate(names)}, 19, {"left": (578, 536), "right": (1022, 536)}, 23, (1024, 54, 76, 76), (700, 500, 50, 100), ((1464, 525), 100), (136, 525),
-                  {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), ((800, 236), -130)), "PowerNeedle": ((290, 238), -130), "BatteryNeedle": ((1310, 238), -130), "TemperatureNeedle": ((1062, 376), -130), "HourHand": ((538, 376), 0), "MinuteHand": ((538, 376), 0)})
-    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 211), "panel_speed"), PowerCounter=((104, 375), "panel_small"), Battery=((472, 354), "panel_small"), RangeCounter=((60, 62), "panel"), TripCounter=((288, 330), "panel"), Outside=((288, 392), "panel"), SpeedLimit=((516, 56), "panel_limit")),
-                   {name: (288 + side * (76 + at * 50), 456) for side, names in ((-1, LOW[::-1]), (1, HIGH)) for at, name in enumerate(names)}, 17, {"left": (60, 134), "right": (516, 134)}, 17, (483, 22, 66, 66), (202, 500, 43, 100), ((494, 540), 68), (82, 540),
-                   {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), ((288, 148), -130)), "PowerNeedle": ((104, 312), -130), "BatteryNeedle": ((472, 312), -130)})
+    full = Layout("full", FULL, WHEELS.places(Speed=((800, 326), "speed"), PowerCounter=((290, 384), "value"), Battery=((1310, 322), "battery"), RangeCounter=((538, 92), "range"), Odometer=((425, 562), "total"), TripCounter=((1175, 562), "total"), SpeedLimit=((1062, 94), "limit")),
+                  {name: (first + at * 54, 482) for first, names in ((290, LOW), (1148, HIGH)) for at, name in enumerate(names)}, 20, {"left": (538, 206), "right": (1062, 206)}, 28, (1016, 48, 92, 92), (700, 500, 50, 100), ((1464, 525), 100), (136, 525),
+                  {"SpeedNeedle": ((800, 236), -130), "PowerNeedle": ((290, 238), -130), "BatteryNeedle": ((1310, 238), -130), "TemperatureNeedle": ((1062, 376), -130), "HourHand": ((538, 376), 0), "MinuteHand": ((538, 376), 0)},
+                  warnings={"snow": (506, 482), "battery": (560, 482), "cup": (1040, 482), "tire": (1094, 482)}, warning_radius=20)
+    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 214), "panel_speed"), PowerCounter=((104, 372), "panel_small"), Battery=((472, 364), "panel_small"), RangeCounter=((60, 62), "panel"), TripCounter=((288, 330), "panel"), Outside=((288, 392), "panel"), SpeedLimit=((516, 60), "panel_limit")),
+                   {name: (288 + side * (112 + at * 44), 456) for side, names in ((-1, LOW[::-1]), (1, HIGH)) for at, name in enumerate(names)}, 17, {"left": (60, 142), "right": (516, 142)}, 24, (477, 21, 78, 78), (202, 500, 43, 100), ((494, 540), 68), (82, 540),
+                   {"SpeedNeedle": ((288, 148), -130), "PowerNeedle": ((104, 312), -130), "BatteryNeedle": ((472, 312), -130)},
+                   warnings={"battery": (264, 456), "snow": (220, 456), "cup": (312, 456), "tire": (356, 456)}, warning_radius=17)
 
     def materials(self, theme):
         return {"cream": kind("#d9cfae", 0, .28, .6, more="m.colour*=.93+.12*cloud(p.xy*.01);"), "oak": kind("#7a4a22", 0, .32, .6, painted=True), "cast": kind("#b8893f", 1, .34, more="float w=cloud(p.xy*.05); m.colour*=.6+.55*w; m.rough+=.14*w;"),
@@ -119,13 +121,13 @@ class Tram(Bench):
         s.disc(*at, 196 * k, 0, 26 * k, "cast", 9 * k)
 
     def controller(self, s, place, theme):
-        """An enamel ring, green for braking and red for driving, and a plate with a copper contact for every step of the crank."""
+        """An enamel ring, along whose edge a band grows with the power, and a plate with a copper contact for every step of the crank."""
         C, k = place.controller, place.scale
         self.casting(s, C, k)
         s.ring(*C, 176 * k, 186 * k, 0, 33 * k, "brass", 4 * k)
         s.disc(*C, 177 * k, 0, 29 * k, "enamel", 1)
         light = theme["enamel_ink"]
-        drawn = bent(C, 168 * k, on_controller(0), on_controller(.5) - 2, 9 * k, BRAKING) + bent(C, 168 * k, on_controller(.5) + 2, on_controller(1), 9 * k, DRIVING)
+        drawn = bent(C, 168 * k, on_controller(0), on_controller(1), 9 * k, theme["bar"])
         outer, ring = 161 * k, place.plate * k + (161 - place.plate) * k * .47
         drawn += "".join(self.write(text, point(C, ring, on_controller(share)), place.size, light, turned=on_controller(share)) for share, text in place.numbers)
         drawn += ticks(C, outer, outer - 8 * max(k, .6), [on_controller(at / 32) for at in range(33)], 2.4 * max(k, .6), light)
@@ -174,10 +176,16 @@ class Tram(Bench):
         light, night, place, name = self.light(theme), theme["shines"], PLACES[layout.name], layout.name
         red = lambda part, length, wide, hub, tail=.17: hand(f"tram-{name}-{part}-{night}", length, wide, hub, light, "#c8281a", "brass", .9 if night else None, tail, .35)
         speed, battery = place.speed.radius, place.voltmeter.radius
-        found = stops(speed, light, "#b3201c", "brass") | {"SpeedNeedle": red("speed", speed * .88, speed * .045, speed * .085), "BatteryNeedle": red("battery", battery * .86, battery * .048, battery * .09), "PowerNeedle": self.crank(place, light, f"tram-{name}-crank-{night}")}
+        found = {"SpeedNeedle": red("speed", speed * .88, speed * .045, speed * .085), "BatteryNeedle": red("battery", battery * .86, battery * .048, battery * .09), "PowerNeedle": self.crank(place, light, f"tram-{name}-crank-{night}")}
         if name == "full":
-            found |= {"HourHand": red("hour", 24, 4.6, 4.4, .12), "MinuteHand": red("minute", 37, 3.6, 4.4, .12), "TemperatureNeedle": red("outside", 37, 3.4, 4.6)}
+            found |= {"HourHand": red("hour", 27, 4.6, 4.4, .12), "MinuteHand": red("minute", 42, 3.6, 4.4, .12), "TemperatureNeedle": red("outside", 42, 3.4, 4.6)}
         return found
+
+    def bars(self, layout, theme):
+        place, full = PLACES[layout.name], layout.name == "full"
+        dial, k = place.speed, place.scale
+        red = self.red_scale(dial, (dial.edge, dial.edge - .055), dial.edge - .10, (1.6, 3.6) if full else (1.2, 2.6), theme["hot"], band=(.972, dial.radius * .05))
+        return {"LimitLine": red}
 
     def crank(self, place, light, name):
         """A flat arm of brass with a pointer, and an upright handle of turned wood."""
@@ -201,7 +209,7 @@ class Tram(Bench):
         sign = lambda name, colour: self.write(DOORS[name], places[name], 31, colour)
         bar = lambda step, colour: rect(-82 + step * 24.5, 23 - 22 - step * 5, 16, 22 + step * 5, fill=colour, rx=2)
         behind = "".join(bar(step, theme["bar"]) for step in range(STEPS)) + self.label("GAP AHEAD", (0, 36), theme["on_wood"], 14)
-        return Scene(self.shapes(theme), behind, "".join(sign(name, theme["quiet"]) for name in places), {name: shining(sign(name, "#ff5a3c")) for name in places}, [shining(bar(step, LIT)) for step in range(STEPS)], area=(-90, -46, 180, 92))
+        return Scene(self.shapes(theme), behind, "".join(sign(name, theme["quiet"]) for name in places), {name: self.alarm(DOORS[name], places[name], (54, 39)) for name in places}, [shining(bar(step, LIT)) for step in range(STEPS)], area=(-90, -46, 180, 92))
 
 
 if __name__ == "__main__":

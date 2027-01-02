@@ -1,21 +1,26 @@
 #pragma once
 #include "wheels.h"
 
-enum { SPEED_NEEDLE = 90101, POWER_NEEDLE, BATTERY_NEEDLE, TEMPERATURE_NEEDLE, HOUR_HAND, MINUTE_HAND, RADAR_BEAM, LIMIT_STOP, LIT_STOP, DISTANCE_NEEDLE, FIRST_POWER_WHEEL, FIRST_SPEED_WHEEL = 90113, RANGE_NEEDLE = 90115, LIGHT_NEEDLE, ROLLING_WHEEL, FIRST_DISTANCE_WHEEL = 90141 };
+enum { SPEED_NEEDLE = 90101, POWER_NEEDLE, BATTERY_NEEDLE, TEMPERATURE_NEEDLE, HOUR_HAND, MINUTE_HAND, RADAR_BEAM, LIMIT_STOP, LIT_STOP, DISTANCE_NEEDLE, FIRST_POWER_WHEEL, FIRST_SPEED_WHEEL = 90113, RANGE_NEEDLE = 90115, LIGHT_NEEDLE, ROLLING_WHEEL, TIRE_NEEDLE, FIRST_DISTANCE_WHEEL = 90141 };
 
 enum { MOST_BARS = 49, MORE_COLOURS = 2, BRAKE_LIGHTS = 3, MOST_DISTANCE_STEPS = 7, TURNING_WHEELS = 2, DISTANCE_WHEELS = 3 };
 
 struct extras {
     void *trip, *time, *temperature;
     void *power, *charging, *road, *horizon;
-    struct wheels odometer, trip_counter, range_counter, clock, speed, lit_speed, battery, outside, speed_limit, power_counter, distance_number, light_counter;
-    void *battery_low, *frost, *much_power;
-    bool needs_much_power;
+    struct wheels odometer, trip_counter, range_counter, clock, speed, battery, outside, speed_limit, power_counter, distance_number, light_counter, tire_counter;
+    /* A second set of numbers over the usual ones, in the colour of a warning. share says how strongly it shines. */
+    struct lit_numbers {
+        struct wheels wheels;
+        void *window;
+        double share;
+    } lit_speed, lit_battery, lit_outside, lit_power;
+    void *battery_low, *frost, *much_power, *low_tire, *low_tire_lamp, *take_a_break;
+    bool needs_much_power, tire_is_low;
     void *ready, *neutral_sign, *running_sign, *reverse_sign, *standing_in_neutral, *speed_window;
-    void *makers_limit_sign, *limit_window, *lit_speed_window;
+    void *makers_limit_sign, *limit_window;
     int limit;
-    bool too_fast;
-    double lamp_share;
+    bool too_fast, limit_to_the_end, limit_to_the_speed;
     void *door_car, *brake_lights[BRAKE_LIGHTS], *distance, *number_window, *radar_beam, *too_fast_sign;
     struct mark {
         void *part;
@@ -29,12 +34,13 @@ struct extras {
         struct mark marks[MOST_BARS];
         struct place places[MOST_BARS];
         double shown;
-    } speed_bars, power_bars, battery_bars, speed_lines, limit_lines, power_lines, temperature_bars;
+    } speed_bars, power_bars, battery_bars, speed_lines, limit_lines, power_lines, temperature_bars, power_steps, low_battery_bars, frost_bars, tire_bars;
     struct door {
         void *part;
         bool ours;
     } doors[6];
-    bool doors_stay, doors_leave_the_distance;
+    bool doors_stay, doors_leave_the_distance, doors_over_the_speed;
+    double doors_opened;
     struct needle {
         void *part, *turned;
         double angle;
@@ -42,15 +48,19 @@ struct extras {
         struct dial {
             double lowest, rest, highest, down, up;
         } dial;
-    } speed_needle, power_needle, battery_needle, temperature_needle, hour_hand, minute_hand, limit_stop, lit_stop, distance_needle, range_needle, light_needle, rolling_wheel, power_wheels[TURNING_WHEELS], speed_wheels[TURNING_WHEELS], distance_wheels[DISTANCE_WHEELS];
+    } speed_needle, power_needle, battery_needle, temperature_needle, hour_hand, minute_hand, limit_stop, lit_stop, distance_needle, range_needle, light_needle, rolling_wheel, tire_needle, power_wheels[TURNING_WHEELS], speed_wheels[TURNING_WHEELS], distance_wheels[DISTANCE_WHEELS];
     struct slider {
         void *part, *window;
         struct place place;
         bool sideways;
         int hidden;
         double shown;
-    } horizon_ball, using_column, charging_column, battery_column, distance_tape, distance_pulse, phosphor, battery_pictures, power_ball, rising_charge, power_tape, speed_tape, battery_tape, temperature_column, range_column, speed_column;
+    } horizon_ball, using_column, charging_column, battery_column, distance_tape, distance_pulse, phosphor, battery_pictures, power_ball, rising_charge, power_tape, speed_tape, battery_tape, temperature_column, range_column, speed_column, tire_column, low_battery_column, frost_column;
     struct place power_rail, charging_rail;
+    /* A flag that climbs beside a scale together with the number of the power. */
+    void *power_flag, *power_window;
+    struct place flag_rail;
+    double flag_at;
     int power_width, charging_width;
     double road_share, doors_share, distance_steps;
     /* Some looks show the distance only for a moment after it was set. */
@@ -64,7 +74,7 @@ struct extras {
     _Alignas(8) uint8_t values[128];
 };
 
-enum { CAR_SIZE = 0x60 };
+enum { CAR_SIZE = 0x7C };
 
 /* The interface marks its collection once it has values from the car. */
 bool holds_values(const uint8_t *car);

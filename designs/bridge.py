@@ -1,15 +1,16 @@
 """The wheelhouse of an old ship with real light: painted steel with rivets, teak planks, heavy brass and an engine telegraph."""
 import sys
 from assembly import FULL, PANEL, Wheels
+from bench import SPEEDS, Dial, RedScale
 from door_windows import portholes
 from drawing import SHADOW, arc, circle, light, linear, path, placed, radial, rect, shining, ticks, wedge, written
 from drawn_look import DrawnLook, Hand, Layout, doors
-from forge import Forge, Real, SHADE, brighter, hand, kind, stops, v2, with_shadow
+from forge import Forge, Real, SHADE, brighter, hand, kind, v2, with_shadow
 from round_window import Scene
 from scope import beam, coast, echo, glass_of, noise, own_ship
 from vintage_pictures import point, walnut
 
-WHEELS = Wheels("bridge", {"speed": (45, 70), "panel_speed": (31, 48), "drum": (24, 40), "plate": (23, 34), "outside": (24, 36), "limit": (22, 34), "tiny": (13, 23), "panel": (17, 26), "panel_plate": (21, 32), "panel_limit": (15, 25)},
+WHEELS = Wheels("bridge", {"speed": (45, 70), "panel_speed": (31, 48), "drum": (24, 40), "plate": (23, 34), "outside": (24, 36), "limit": (22, 34), "tiny": (13, 23), "panel": (17, 26), "panel_plate": (21, 32), "panel_limit": (21, 32)},
                 {"Odometer": {6: "tenth"}, "TripCounter": {4: "tenth"}, "SpeedLimit": dict.fromkeys(range(3), "sign")}, {"Odometer": (6, "dot", .45), "TripCounter": (4, "dot", .45)})
 NIGHT = brighter(dict(light1="-.50,-.70,.66", size1=".45,.12", colour1="2.0,1.5,.95", light2=".94,-.05,.55", size2=".08,.5", colour2=".75,.95,1.4", room=".010,.011,.014", ceiling=".12,.085,.05", eye="900."), 1.7)
 DAY = dict(light1="-.50,-.70,.66", size1=".55,.20", colour1="5.6,5.4,5.0", light2=".94,-.05,.55", size2=".10,.6", colour2="2.8,3.1,3.6", room=".055,.058,.062", ceiling=".70,.71,.70", eye="900.")
@@ -57,7 +58,7 @@ def seasoned(nails, top, bottom, width):
     return found + " m.colour=mix(m.colour,vec3(.115,.034,.008),clamp(iron,0.,1.)*.88);"
 
 
-NAILS = {"full": ((560, 446, 26), (560, 490, 58), (560, 534, 14), (560, 578, 20), (1040, 446, 50), (1040, 490, 18), (1040, 534, 40), (1040, 578, 16)), "panel": ((166, 522, 46), (166, 566, 20), (410, 522, 18), (410, 566, 26))}
+NAILS = {"full": ((600, 446, 26), (600, 490, 58), (600, 534, 14), (600, 578, 20), (1000, 446, 50), (1000, 490, 18), (1000, 534, 40), (1000, 578, 16)), "panel": ((16, 522, 46), (16, 566, 20), (560, 522, 18), (560, 566, 26))}
 SPEED_DIAL, TELEGRAPH, BATTERY_DIAL, CLOCK = ((800, 268), 228), ((256, 212), 170), ((1344, 212), 170), ((1282, 508), 56)
 
 
@@ -87,9 +88,9 @@ def capitals(text, at, size, colour, spacing=1.0, turned=0):
 
 ORDERS = (22, 58, 94, 130), ("SLOW", "HALF", "FULL")
 THEMES = {
-    "Day": dict(steel="#1f3d57", low="#0f2436", light=1.0, shade=0, rivet="#4c6b84", shine=.35, brass=("#fff3bf", "#a8792c", "#f3d683", "#6e4a14", "#dcb65c"), wood=(168, 104, 52), dial=("#fffdf4", "#e9e2cc"), bright=.72, ink="#15202b",
+    "Day": dict(hot="#cf1d17", steel="#1f3d57", low="#0f2436", light=1.0, shade=0, rivet="#4c6b84", shine=.35, brass=("#fff3bf", "#a8792c", "#f3d683", "#6e4a14", "#dcb65c"), wood=(168, 104, 52), dial=("#fffdf4", "#e9e2cc"), bright=.72, ink="#15202b",
                 red="#c21f1c", green="#1c7a4c", charge="#1c7a4c", drive="#c21f1c", engraved="#3b2607", enamel="#3b2607", hand="#15202b", ivory="#fff8e6", card="#15202b", card_ink="#fff8e6", sky=("#7fb6cf", "#cfe6e6"), sea=("#2f6f8a", "#123f57"), glint="#fff2b8", sun=.8, glass=".5", body="#ffffff", shines=False),
-    "Night": dict(steel="#0a141d", low="#04090e", light=.42, shade=.55, rivet="#1a2a38", shine=.12, brass=("#8a7440", "#3a2a10", "#7a6231", "#1f1507", "#5d4820"), wood=(42, 25, 12), dial=("#d2954a", "#54300f"), bright=.55, ink="#1a0d03",
+    "Night": dict(hot="#a30d07", steel="#0a141d", low="#04090e", light=.42, shade=.55, rivet="#1a2a38", shine=.12, brass=("#8a7440", "#3a2a10", "#7a6231", "#1f1507", "#5d4820"), wood=(42, 25, 12), dial=("#d2954a", "#54300f"), bright=.55, ink="#1a0d03",
                   red="#8d0f0c", green="#0f4a2c", charge="#1a0d03", drive="#1a0d03", engraved="#0f0903", enamel="#ffc06a", hand="#1a0d03", ivory="#e6a650", card="#0c0805", card_ink="#ffc06a", sky=("#0a1626", "#15283c"), sea=("#0a1a2a", "#040a12"), glint="#ffd98a", sun=.95, glass=".16", body="#d99a48", shines=True),
 }
 FULL_PLATES = {"TOTAL KM": (155, 439, 214, 62), "TRIP KM": (155, 515, 214, 62), "OUTSIDE \u00b0C": (1352, 475, 96, 66)}
@@ -102,16 +103,17 @@ def rivet(x, y, theme):
     return circle(x + 1, y + 2, 7, fill="#0007") + circle(x, y, 6, fill=theme["rivet"]) + circle(x - 2, y - 2, 2.5, fill="#fff", opacity=theme["shine"])
 
 
-class Bridge(Real, DrawnLook):
+class Bridge(RedScale, Real, DrawnLook):
     sidebar_trim = "brass"
     name, title, fonts, themes, wheels = "bridge", "SHIP'S BRIDGE", {SERIF: "garamond.ttf", GEOMETRIC: "josefin.ttf"}, THEMES, WHEELS
     dials = f"speed 0 {MOST_SPEED} {2 * SPEED} power -{MOST_POWER} {MOST_POWER} {2 * POWER} battery 0 100 {2 * BATTERY}"
-    room_for_light = 7
+    room_for_light, limit_to_the_end = 7, True
     front, quiet, mark = "#f3d683", "#dcb65c", "#ff6a4a"
     full = Layout("full", FULL, WHEELS.places(Speed=((800, 382), "speed"), PowerCounter=((256, 330), "drum"), Battery=((1344, 274), "drum"), RangeCounter=((1344, 344), "plate"), Odometer=((262, 477), "plate"),
                                               TripCounter=((262, 553), "plate"), Outside=((1400, 514), "outside"), SpeedLimit=((800, 467), "limit")),
-                  {"low": (410, 476), "side": (468, 476), "high": (410, 540), "fog": (468, 540), "hold": (1090, 476), "wheel": (1148, 476), "belt": (1090, 540), "brake": (1148, 540)}, 20, {"left": (612, 552), "right": (988, 552)}, 22, (738, 434, 124, 66),
-                  (694, 532, 53, 56), ((1522, 508), 60), (78, 508), {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), (SPEED_DIAL[0], -SPEED)), "PowerNeedle": (TELEGRAPH[0], -POWER), "BatteryNeedle": (BATTERY_DIAL[0], -BATTERY), "HourHand": (CLOCK[0], 0), "MinuteHand": (CLOCK[0], 0)})
+                  {"low": (410, 476), "side": (468, 476), "high": (410, 540), "fog": (468, 540), "hold": (1090, 476), "wheel": (1148, 476), "belt": (1090, 540), "brake": (1148, 540)}, 20, {"left": (506, 92), "right": (1094, 92)}, 30, (738, 434, 124, 66),
+                  (694, 532, 53, 56), ((1522, 508), 60), (78, 508), {"SpeedNeedle": (SPEED_DIAL[0], -SPEED), "PowerNeedle": (TELEGRAPH[0], -POWER), "BatteryNeedle": (BATTERY_DIAL[0], -BATTERY), "HourHand": (CLOCK[0], 0), "MinuteHand": (CLOCK[0], 0)},
+                  warnings={"snow": (526, 476), "battery": (526, 540), "cup": (1032, 476), "tire": (1032, 540)}, warning_radius=20)
     instruments = {"full": (SPEED_DIAL, TELEGRAPH, BATTERY_DIAL, FULL_PLATES), "panel": (PANEL_SPEED_DIAL, PANEL_TELEGRAPH, PANEL_BATTERY_DIAL, PANEL_PLATES)}
 
     def shapes(self, theme):
@@ -130,16 +132,18 @@ class Bridge(Real, DrawnLook):
 
     passes = 130
     panel = Layout('panel', PANEL,
-                  counters=WHEELS.places(Speed=((288.5, 275), 'panel_speed'), PowerCounter=((91.5, 455.5), 'tiny'), Battery=((483.5, 445.5), 'tiny'), TripCounter=((288.5, 472), 'panel'), Outside=((85.5, 554), 'panel_plate'), RangeCounter=((489.5, 554), 'panel_plate'), SpeedLimit=((288.5, 338.5), 'panel_limit')),
+                  counters=WHEELS.places(Speed=((288.5, 275), 'panel_speed'), PowerCounter=((91.5, 455.5), 'tiny'), Battery=((483.5, 445.5), 'tiny'), TripCounter=((288.5, 472), 'panel'), Outside=((85.5, 554), 'panel_plate'), RangeCounter=((489.5, 554), 'panel_plate'), SpeedLimit=((288.5, 341), 'panel_limit')),
                   lamps={'low': (216, 523), 'side': (264, 523), 'high': (312, 523), 'fog': (360, 523), 'hold': (216, 571), 'wheel': (264, 571), 'belt': (312, 571), 'brake': (360, 571)},
                   lamp_radius=16,
                   turns={'left': (38, 166), 'right': (538, 166)},
-                  turn_radius=17,
-                  limit=(246, 314, 84, 50),
+                  turn_radius=24,
+                  limit=(235, 311, 107, 60),
                   gears=(208, 389, 40, 42),
                   window=((507, 69), 56),
                   doors=(69, 69),
-                  needles={'SpeedNeedle': ((288, 196), -132), 'LimitStop': ((288, 196), -132), 'LitStop': ((288, 196), -132), 'PowerNeedle': ((92, 412), -130), 'BatteryNeedle': ((484, 412), -120)})
+                  warnings={'snow': (168, 523), 'battery': (168, 571), 'cup': (408, 523), 'tire': (408, 571)},
+                  warning_radius=16,
+                  needles={'SpeedNeedle': ((288, 196), -132), 'PowerNeedle': ((92, 412), -130), 'BatteryNeedle': ((484, 412), -120)})
 
     def light(self, theme):
         return NIGHT if theme["shines"] else DAY
@@ -169,7 +173,8 @@ class Bridge(Real, DrawnLook):
             (x, y), r = place
             s.turned_rim(x, y, r, "cast brass", face, .12, bolts, 11)
             if night and face == "enamel":
-                s.print(circle(x, y, r * .985, fill="#c08a4a"), shines=True)
+                lamp = f'<defs><radialGradient id="lit{round(x)}" cx=".5" cy=".5" r=".5"><stop offset=".25" stop-color="#bd8a4c"/><stop offset=".75" stop-color="#9c6c3a"/><stop offset="1" stop-color="#573719"/></radialGradient></defs>'
+                s.print(lamp + circle(x, y, r * .985, fill=f"url(#lit{round(x)})"), shines=True)
         for place, bolts in ((speed, 12), (power, 8), (battery, 8)) + (((CLOCK, 6),) if full else ()):
             dial(place, bolts)
         middle, r = speed
@@ -179,8 +184,8 @@ class Bridge(Real, DrawnLook):
             rose += placed(path(f"M0 {tip}L{r * .045} {-r * .06}L0 0Z", fill=ink) + path(f"M0 {tip}L{-r * .045} {-r * .06}L0 0Z", fill="none", stroke=ink), *middle, 1, wind * 45)
         s.print(f'<g opacity=".20">{rose}' + "".join(circle(*middle, r * at, fill="none", stroke=ink) for at in (.34, .47)) + "</g>" + "".join(circle(*middle, r * at, fill="none", stroke=ink, stroke_width=1.4) for at in (.955, .885)), **shines)
         red = "#b3201c" if not night else "#8d0f0c"
-        s.print("".join(wedge(middle, r * .885, r * .955, on_speed(v), on_speed(v + 5), ink if v < 130 else red) for v in range(0, 240, 10)) + ticks(middle, r * .955, r * .845, [on_speed(v) for v in range(0, 241, 20)], r * .012, ink)
-                + "".join(serif(v, point(middle, r * .742, on_speed(v)), size, red if v > 130 else ink) for v in range(0, 241, 20)) + capitals("KM / H", (middle[0], middle[1] - r * .36), size * .52, ink, 2), **shines)
+        s.print("".join(wedge(middle, r * .885, r * .955, on_speed(v), on_speed(v + 5), ink) for v in range(0, 240, 10)) + ticks(middle, r * .955, r * .845, [on_speed(v) for v in range(0, 241, 20)], r * .012, ink)
+                + "".join(serif(v, point(middle, r * .742, on_speed(v)), size, ink) for v in range(0, 241, 20)) + capitals("KM / H", (middle[0], middle[1] - r * .36), size * .52, ink, 2), **shines)
         middle, r = power
         green, (edges, names) = "#1c7a4c" if not night else "#0f4a2c", ORDERS
         drawn = wedge(middle, r * .50, r * .955, -edges[0], edges[0], ink)
@@ -245,11 +250,20 @@ class Bridge(Real, DrawnLook):
         for at in range(4):
             s.ring(a + (at + .5) * step, t + tall / 2, tall * .40, tall * .40 + 3, 0, 12, "brass", 1.4)
             s.disc(a + (at + .5) * step, t + tall / 2, tall * .39, 0, 10.5, "card", 2)
-        for places, r in ((layout.lamps, layout.lamp_radius), (layout.turns, layout.turn_radius)):
+        for places, r in layout.lamp_groups():
             for at in places.values():
                 s.well(*at, r - 1, "brass", 9, 5 if full else 3.5)
                 s.print(circle(*at, r, fill="#0d1114"))
         return s
+
+    def scale_number(self, text, at, size, colour):
+        return serif(text, at, size, colour)
+
+    def bars(self, layout, theme):
+        """From the limit on, the black and white edge of the dial turns red."""
+        (at, r), full = self.instruments[layout.name][0], layout.name == "full"
+        dial = Dial(at, r, SPEEDS, 48, SPEED, 30 if full else 20, .742)
+        return {"LimitLine": self.red_scale(dial, (.955, .885), .845, (1.5, r * .012), theme["hot"], band=(.92, r * .07))}
 
     def lamp(self, name, radius, theme, on):
         return Real.lamp(self, name, radius, theme | {"lamp_off": "#57564e"}, on)
@@ -281,7 +295,7 @@ class Bridge(Real, DrawnLook):
             s.disc(half, above, r * .12, -2, 12, "brass", 4)
             s.screw(half, above, r * .05, 12, "old brass", 30)
             return with_shadow(s.picture(f"lever-{layout.name}-{night}", 80, cut=True), half, above, below)
-        found = stops(speed, light, "#b3201c", "brass") | {"SpeedNeedle": one("speed", speed * .88, speed * .055, speed * .065, "#b3201c" if not night else "#6d0c0a"), "PowerNeedle": lever(power), "BatteryNeedle": one("battery", battery * .80, battery * .060, battery * .075, "#15202b" if not night else "#1a0d03")}
+        found = {"SpeedNeedle": one("speed", speed * .88, speed * .055, speed * .065, "#15202b" if not night else "#1a0d03"), "PowerNeedle": lever(power), "BatteryNeedle": one("battery", battery * .80, battery * .060, battery * .075, "#15202b" if not night else "#1a0d03")}
         blue = "#15202b" if not night else "#1a0d03"
         return found | ({"HourHand": one("hour", 30, 5.5, 4.5, blue), "MinuteHand": one("minute", 46, 4.5, 4.5, blue)} if layout.name == "full" else {})
 
@@ -294,7 +308,7 @@ class Bridge(Real, DrawnLook):
     def scene(self, theme):
         """A radar: a channel between two coasts, and the car ahead as the echo. The doors are portholes."""
         colour, hot = self.colours[theme["shines"]]
-        behind = glass_of(f"radar-{'Night' if theme['shines'] else 'Day'}", self.light(theme), colour, .75, depth=6) + coast(hot, 3) + coast(colour, 5) + noise(colour, 8, 70, 14) + own_ship(hot)
+        behind = glass_of(f"radar-{'Night' if theme['shines'] else 'Day'}", self.light(theme), colour, .75, depth=6) + f'<g opacity=".32">{coast(hot, 3)}{coast(colour, 5)}</g>' + noise(colour, 8, 70, 14) + own_ship(hot)
         return Scene(self.shapes(theme), behind, *portholes(self.light(theme), theme["shines"]), echoes=[self.echo(theme, step) for step in range(1, 8)], beam=beam(colour, hot))
 
 

@@ -12,9 +12,9 @@ from build_helper import BUILD, LOOKS, ROOT, SCREENS, STICK, settings_of, settin
 
 TARGET = BUILD / "driver-display-fix.zip"
 STARTS_WITH = "cockpit"
-INCLUDED = (STARTS_WITH, "airship", "amber", "atlas", "bead", "boulevard", "bridge", "bronze", "buggy", "bullet", "carbon", "chronograph", "column", "control", "crt", "cupola", "deco", "digital", "diodes", "dome", "drum",
+INCLUDED = (STARTS_WITH, "airship", "amber", "arc", "atlas", "bead", "boulevard", "bridge", "bronze", "buggy", "bullet", "capsule", "carbon", "chronograph", "column", "control", "crt", "cupola", "deco", "digital", "diodes", "dome", "drum",
             "redline", "floating", "glass", "grid", "hifi", "jet", "jukebox", "lacquer", "lights", "original", "rally", "random", "road", "rosegold", "skeleton", "speedboat", "station", "stealth", "steam", "steel", "submarine",
-            "tourer", "tram", "tubes", "vintage")
+            "pearl", "tourer", "tram", "tubes", "vintage", "wave", "yellow")
 PROGRAMS = "starter.so", "relay", "colours"
 RANGE_OF_THE_CAR_THIS_WAS_MADE_WITH = "100 % 541 km\r\n"
 STEPS = """DRIVER DISPLAY FIX
@@ -35,7 +35,8 @@ STEPS = """DRIVER DISPLAY FIX
    The car's screen is what counts. Never rely on this display.
 
 To change the look: swipe the sidebar in from the right and press THEME (in P),
-then a group and a look. RANDOM shows another look at every start.
+then a group and a look. RANDOM shows another look at every start,
+from all of them or from one group.
 To undo everything: pull out the stick and restart the display.
 
 If nothing changes, look for the file not_changed.txt on the stick. It says why.

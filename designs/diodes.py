@@ -3,17 +3,19 @@ import sys
 
 from assembly import FULL, PANEL, Wheels
 from bench import MOST_SPEED, LitBench, door_places
-from drawing import circle, path, rect, shining
+from drawing import circle, icon, path, rect, shining
 from drawn_look import Bars, Layout
 from forge import kind
 from round_window import Number, Scene
 from segments import DIGIT, digit, dots
-from too_fast import LIMIT_LINES
+from too_fast import LIMIT_LINES, inked
 from vintage_pictures import point
 
-WHEELS = Wheels("diodes", {"speed": (78, 138), "panel_speed": (56, 98), "value": (31, 56), "small": (20, 36), "panel_value": (22, 40), "limit": (13, 26), "panel_limit": (11, 22)},
+WHEELS = Wheels("diodes", {"speed": (78, 138), "panel_speed": (56, 98), "value": (31, 56), "small": (20, 36), "panel_value": (22, 40), "limit": (18, 35), "panel_limit": (14, 28)},
                 {"SpeedLimit": dict.fromkeys(range(3), "sign")}, {"Odometer": (6, "dot", .36), "TripCounter": (4, "dot", .36), "Clock": (2, "colon", .46)}, fades=True)
 RED, WHITE, SWEEP, STEPS, GHOST = "#ff2a1e", "#fff4ea", 125, 7, .05
+# What warns is a white sign on a red field. The gear is orange, so that it is not taken for a warning.
+ON_RED, ORANGE = ("belt", "brake", "battery", "tire", "snow", "cup"), "#ff8420"
 THEMES = {
     "Day": dict(main=RED, dark="#3a0d0a", label="#ece6da", quiet="#7d554d", lamp_off="#7a726a", hide="#c9a877", sign_paper="#0d0a0a", sign_ink="#fff4ea", ink="#ece6da", paper="#0d0a0a", paper_glows=0, shines=False),
     "Night": dict(main="#f02a1e", dark="#300a08", label="#cfc7b8", quiet="#6b4841", lamp_off="#675f58", hide="#8f7650", sign_paper="#0d0a0a", sign_ink="#efe3d6", ink="#cfc7b8", paper="#0d0a0a", paper_glows=0, shines=True),
@@ -33,10 +35,12 @@ class Diodes(LitBench):
     speed_ink, label_size = "main", 15
     front, quiet, mark, behind_chosen, sidebar_board = "#2b1d10", "#54402a", "#c21a10", "#00000022", "hide"
     sidebar_trim, tile_view = "trim", (520, 40, 560)
-    full = Layout("full", FULL, WHEELS.places(Speed=((800, 258), "speed"), SpeedLimit=((800, 398), "limit"), PowerCounter=((158, 120), "value"), Battery=((158, 230), "value"), RangeCounter=((158, 340), "value"), Odometer=((182, 430), "small"), Outside=((1142, 120), "value"), Clock=((1164, 340), "value"), TripCounter=((1149, 430), "small")),
-                  {name: (first + at * 72, 532) for first, names in ((314, LOW), (1070, HIGH)) for at, name in enumerate(names)}, 23, {"left": (558, 86), "right": (1042, 86)}, 24, (770, 368, 60, 60), (640, 505, 80, 54), ((1290, 230), 100), (1394, 334), gear_sign=READY)
-    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 184), "panel_speed"), SpeedLimit=((288, 288), "panel_limit"), PowerCounter=((66, 361), "panel_value"), Battery=((360, 361), "panel_value"), Outside=((72, 58), "panel_value"), RangeCounter=((488, 58), "panel_value"), TripCounter=((290, 436), "small")),
-                   {name: (288 + side * (33 + at * 66), 513) for side, names in ((-1, LOW[::-1]), (1, HIGH)) for at, name in enumerate(names)}, 18, {"left": (60, 276), "right": (516, 276)}, 21, (263, 263, 50, 50), (176, 543, 56, 38), ((468, 430), 70), (106, 430))
+    full = Layout("full", FULL, WHEELS.places(Speed=((800, 258), "speed"), SpeedLimit=((800, 404), "limit"), PowerCounter=((158, 120), "value"), Battery=((158, 230), "value"), RangeCounter=((158, 340), "value"), Odometer=((182, 430), "small"), Outside=((1142, 120), "value"), Clock=((1164, 340), "value"), TripCounter=((1149, 430), "small")),
+                  {name: (first + at * 64, 532) for first, names in ((346, LOW), (1062, HIGH)) for at, name in enumerate(names)}, 23, {"left": (560, 92), "right": (1040, 92)}, 40, (764, 368, 72, 72), (640, 505, 80, 54), ((1290, 230), 100), (1394, 334), gear_sign=READY,
+                  warnings={"snow": (218, 532), "battery": (282, 532), "cup": (1318, 532), "tire": (1382, 532)}, warning_radius=23)
+    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 184), "panel_speed"), SpeedLimit=((288, 290), "panel_limit"), PowerCounter=((66, 361), "panel_value"), Battery=((360, 361), "panel_value"), Outside=((72, 58), "panel_value"), RangeCounter=((488, 58), "panel_value"), TripCounter=((290, 436), "small")),
+                   {name: (288 + side * (33 + at * 66), 513) for side, names in ((-1, LOW[::-1]), (1, HIGH)) for at, name in enumerate(names)}, 18, {"left": (64, 276), "right": (512, 276)}, 32, (259, 261, 58, 58), (176, 543, 56, 38), ((468, 430), 70), (106, 430),
+                   warnings={"snow": (58, 564), "battery": (110, 564), "cup": (466, 564), "tire": (518, 564)}, warning_radius=18)
 
     def materials(self, theme):
         return {"hide": kind(theme["hide"], 0, .5, .25, more="m.colour*=.86+.28*cloud(p.xy*.03);"), "trim": kind("#d9dbdd", 1, .16), "smoked": kind("#0d0a0a", 0, .14, .7), "brush": kind("#a7a9ab", 1, .30, grain=4, amount=.05)}
@@ -63,10 +67,10 @@ class Diodes(LitBench):
 
     def touch_keys(self, s, layout, full):
         """Round keys without any travel, on a bar of brushed metal."""
-        x, y, w, h, corner = (246, 486, 1108, 92, 46) if full else (12, 481, 552, 112, 28)
+        x, y, w, h, corner = (160, 486, 1280, 92, 46) if full else (12, 481, 552, 112, 28)
         s.box(x, y, w, h, 0, 18, "trim", corner, 5)
         s.box(x + 7, y + 7, w - 14, h - 14, 0, 20, "brush", corner - 7, 2)
-        for u, v in layout.lamps.values():
+        for u, v in (layout.lamps | layout.warnings).values():
             s.disc(u, v, layout.lamp_radius + 5, 0, 22, "trim", 2)
             s.disc(u, v, layout.lamp_radius + 2, 0, 23, "smoked", 1)
         left, top, wide, high = layout.gears
@@ -98,7 +102,7 @@ class Diodes(LitBench):
             count = 15 if name == "BatteryBar" else 16
             found += "".join(rect(*self.bar(layout, name, at), fill=theme["dark"], rx=2) for at in range(count))
             found += "".join(self.write(text, (left + share * (count * step - step * .38), middle + high / 2 + (14 if full else 11)), 14 if full else 12, theme["label"]) for share, text in zip((0, .5, 1), SCALES[name]))
-        units = {"PowerCounter": ("POWER", "kW"), "Battery": ("BATTERY", "%"), "RangeCounter": ("RANGE", "km"), "Odometer": ("TOTAL", "km"), "Outside": ("OUTSIDE", "\u00b0C"), "Clock": ("TIME", ""), "TripCounter": ("TRIP", "km")}
+        units = {"PowerCounter": ("power", "kW"), "Battery": ("battery", "%"), "RangeCounter": ("range", "km"), "Odometer": ("total", "km"), "Outside": ("outside", "\u00b0C"), "Clock": ("time", ""), "TripCounter": ("trip", "km")}
         for name, (text, unit) in units.items():
             if name not in layout.counters:
                 continue
@@ -112,7 +116,7 @@ class Diodes(LitBench):
             if unit and not small:
                 found += self.write(unit, (x + w + 4, y + h - size * .9), size, theme["label"], anchor="start")
         x, y, w, h = layout.counters["Speed"][1]
-        return found + self.write("KM/H", (x + w / 2, y + h + (19 if full else 14)), 16 if full else 13, theme["label"])
+        return found + self.write("km/h", (x + w / 2, y + h + (19 if full else 14)), 16 if full else 13, theme["label"])
 
     def number(self, sign, width, height, theme, face):
         return self.write(sign, (0, height * .03), height * .98, theme["sign_ink"], 600, 88) if face == "sign" else digit(sign, height * DIGIT, theme["main"], GHOST)
@@ -120,16 +124,21 @@ class Diodes(LitBench):
     def between(self, sign, kind_, width, height, theme):
         return dots(sign, height * DIGIT, theme["main"])
 
-    def too_fast(self, number, box):
+    def warned(self, number, box, colour):
         """Everything here is red, so a number that warns turns white."""
-        return f'<defs><filter id="white_light" x="-30%" y="-30%" width="160%" height="160%"><feFlood flood-color="{WHITE}"/><feComposite in2="SourceAlpha" operator="in"/></filter></defs><g filter="url(#white_light)">{number}</g>'
+        return inked(number, box, WHITE)
+
+    def lamp(self, name, radius, theme, on):
+        if on and name in ON_RED:
+            return shining(circle(0, 0, radius * .86, fill=RED)) + icon(name, (0, 0), radius * 1.15, WHITE, 3.6)
+        return super().lamp(name, radius, theme, on)
 
     def limit(self, width, height, theme, known):
         ring = circle(0, 0, width / 2 - 5, fill="none", stroke=theme["main"], stroke_width=round(width * .085, 1), opacity=1 if known else .22)
         return shining(ring) if known else ring
 
     def gear(self, letter, width, height, theme, chosen):
-        drawn = self.write(letter, (0, 1), height * .74, theme["main"] if chosen else theme["quiet"], 700, 100)
+        drawn = self.write(letter, (0, 1), height * .74, ORANGE if chosen else theme["quiet"], 700, 100)
         return shining(drawn) if chosen else drawn
 
     def gear_sign(self, text, width, height, theme, colour):
@@ -155,6 +164,9 @@ class Diodes(LitBench):
             boxes = [self.bar(layout, name, at) for at in range(15 if name == "BatteryBar" else 16)]
             pictures = [f"{name}_{box[2]}" for box in boxes]
             found[name] = Bars(list(zip(boxes, pictures)), {picture: rect(0, 0, *box[2:], fill=theme["main"], rx=2) for picture, box in zip(pictures, boxes)})
+            warns, count = {"BatteryBar": ("LowBatteryBar", 3), "TemperatureBar": ("FrostBar", 9)}.get(name, ("", 0))
+            if warns:
+                found[warns] = Bars([(box, f"white_{picture}") for box, picture in zip(boxes[:count], pictures)], {f"white_{picture}": rect(0, 0, *box[2:], fill=WHITE, rx=2) for picture, box in zip(pictures[:count], boxes)})
         x, y, w, h = layout.counters["Speed"][1]
         dot, step = (3.4, 17) if layout.name == "full" else (2.6, 13)
         across = round(w / step)
@@ -166,15 +178,16 @@ class Diodes(LitBench):
     def scene_for(self, layout, theme):
         full, k = layout.name == "full", layout.window[1] / 100
         places = door_places(*((62, 38) if full else (46 / k, 31 / k)))
-        size = 29 if full else 24 / k
+        size = 27 if full else 22 / k
+        wide, high = (56, 32) if full else (41 / k, 26 / k)
         signs = dict(zip(places, ("FL", "F", "FR", "RL", "T", "RR")))
         sign = lambda name, colour: self.write(signs[name], (places[name][0], places[name][1] + 1), size, colour, 700, 100)
         across = (lambda step: 20 + step * 27) if full else (lambda step: (step - 3) * 24 / k)
         dot = lambda step, colour: circle(round(across(step), 1), -4 if full else 0, 8.6 if full else 7.4 / k, fill=colour)
-        behind = "".join(dot(step, theme["dark"]) for step in range(STEPS)) + (self.label("GAP AHEAD", (-191, -47), theme["label"], 14).replace('text-anchor="middle"', 'text-anchor="start"') if full else self.label("GAP AHEAD", (0, -24 / k), theme["label"], 11.5 / k))
+        behind = "".join(dot(step, theme["dark"]) for step in range(STEPS)) + (self.label("gap ahead", (-191, -47), theme["label"], 14).replace('text-anchor="middle"', 'text-anchor="start"') if full else self.label("gap ahead", (0, -24 / k), theme["label"], 11.5 / k))
         wheel = WHEELS.sizes["value"]
         number = Number((-178, 0), wheel, lambda sign_: digit(sign_, wheel[1] * DIGIT, theme["main"], GHOST), True) if full else None
-        return Scene(self.shapes(theme), behind, "".join(sign(name, theme["quiet"]) for name in places), {name: shining(sign(name, WHITE)) for name in places}, [shining(dot(step, theme["main"])) for step in range(STEPS)], number=number,
+        return Scene(self.shapes(theme), behind, "".join(sign(name, theme["quiet"]) for name in places), {name: shining(rect(places[name][0] - wide / 2, places[name][1] - high / 2, wide, high, fill=RED, rx=high * .14)) + sign(name, WHITE) for name in places}, [shining(dot(step, theme["main"])) for step in range(STEPS)], number=number,
                      area=(-200, -58, 404, 98) if full else (-92 / k, -33 / k, 184 / k, 52 / k), doors_area=(-92, -40, 184, 80) if full else (-76 / k, -34 / k, 152 / k, 68 / k))
 
 

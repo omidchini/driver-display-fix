@@ -8,21 +8,21 @@ import sys
 
 from assembly import FULL, Wheels
 from drawing import SHADOW, arc, circle, kilowatts_at, light, linear, path, placed, point, radial, rect, scattered, ticks, written
-from drawn_look import Column, DrawnLook, Hand, Layout, two_rows
+from drawn_look import Bars, Column, DrawnLook, Hand, Layout, two_rows
 from forge import SHADE, Forge, Real, brighter, kind, shown, v2, with_shadow
 from moon import phase
 from round_window import Scene
+from too_fast import ICE_NUMBERS, warning_ink
 
 SERIF, SUN_INK = "Garamond", "#1f0a02"
 THEMES = {
-    "Day": dict(paper="#f4d5a4", ink="#2a2140", cut="#1d1206", cut_red="#7a1108", dial="#fbeecb", dial_ink="#22305c", soft="#5a6791", card="#fbe9bd", sky="#15234f", star="#ffeec2", line="#f0c66a", digit="#fff4d8", value="#22305c", accent="#b0301a", front="#22305c", shines=False),
-    "Night": dict(paper="#46548c", ink="#d9b765", cut="#ffdc94", cut_red="#ff7a50", dial="#24326c", dial_ink="#f0cd80", soft="#d9b765", card="#24326c", sky="#1e2850", star="#ffeec2", line="#d9a94e", digit="#ffe9b4", value="#ffe0a0", accent="#ff5a36", front="#f0cd80", shines=True),
+    "Day": dict(paper="#f4d5a4", ink="#2a2140", cut="#1d1206", dial="#fbeecb", dial_ink="#22305c", soft="#5a6791", card="#fbe9bd", sky="#15234f", star="#ffeec2", line="#f0c66a", digit="#fff4d8", value="#22305c", accent="#b0301a", hand="#22305c", track="#cdbf9a", front="#22305c", shines=False),
+    "Night": dict(paper="#46548c", ink="#d9b765", cut="#ffdc94", dial="#24326c", dial_ink="#f0cd80", soft="#d9b765", card="#24326c", sky="#1e2850", star="#ffeec2", line="#d9a94e", digit="#ffe9b4", value="#ffe0a0", accent="#ff5a36", hand="#ffe9b4", track="#1a2450", front="#f0cd80", shines=True),
 }
 SPEED, POWER, BATTERY = (-135, 270), 118, (-120, 240)
 MOST_SPEED, MOST_POWER = 240, 80
 PHASES = 21
-MOON = .50
-WHEELS = Wheels("atlas", {"speed": (84, 140), "panel_speed": (55, 94), "total": (19, 40), "small": (17, 36), "clock": (21, 44), "limit": (19, 40), "panel_limit": (14, 30), "panel": (13, 28), "tiny": (11, 24)},
+WHEELS = Wheels("atlas", {"speed": (84, 140), "panel_speed": (55, 94), "total": (19, 40), "small": (17, 36), "clock": (21, 44), "limit": (19, 40), "panel_limit": (16, 34), "panel": (13, 28)},
                 {"Odometer": {6: "tenth"}, "TripCounter": {4: "tenth"}, "Speed": dict.fromkeys(range(3), "sky"), "Battery": dict.fromkeys(range(3), "sky"), "SpeedLimit": dict.fromkeys(range(3), "sky"), "PowerCounter": dict.fromkeys(range(3), "sun")}, {"Clock": (2, "colon", .5), "Odometer": (6, "dot", .45), "TripCounter": (4, "dot", .45)}, fades=True)
 
 RING, SUN_DIAL, MOON_DIAL = ((800, 298), 254), ((246, 218), 172), ((1354, 218), 172)
@@ -118,7 +118,7 @@ def materials(size, theme):
     return {"chart": kind(theme["paper"], 0, .86, painted=True, worn=aged(size, night)), "table": kind("#2a1509", 0, .40, .35, more="float g=noise(vec2(p.x*.012+cloud(p.xy*.01)*2.,p.y*.55)); m.colour*=.45+.9*g;"),
             "worked brass": kind("#e0b56a", 1, .27, grain=1, amount=.10, painted=True, more=ENGRAVED), "cast": kind("#cf9f58", 1, .33, more=ENGRAVED), "enamel sky": kind(theme["sky"], 0, .30, .55, painted=True, more="m.colour*=.75+.6*cloud(p.xy*.02);"),
             "ivory": kind(theme["dial"], 0, .34, .35, painted=True, more="m.colour*=.90+.18*cloud(p.xy*.03);"), "card": kind(theme["card"], 0, .70, painted=True, more="m.colour*=.84+.28*cloud(p.xy*.05);"),
-            "sun": kind("#f0a834", .55 if not night else .1, .34, .35, painted=True, more="m.shine=vec3(.34,.13,.015);" if night else ""), "pointer": kind(theme["accent"], 0, .26, .8, more=f"m.shine=m.colour*{.55 if night else 0:.2f};"), "gold": kind("#e2b04e", 1, .24)}
+            "sun": kind("#f0a834", .55 if not night else .1, .34, .35, painted=True, more="m.shine=vec3(.34,.13,.015);" if night else ""), "pointer": kind(theme["hand"], 0, .26, .8, more=f"m.shine=m.colour*{.55 if night else 0:.2f};"), "gold": kind("#e2b04e", 1, .24)}
 
 
 def sun(s, x, y, size, high, rays=18, longest=1.67):
@@ -148,8 +148,8 @@ def scale_of_speed(dial, theme):
     drawn = ticks(middle, radius * 1.015, radius * .975, [on_speed(value) for value in range(0, 241, 5)], 1.3, theme["cut"]) + ticks(middle, radius * 1.015, radius * .958, [on_speed(value) for value in range(0, 241, 10)], 2, theme["cut"]) + ticks(middle, radius * 1.015, radius * .945, [on_speed(value) for value in range(0, 241, 20)], 3, theme["cut"])
     for value in range(0, 241, 20):
         angle = on_speed(value)
-        drawn += type_(value, point(middle, radius * .888, angle), radius * .098, theme["cut_red"] if value > 130 else theme["cut"], turned=angle + (180 if abs(angle) > 100 else 0))
-    return drawn + arc(middle, radius * 1.018, on_speed(130), on_speed(240), radius * .012, theme["cut_red"])
+        drawn += type_(value, point(middle, radius * .888, angle), radius * .098, theme["cut"], turned=angle + (180 if abs(angle) > 100 else 0))
+    return drawn
 
 
 def globe(middle, inner, theme):
@@ -164,7 +164,7 @@ def scale_of_power(dial, theme):
     middle, ink = (x, y), theme["dial_ink"]
     drawn = "".join(circle(x, y, radius * share, fill="none", stroke=ink) for share in (.80, .77))
     drawn += ticks(middle, radius * .94, radius * .89, [on_power(value) for value in range(-80, 81, 4 if radius > 100 else 10)], 1.1, ink) + ticks(middle, radius * .94, radius * .86, [on_power(value) for value in range(-80, 81, 20)], 2.4, ink)
-    drawn += arc(middle, radius * .965, on_power(-80), on_power(-1), radius * .028, "#2f8a58") + arc(middle, radius * .965, on_power(1), on_power(80), radius * .028, "#d98a1c")
+    drawn += arc(middle, radius * .965, on_power(-80), on_power(80), radius * .03, theme["track"])
     drawn += "".join(type_(kilowatts_at(value), point(middle, radius * .655, on_power(value)), radius * .13, ink) for value in range(-80, 81, 40)) if radius > 100 else ""
     return drawn + (type_("POWER", (x, y + radius * .86), radius * .10, ink, 2) if radius > 100 else "")
 
@@ -174,10 +174,23 @@ def sun_of(radius):
     return radius * (.24 if radius > 100 else .34)
 
 
+def large_moon(dial):
+    """Its place and radius. On a small dial it leaves the number more room."""
+    (x, y), radius = dial
+    small, high = (.50, .06) if radius > 100 else (.38, .17)
+    return x, y - radius * high, radius * small
+
+
+def orbit(radius):
+    """The way of the small moons and their size, as shares of the radius."""
+    return (.775, .088) if radius > 100 else (.73, .088)
+
+
 def small_moons(dial):
     """The way of the moon from new to full."""
     (x, y), radius = dial
-    return "".join(moon(*point((x, y), radius * .80, on_battery(step / 8)), radius * .092, step / 8) for step in range(9))
+    way, size = orbit(radius)
+    return "".join(moon(*point((x, y), radius * way, on_battery(step / 8)), radius * size, step / 8) for step in range(9))
 
 
 TAIL_COLOURS = {False: "#1b2a5e", True: "#ff9a1e"}
@@ -226,14 +239,16 @@ class Atlas(Real, DrawnLook):
     room_for_light = 7
     full = Layout("full", FULL, WHEELS.places(Speed=((800, 300), "speed"), PowerCounter=(SUN_DIAL[0], "small"), Battery=((1354, 338), "small"), Odometer=((310, 467), "total"), TripCounter=((310, 548), "small"),
                                               Clock=((1290, 467), "clock"), RangeCounter=((1290, 548), "total"), Outside=((1108, 80), "small"), SpeedLimit=((800, 173), "limit")),
-                  {"low": (432, 470), "side": (486, 470), "high": (432, 526), "fog": (486, 526), "hold": (1114, 470), "wheel": (1168, 470), "belt": (1114, 526), "brake": (1168, 526)}, 19, {"left": (566, 540), "right": (1034, 540)}, 22,
+                  {"low": (432, 442), "side": (484, 442), "high": (432, 492), "fog": (484, 492), "hold": (1116, 442), "wheel": (1168, 442), "belt": (1116, 492), "brake": (1168, 492)}, 18, {"left": (558, 538), "right": (1042, 538)}, 27,
                   (752, 124, 96, 96), (684, 410, 58, 72), ((1462, 498), 78), (138, 498),
-                  {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), (RING[0], SPEED[0])), "PowerNeedle": (SUN_DIAL[0], -POWER), "BatteryNeedle": (MOON_DIAL[0], BATTERY[0])})
-    panel = Layout("panel", (576, 600), WHEELS.places(Speed=((288, 200), "panel_speed"), PowerCounter=(PANEL_SUN_DIAL[0], "tiny"), Battery=((478, 506), "tiny"), TripCounter=((288, 427), "panel"),
-                                                      RangeCounter=((478, 569), "panel"), Outside=((98, 569), "panel"), SpeedLimit=((288, 114), "panel_limit")),
-                   two_rows(288, 480, 46, 50), 16,
-                   {"left": (38, 150), "right": (538, 150)}, 16, (254, 80, 68, 68), (212, 274, 38, 48), ((512, 64), 50), (64, 64),
-                   {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), (PANEL_RING[0], SPEED[0])), "PowerNeedle": (PANEL_SUN_DIAL[0], -POWER), "BatteryNeedle": (PANEL_MOON_DIAL[0], BATTERY[0])})
+                  {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), (RING[0], SPEED[0])), "PowerNeedle": (SUN_DIAL[0], -POWER), "BatteryNeedle": (MOON_DIAL[0], BATTERY[0])},
+                  warnings={"snow": (432, 542), "battery": (484, 542), "cup": (1116, 542), "tire": (1168, 542)}, warning_radius=18)
+    panel = Layout("panel", (576, 600), WHEELS.places(Speed=((288, 200), "panel_speed"), PowerCounter=(PANEL_SUN_DIAL[0], "panel"), Battery=((478, 506), "small"), TripCounter=((288, 427), "panel"),
+                                                      RangeCounter=((478, 569), "panel"), Outside=((98, 569), "panel"), SpeedLimit=((288, 115), "panel_limit")),
+                   two_rows(288, 468, 46, 42), 14,
+                   {"left": (54, 152), "right": (522, 152)}, 22, (250, 76, 76, 76), (212, 274, 38, 48), ((512, 64), 50), (64, 64),
+                   {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), (PANEL_RING[0], SPEED[0])), "PowerNeedle": (PANEL_SUN_DIAL[0], -POWER), "BatteryNeedle": (PANEL_MOON_DIAL[0], BATTERY[0])},
+                   warnings={"snow": (219, 552), "battery": (265, 552), "cup": (311, 552), "tire": (357, 552)}, warning_radius=14)
     instruments = {"full": (RING, SUN_DIAL, MOON_DIAL, FULL_CARDS), "panel": (PANEL_RING, PANEL_SUN_DIAL, PANEL_MOON_DIAL, PANEL_CARDS)}
 
     def shapes(self, theme):
@@ -252,7 +267,7 @@ class Atlas(Real, DrawnLook):
         s.folds, shines = folded(layout.size), dict(shines=night)
         s.board("table")
         s.add(f"max(HI(q),ext(box(q-{v2(width / 2, height / 2)},{v2(width / 2 - 9, height / 2 - 9)},3.)+cloud(q*.06)*5.+noise(q*.4)*1.2,p.z-FOLD(q),-4.,3.,.7)*.8)", "chart")
-        apart = "".join(circle(*at, r, fill="#000") for at, r in ((speed[0], speed[1] * 1.04), power, battery, (layout.window[0], layout.window[1]), (layout.doors, layout.window[1]), *((at, r) for places, r in ((layout.lamps, layout.lamp_radius), (layout.turns, layout.turn_radius)) for at in places.values())))
+        apart = "".join(circle(*at, r, fill="#000") for at, r in ((speed[0], speed[1] * 1.04), *((at, r * 1.08) for at, r in (power, battery, layout.window, (layout.doors, layout.window[1]))), *((at, r) for places, r in layout.lamp_groups() for at in places.values())))
         printed = f'<mask id="apart">{rect(0, 0, width, height, fill="#fff")}{apart}</mask><g mask="url(#apart)">{net(layout.size, theme, speed[0])}</g>'
         s.print(printed)
         if night:
@@ -270,7 +285,7 @@ class Atlas(Real, DrawnLook):
         s.print(scale_of_power(power, theme), **shines)
         sun(s, *power[0], sun_of(power[1]), high)
         (x, y), radius = battery
-        s.print(placed(scattered(2 * radius, 2 * radius, round(radius * .6), theme["star"], 7, lambda left, top: math.hypot(left - radius, top - radius) < radius * .95), x - radius, y - radius) + arc((x, y), radius * .80, on_battery(0), on_battery(1), 1.2, theme["line"], 'opacity=".7"')
+        s.print(placed(scattered(2 * radius, 2 * radius, round(radius * .6), theme["star"], 7, lambda left, top: math.hypot(left - radius, top - radius) < radius * .95 and not (abs(left - radius) < radius * .45 and top > radius * 1.4)), x - radius, y - radius) + arc((x, y), radius * orbit(radius)[0], on_battery(0), on_battery(1), 1.2, theme["line"], 'opacity=".7"')
                 + (type_("BATTERY %", (x, y + radius * .89), radius * .09, theme["line"], 1.5) if full else ""), **shines)
         for name, (x, y, wide, tall) in cards.items():
             edge = 5 if full else 3.5
@@ -281,7 +296,7 @@ class Atlas(Real, DrawnLook):
             s.print(type_(name, (x, y - tall * .27), max(10, tall * .165), theme["soft"], 1.6), **shines)
         for at in (layout.window[0], layout.doors):
             bezel(s, (at, layout.window[1]), 7 if full else 5, 15 if full else 10, "enamel sky")
-        for places, r in ((layout.lamps, layout.lamp_radius), (layout.turns, layout.turn_radius)):
+        for places, r in layout.lamp_groups():
             for at in places.values():
                 s.well(*at, r - 1, "worked brass", 10, 4.5 if full else 3.5)
                 s.print(circle(*at, r, fill="#0d1022"))
@@ -332,13 +347,32 @@ class Atlas(Real, DrawnLook):
         return {"SpeedNeedle": Hand(circle(0, away, side, fill="url(#halo)") + placed(self.cast_sun(f"speed-{layout.name}", size, theme), 0, away), side, above, 2),
                 "LimitStop": Hand(collar + moon(0, away, size * 1.05, .12), side, above, 2), "LitStop": Hand(eclipse(-away, size), side, above, 2),
                 "PowerNeedle": self.pointer(f"power-{layout.name}", [(-power * .024, -start), (-power * .010, -power * .86), (power * .010, -power * .86), (power * .024, -start)], theme, round(power * .05) + 4, round(power * .88), 2),
-                "BatteryNeedle": self.pointer(f"battery-{layout.name}", [(0, -battery * .885), (-battery * .055, -battery * .985), (battery * .055, -battery * .985)], theme, round(battery * .07) + 3, round(battery), 2)}
+                "BatteryNeedle": self.wandering_star(battery)}
+
+    def wandering_star(self, radius):
+        """It follows the small moons from new to full."""
+        size = radius * (.075 if radius > 100 else .10)
+        away, side = -radius * (.935 if radius > 100 else .91), round(size) + 4
+        return Hand(circle(0, away, side - 1, fill="url(#halo)") + placed(star(0, 0, size, "url(#gold)"), 0, away, 1, extra='stroke="#3a2406" stroke-width=".7"'), side, round(-away) + side, 2)
+
+    def bars(self, layout, theme):
+        """The moon turns red when the battery is almost empty."""
+        _, power, battery, _ = self.instruments[layout.name]
+        x, y, r = large_moon(battery)
+        half = round(r) + 2
+        left, top = round(x) - half, round(y) - half
+        red = f'<g style="isolation:isolate">{moon(x - left, y - top, r, 1)}{circle(x - left, y - top, r, fill="#ff5a2c", style="mix-blend-mode:multiply")}</g>' + '<defs><radialGradient id="eclipsed"><stop offset="0" stop-color="#ff4a1c" stop-opacity=".22"/><stop offset=".7" stop-color="#c81e08" stop-opacity=".30"/><stop offset="1" stop-color="#5a0a02" stop-opacity=".62"/></radialGradient></defs>' + circle(x - left, y - top, r, fill="url(#eclipsed)")
+        return {"LowBatteryBar": Bars([((left, top, 2 * half, 2 * half), "eclipsed")], {"eclipsed": red})}
+
+    def warned(self, number, box, colour):
+        """Only the temperature stands on a card. By day that is light, and a glow would wash the number out."""
+        return warning_ink(number, box, colour) if colour == ICE_NUMBERS and THEMES["Day"]["value"] in number else super().warned(number, box, colour)
 
     def columns(self, layout, theme):
-        (x, y), radius = self.instruments[layout.name][2]
-        half = round(radius * MOON) + 4
+        x, y, radius = large_moon(self.instruments[layout.name][2])
+        half = round(radius) + 4
         drawn = "".join(moon(half, half + 2 * half * step, half - 3, step / (PHASES - 1)) for step in range(PHASES))
-        return {"BatteryPictures": Column((x - half, round(y - radius * .06) - half, 2 * half, 2 * half), 2 * half * PHASES, drawn)}
+        return {"BatteryPictures": Column((x - half, round(y) - half, 2 * half, 2 * half), 2 * half * PHASES, drawn)}
 
     def enamelled(self, name, theme, wires, enamel, lit, more=lambda s: None):
         """A round window like old jewellery: gold wires on blue enamel, and coloured enamel between them that a lamp shines through."""

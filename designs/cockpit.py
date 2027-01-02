@@ -10,7 +10,7 @@ from forge import Forge, Real, SHADE, brighter, hand, kind, medal, shown, v2, wi
 from looks import Look
 from scenes import RADAR_GREEN, cockpit
 from scope import beam, echo, glass_of, noise, own_ship
-from too_fast import RED_NUMBERS
+from too_fast import in_a_bright_window
 from vintage_pictures import AMBER, BLUE, point, svg
 
 
@@ -24,7 +24,7 @@ def title(written, at, size, theme):
 
 
 LOOK, OWN = Look("cockpit", {"Saira": pathlib.Path(__file__).resolve().parent.parent / "fonts/saira.ttf"}), "cockpit"
-WHEELS = Wheels(OWN, {"tiny": (14, 21), "small": (18, 26), "medium": (22, 34), "limit": (16, 24), "panel": (28, 44), "large": (34, 54)}, faces={"Odometer": {6: "white"}, "TripCounter": {4: "white"}},
+WHEELS = Wheels(OWN, {"tiny": (14, 21), "small": (18, 26), "medium": (22, 34), "limit": (20, 31), "range": (28, 42), "panel_speed": (33, 52), "large": (34, 54), "speed": (40, 62)}, faces={"Odometer": {6: "white"}, "TripCounter": {4: "white"}},
                 between={"Clock": (2, "colon", .42)})
 SPEED, BATTERY, OUTSIDE = (1.1, -132), (2.6, -130), (2.35, -23.5)
 COLDEST, WARMEST = -40, 60
@@ -47,22 +47,25 @@ def on_dial(dial, low):
 
 
 CLOCK, FULL_HORIZON, PANEL_HORIZON = ((108, 140), 82), ((800, 190), 126), ((490, 431), 70)
-FULL_COUNTERS = WHEELS.places(Speed=(on_dial(FULL_DIALS["speed"], .45), "large"), Battery=(on_dial(FULL_DIALS["battery"], .50), "large"), RangeCounter=(on_dial(FULL_DIALS["battery"], .83), "small"),
+FULL_COUNTERS = WHEELS.places(Speed=(on_dial(FULL_DIALS["speed"], .45), "speed"), Battery=(on_dial(FULL_DIALS["battery"], .42), "large"), RangeCounter=(on_dial(FULL_DIALS["battery"], .775), "range"),
                               PowerCounter=(on_dial(FULL_HORIZON, .66), "small"), Clock=((108, 266), "small"), Outside=(on_dial(FULL_DIALS["outside"], .46), "tiny"),
-                              TripCounter=((1492, 262), "medium"), Odometer=((1492, 354), "medium"), SpeedLimit=((432, 421), "small"))
-LAMP_ORDER = "low", "side", "high", "fog", "hold", "wheel", "belt"
+                              TripCounter=((1492, 262), "medium"), Odometer=((1492, 354), "medium"), SpeedLimit=((432, 419), "limit"))
+LAMP_ORDER = "low", "side", "high", "fog", "hold", "wheel", "belt", "brake"
+WARNINGS = "snow", "battery", "cup", "tire"
 
 
-def lamp_places(room, size):
+def lamp_places(room):
+    """Three rows of four windows, the warnings in the lowest: the lamps, and the warnings."""
     left, top, width, height = room
-    return {name: (round(left + 8 + (at % 4 + .5) * (width - 16) / 4), round(top + 8 + (at // 4 + .5) * (height - 14) / 2)) for at, name in enumerate((*LAMP_ORDER, "brake"))}
+    places = {name: (round(left + 8 + (at % 4 + .5) * (width - 16) / 4), round(top + 7 + (at // 4 + .5) * (height - 14) / 3)) for at, name in enumerate(LAMP_ORDER + WARNINGS)}
+    return [{name: places[name] for name in names} for names in (LAMP_ORDER, WARNINGS)]
 
 
-FULL_ROOM, PANEL_ROOM = (676, 362, 248, 82), (181, 458, 214, 80)
+FULL_ROOM, PANEL_ROOM = (676, 352, 248, 119), (181, 441, 214, 98)
 LAMP, TURN, GEAR = (56, 32), 38, {"full": (58, 40), "panel": (40, 36)}
-FULL_LAMPS, PANEL_LAMPS = lamp_places(FULL_ROOM, LAMP), lamp_places(PANEL_ROOM, LAMP)
-FULL_TURNS, PANEL_TURNS = {"left": (680, 38), "right": (920, 38)}, {"left": (120, 27), "right": (456, 27)}
-FULL_GEARS, PANEL_GEARS = (684, 472), (208, 403)
+(FULL_LAMPS, FULL_WARNINGS), (PANEL_LAMPS, PANEL_WARNINGS) = lamp_places(FULL_ROOM), lamp_places(PANEL_ROOM)
+FULL_TURNS, PANEL_TURNS = {"left": (686, 38), "right": (914, 38)}, {"left": (120, 27), "right": (456, 27)}
+FULL_GEARS, PANEL_GEARS = (684, 492), (208, 393)
 FULL_WINDOW, PANEL_WINDOW, FULL_DOORS, PANEL_DOORS = ((1492, 484), 74), ((526, 56), 38), (1492, 118), (50, 56)
 
 
@@ -70,8 +73,8 @@ def on(scale, value):
     return scale[0] * value + scale[1]
 
 
-PANEL_COUNTERS = WHEELS.places(Speed=(on_dial(PANEL_DIALS["speed"], .42), "panel"), TripCounter=((324, 566), "small"), Battery=(on_dial(PANEL_DIALS["battery"], .50), "small"),
-                               PowerCounter=(on_dial(PANEL_HORIZON, .64), "tiny"), RangeCounter=((86, 558), "small"), Outside=((490, 558), "small"), SpeedLimit=((288, 314), "limit"))
+PANEL_COUNTERS = WHEELS.places(Speed=(on_dial(PANEL_DIALS["speed"], .42), "panel_speed"), TripCounter=((324, 568), "small"), Battery=(on_dial(PANEL_DIALS["battery"], .50), "small"),
+                               PowerCounter=(on_dial(PANEL_HORIZON, .64), "tiny"), RangeCounter=((86, 558), "small"), Outside=((490, 558), "small"), SpeedLimit=((288, 318), "limit"))
 NIGHT = brighter(dict(light1="-.45,-.72,.62", size1=".50,.16", colour1="2.9,.42,.25", light2=".94,-.05,.55", size2=".09,.6", colour2="1.5,.30,.19", room=".016,.006,.004", ceiling=".16,.045,.028", eye="900."), 2.5)
 DAY = dict(light1="-.45,-.72,.62", size1=".50,.16", colour1="7.4,7.2,6.8", light2=".94,-.05,.55", size2=".09,.6", colour2="3.0,3.3,3.8", room=".055,.06,.066", ceiling=".60,.62,.64", eye="900.")
 
@@ -102,9 +105,9 @@ def scale(dial, angles, theme, fine, numbers, size, bands, reach=.67):
     return lit(theme, marks) + "".join(arc(centre, radius * .97, on(angles, first), on(angles, last), max(3.5, radius * .035), colour) for first, last, colour in bands)
 
 
-PANEL_LAMP = (48, 30)
+PANEL_LAMP = (48, 25)
 GREEN, RED = "#48d27c", "#e2321f"
-COLOURS = {"low": GREEN, "side": GREEN, "high": BLUE, "fog": AMBER, "hold": GREEN, "wheel": BLUE, "belt": RED}
+COLOURS = {"low": GREEN, "side": GREEN, "high": BLUE, "fog": AMBER, "hold": GREEN, "wheel": BLUE, "belt": RED, "snow": "#4fb4ff", "battery": RED, "cup": AMBER, "tire": AMBER}
 
 
 def roundness(width, height):
@@ -149,10 +152,10 @@ class Cockpit(Real, DrawnLook):
     name, title, fonts, wheels, dials, passes = "cockpit", "COCKPIT", {"Saira": "saira.ttf"}, WHEELS, DIALS, 120
     themes = {mode: theme | {"shines": theme["glow"]} for mode, theme in THEMES.items()}
     places = {name: (dials["speed"], dials["battery"], dials.get("outside")) for name, dials in (("full", FULL_DIALS), ("panel", PANEL_DIALS))}
-    full = Layout("full", FULL, FULL_COUNTERS, FULL_LAMPS, 16, FULL_TURNS, 19, (), (*FULL_GEARS, *GEAR["full"]), FULL_WINDOW, FULL_DOORS,
-                  {"TemperatureNeedle": (FULL_DIALS["outside"][0], on(OUTSIDE, COLDEST)), "BatteryNeedle": (FULL_DIALS["battery"][0], BATTERY[1]), "HourHand": (CLOCK[0], 0), "MinuteHand": (CLOCK[0], 0), **dict.fromkeys(("LimitStop", "LitStop", "SpeedNeedle"), (FULL_DIALS["speed"][0], SPEED[1]))})
-    panel = Layout("panel", PANEL, PANEL_COUNTERS, PANEL_LAMPS, 15, {"left": (32, 146), "right": (544, 146)}, 19, (), (*PANEL_GEARS, *GEAR["panel"]), ((519, 58), 48), (57, 58),
-                   {"BatteryNeedle": (PANEL_DIALS["battery"][0], BATTERY[1]), **dict.fromkeys(("LimitStop", "LitStop", "SpeedNeedle"), (PANEL_DIALS["speed"][0], SPEED[1]))})
+    full = Layout("full", FULL, FULL_COUNTERS, FULL_LAMPS, 16, FULL_TURNS, 27, (), (*FULL_GEARS, *GEAR["full"]), FULL_WINDOW, FULL_DOORS,
+                  {"TemperatureNeedle": (FULL_DIALS["outside"][0], on(OUTSIDE, COLDEST)), "BatteryNeedle": (FULL_DIALS["battery"][0], BATTERY[1]), "HourHand": (CLOCK[0], 0), "MinuteHand": (CLOCK[0], 0), **dict.fromkeys(("LimitStop", "LitStop", "SpeedNeedle"), (FULL_DIALS["speed"][0], SPEED[1]))}, warnings=FULL_WARNINGS)
+    panel = Layout("panel", PANEL, PANEL_COUNTERS, PANEL_LAMPS, 15, {"left": (42, 148), "right": (534, 148)}, 27, (), (*PANEL_GEARS, *GEAR["panel"]), ((519, 58), 48), (57, 58),
+                   {"BatteryNeedle": (PANEL_DIALS["battery"][0], BATTERY[1]), **dict.fromkeys(("LimitStop", "LitStop", "SpeedNeedle"), (PANEL_DIALS["speed"][0], SPEED[1]))}, warnings=PANEL_WARNINGS)
 
     def light(self, theme):
         return NIGHT if theme["shines"] else DAY
@@ -200,12 +203,12 @@ class Cockpit(Real, DrawnLook):
         (x, y), r = speed
         face(speed, SPEED, range(0, 241, 5), range(0, 241, 20), r / 6, ((0, 130, theme["fine"]), (130, 200, "#e9b22f"), (200, 240, theme["ring"])))
         title("KM/H", (x, y - r * .32), r * .09)
-        title("MAX", (x, 449 if full else 338), 12.5 if full else 11)
+        title("MAX", (x, 447 if full else 345), 12.5 if full else 11)
         (x, y), r = battery
-        face(battery, BATTERY, range(0, 101, 2 if full else 10), range(0, 101, 20) if full else (20, 50, 80), 33 if full else 17, ((0, 10, theme["ring"]), (10, 20, "#e9b22f"), (20, 80, theme["fine"])), .67 if full else .60)
+        face(battery, BATTERY, range(0, 101, 2 if full else 10), range(0, 101, 20) if full else (20, 50, 80), 33 if full else 17, ((0, 15, theme["ring"]), (15, 25, "#e9b22f"), (25, 100, theme["fine"])), .67 if full else .60)
         title("BATTERY %" if full else "BATTERY", (x, y + r * (-.32 if full else .84)), 18 if full else 9.5)
         if full:
-            title("RANGE KM", (x, y + r * .705), 13)
+            title("RANGE KM", (x, y + r * .613), 12)
             (x, y), r = outside
             face(outside, OUTSIDE, range(COLDEST, WARMEST + 1, 5), range(COLDEST, WARMEST + 1, 20), 18, ((COLDEST, 3, theme["cold"]),), .58)
             title("OUTSIDE °C", (x, y + r * .755), 10)
@@ -214,11 +217,11 @@ class Cockpit(Real, DrawnLook):
         (x, y), r = horizon_dial
         title("POWER", (x, y - r * .885), max(8, r * .092))
         for name, (_, (x, y, w, h)) in layout.counters.items():
-            if name == "LitSpeed":
+            if name.startswith("Lit"):
                 continue
             standing = not any(math.dist((x + w / 2, y + h / 2), c) < r for c, r in (speed, battery, horizon_dial) + ((outside,) if full else ()))
             s.slot((x - 1, y - 1, w + 2, h + 2), "dark steel", 4 if full else 3, 5 if standing else -4, 2.5, "drum", 5)
-        for text, (x, y), size in ((("TRIP KM", (1492, 226), 13), ("TOTAL KM", (1492, 318), 13)) if full else (("TRIP KM", (234, 566), 10), ("RANGE KM", (86, 533), 10), ("OUTSIDE °C", (490, 533), 10))):
+        for text, (x, y), size in ((("TRIP KM", (1492, 226), 13), ("TOTAL KM", (1492, 318), 13)) if full else (("TRIP KM", (234, 568), 10), ("RANGE KM", (86, 533), 10), ("OUTSIDE °C", (490, 533), 10))):
             w = len(text) * size * .62 + 18
             s.plate((x - w / 2, y - size * .8, w, size * 1.6), "placard", None, 4, (), 2.5)
             s.print(type_(text, (x, y + 1), size, ink, 600, 90, 1.4), **lit)
@@ -226,14 +229,15 @@ class Cockpit(Real, DrawnLook):
         s.parts.append(("lamps", "box", (x, y, w, h)))
         s.box(x, y, w, h, -4, 10, "housing", 7, 2.5)
         lw, lh = LAMP if full else PANEL_LAMP
-        for lx, ly in layout.lamps.values():
+        for lx, ly in (layout.lamps | layout.warnings).values():
             s.windows.append((lx - lw / 2, ly - lh / 2, lw, lh, 0))
             s.box(lx - lw / 2 - 1.5, ly - lh / 2 - 1.5, lw + 3, lh + 3, 0, 12, "satin", 4, 1)
             s.box(lx - lw / 2 + 1, ly - lh / 2 + 1, lw - 2, lh - 2, 0, 13.5, "glass", 3, 1.6)
         x, y, step, tall = layout.gears
         s.slot((x, y, 4 * step, tall), "housing", 7, 10, 3, "glass", 8)
         for lx, ly in layout.turns.values():
-            s.well(lx, ly, 15, "dark steel", 9, 5)
+            s.well(lx, ly, 22, "dark steel", 9, 5)
+            s.print(circle(lx, ly, 23, fill="#0b0c0d"))
         return s
 
     stop_lies_low = True
@@ -247,7 +251,7 @@ class Cockpit(Real, DrawnLook):
             return Real.lamp(self, name, radius * .82, theme, on)
         w, h = LAMP if radius == 16 else PANEL_LAMP
         colour, known = COLOURS.get(name, RED), name in COLOURS
-        tint = "#120a05" if on and colour in (AMBER, GREEN) else "#fff" if on else theme["dark"]
+        tint = "#120a05" if on and colour != RED and colour != BLUE else "#fff" if on else theme["dark"]
         mark = icon(name, (0, 0), h * .94, tint, 3.4) if known else type_("BRAKE", (0, 1), h * .45, tint, 700, 85, 1)
         if not on:
             return mark
@@ -260,7 +264,7 @@ class Cockpit(Real, DrawnLook):
         return shining(rect(3 - width / 2, 1 - height / 2, width - 6, height - 2, rx=3, fill=theme["tip"])) + type_(letter, (0, 1), height * .78, "#120a05", 750, 90)
 
     def paint_of(self, theme, face):
-        return {"": (theme["wheel"], theme["ink"]), RED_NUMBERS: ("#ff4a30", "#160302")}.get(face, (theme["ink"], "#0b0b0b"))
+        return (theme["ink"], "#0b0b0b") if face else (theme["wheel"], theme["ink"])
 
     def wheel(self, width, height, theme, face):
         return rect(0, 0, width, height, fill="#000") + rect(.7, 0, width - 1.4, height, fill=self.paint_of(theme, face)[0])
@@ -270,6 +274,9 @@ class Cockpit(Real, DrawnLook):
 
     def between(self, sign, kind, width, height, theme):
         return type_(sign, (0, 0), height * .80, theme["ink"], 600, 80)
+
+    def warned(self, number, box, colour):
+        return in_a_bright_window(number, box, colour)
 
     def roundness(self, width, height):
         return roundness(width, height)
@@ -332,7 +339,7 @@ class Cockpit(Real, DrawnLook):
             (x, y), (w, h) = FLAGS[door], FLAG
             stripes = "".join(path(f"M{x - w + at * 12} {y + h / 2}l{h} {-h}h6l{-h} {h}Z", fill="#d8281a") for at in range(8))
             return f'<clipPath id="flag_{door}">{rect(x - w / 2, y - h / 2, w, h, rx=2)}</clipPath><g clip-path="url(#flag_{door})">{rect(x - w / 2, y - h / 2, w, h, fill="#f4ead6")}{stripes}{rect(x - w / 2, y - h / 2, w, 5, fill="#000", opacity=.45)}</g>'
-        return dataclasses.replace(found, shapes=self.shapes(theme), behind=behind, car=car, doors={door: flag(door) for door in found.doors}, marks=[], echoes=[self.echo(theme, step) for step in range(1, 8)], strips={}, beam=beam(green, "#e4ffee"))
+        return dataclasses.replace(found, shapes=self.shapes(theme), behind=behind, car=car, doors={door: flag(door) for door in found.doors}, marks=[], echoes=[self.echo(theme, step) for step in range(1, 8)], strips={}, beam=beam(green, "#4fae74"))
 
 
 if __name__ == "__main__":

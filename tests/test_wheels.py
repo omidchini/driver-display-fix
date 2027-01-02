@@ -12,7 +12,7 @@ LIT_SPEED, LIT_SPEED_WINDOW = 50601, 110121
 FADING = 100
 LIBRARY = test_extras.ROOT / "build" / "wheels.dll"
 HEIGHT = 40
-CELLS = {CLOCK: 4, CLOCK + 2: 7, OUTSIDE: 2, POWER: 2}
+CELLS = {CLOCK: 4, CLOCK + 2: 7, OUTSIDE: 2, POWER: 2, test_extras.LIT_OUTSIDE[0]: 2, test_extras.LIT_POWER[0]: 2}
 TICK = 0.02
 
 

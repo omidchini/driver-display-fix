@@ -87,11 +87,11 @@ def hatch_plate(light, night):
     def draw(s, opened):
         s.board("sea steel", "cells(q*.02)*2.+cloud(q*.2)*.8")
         s.box(111, 166, 178, 106, 0, 8, "white enamel", 6, 2)
-        s.print(rect(107, 162, 186, 114, fill="#e9e3d0" if not night else "#c23a26"))
-        text(s, "HATCHES", 200, 208, 34, "#a8180f" if not night else "#2a0503")
-        text(s, "SHUT TO DIVE", 200, 245, 19.5, "#1b1b1b" if not night else "#2a0503")
+        s.print(rect(107, 162, 186, 114, fill="#e9e3d0" if not night else "#2a0c08"))
+        text(s, "HATCHES", 200, 208, 34, "#a8180f" if not night else "#c23a26")
+        text(s, "SHUT TO DIVE", 200, 245, 19.5, "#1b1b1b" if not night else "#c23a26")
         if night:
-            s.glow = rect(107, 162, 186, 114, fill="#8a2416") + type_("HATCHES", (200, 208), 34, "#1c0302", 700, 100, 1) + type_("SHUT TO DIVE", (200, 245), 19.5, "#1c0302", 700, 100, 1)
+            s.glow = rect(107, 162, 186, 114, fill="#200906") + type_("HATCHES", (200, 208), 34, "#b8361f", 700, 100, 1) + type_("SHUT TO DIVE", (200, 245), 19.5, "#b8361f", 700, 100, 1)
         for x, y in ((121, 176), (279, 176), (121, 262), (279, 262)):
             s.screw(x, y, 5, 8, "steel", x)
     return windows("hatches", light, night, draw, {})[0]

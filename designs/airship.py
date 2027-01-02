@@ -7,16 +7,16 @@ from assembly import FULL, PANEL, Wheels
 from bench import MOST_SPEED, POWERS, RED, SPEEDS, Bench, Dial, bent, door_places
 from drawing import rect, shining, ticks
 from drawn_look import Bars, Layout
-from forge import hand, kind, made_hand, stops, v2
+from forge import hand, kind, made_hand, v2
 from round_window import Scene
 from vintage_pictures import point
 
-WHEELS = Wheels("airship", {"speed": (36, 58), "panel_speed": (29, 46), "value": (28, 46), "total": (22, 36), "clock": (28, 46), "round": (15, 24), "limit": (14, 26), "panel_round": (11, 18), "panel_limit": (10, 19), "panel": (17, 27), "panel_trip": (13, 23)},
+WHEELS = Wheels("airship", {"speed": (48, 74), "panel_speed": (34, 56), "value": (28, 46), "total": (22, 36), "clock": (28, 46), "round": (15, 24), "limit": (16, 29), "panel_round": (11, 18), "panel_limit": (13, 24), "panel": (17, 27), "panel_trip": (13, 23)},
                 {"Odometer": {6: "tenth"}, "TripCounter": {4: "tenth"}, "SpeedLimit": dict.fromkeys(range(3), "sign")}, {"Odometer": (6, "dot", .42), "TripCounter": (4, "dot", .42), "Clock": (2, "colon", .42)})
-TUBE_TURNS, GEAR_TURNS, CELLS, STEPS = 24, 13, 15, 7
+TUBE_TURNS, GEAR_TURNS, CELLS, LOW_CELLS, STEPS = 21, 13, 15, 3, 7
 THEMES = {
-    "Day": dict(paper="#14181a", ink="#f2efe2", label="#101618", digit="#f2efe2", digit_tenth="#8a1d10", drum="#26262a", drum_tenth="#f2efe2", sign_paper="#0b0b0c", sign_ink="#ffffff", quiet="#8b9294", gear="#70787a", lamp_off="#62676c", bar="#4a5254", cell="#d98a22", cell_edge="#7a4408", paper_glows=0, shines=False),
-    "Night": dict(paper="#14181a", ink="#ffd9a0", label="#ffd9a0", digit="#ffdca4", digit_tenth="#8a1d10", drum="#1c1b1a", drum_tenth="#d9b47a", sign_paper="#0b0b0c", sign_ink="#ffe2b4", quiet="#857a66", gear="#7a6a4c", lamp_off="#62676c", bar="#3c4040", cell="#f0a035", cell_edge="#8a5210", paper_glows=0, shines=True),
+    "Day": dict(hot="#ff4a30", paper="#14181a", ink="#f2efe2", label="#101618", digit="#f2efe2", digit_tenth="#8a1d10", drum="#26262a", drum_tenth="#f2efe2", sign_paper="#0b0b0c", sign_ink="#ffffff", quiet="#8b9294", gear="#70787a", lamp_off="#62676c", bar="#4a5254", cell="#d98a22", cell_edge="#7a4408", paper_glows=0, shines=False),
+    "Night": dict(hot="#ff5a3c", paper="#14181a", ink="#ffd9a0", label="#ffd9a0", digit="#ffdca4", digit_tenth="#8a1d10", drum="#1c1b1a", drum_tenth="#d9b47a", sign_paper="#0b0b0c", sign_ink="#ffe2b4", quiet="#857a66", gear="#7a6a4c", lamp_off="#62676c", bar="#3c4040", cell="#f0a035", cell_edge="#8a5210", paper_glows=0, shines=True),
 }
 
 
@@ -36,10 +36,11 @@ class Car:
 
 
 CARS = {
-    "full": Car(Dial((800, 292), 208, SPEEDS, 48, size=29, title=("KM / H", -.36)), 292, 252, (284, 594), 424, 25, 23, (1316, 196), 1.0, 34),
-    "panel": Car(Dial((288, 322), 146, SPEEDS, 48, title=("KM / H", -.36)), 206, 178, (146, 296), 236, 15, 14, (430, 68), .55, 25),
+    "full": Car(Dial((800, 292), 208, SPEEDS, 48, size=29, title=("KM / H", -.36)), 294, 252, (284, 594), 424, 25, 23, (1316, 196), 1.0, 37),
+    "panel": Car(Dial((288, 322), 146, SPEEDS, 48, size=22, title=("KM / H", -.36)), 208, 178, (146, 296), 236, 15, 14, (430, 68), .55, 28),
 }
 LOW, HIGH = ("low", "side", "high", "fog"), ("hold", "wheel", "belt", "brake")
+WARNINGS, RING_STEP = {"snow": -24, "battery": -8, "cup": 8, "tire": 24}, 16
 
 
 def around(car, turned):
@@ -47,10 +48,10 @@ def around(car, turned):
     return round(x), round(y)
 
 
-def ring_of_signs(car, lamp_step):
-    """Arrows above, four lamps on either side, outside temperature and speed limit below them, mirrored."""
-    lamps = {name: around(car, side * (52 + at * lamp_step)) for side, names in ((-1, LOW), (1, HIGH)) for at, name in enumerate(names)}
-    return lamps, {"left": around(car, -30), "right": around(car, 30)}, around(car, -128), around(car, 128)
+def ring_of_signs(car):
+    """The warnings on top, then an arrow and four lamps on either side, outside temperature and speed limit below them, mirrored."""
+    lamps = {name: around(car, side * (57 + at * RING_STEP)) for side, names in ((-1, LOW), (1, HIGH)) for at, name in enumerate(names)}
+    return lamps, {"left": around(car, -40), "right": around(car, 40)}, {name: around(car, turned) for name, turned in WARNINGS.items()}, around(car, -128), around(car, 128)
 
 
 def gear_box(car, step, high):
@@ -59,7 +60,7 @@ def gear_box(car, step, high):
     return round(x - 2 * step), round(y + car.ring * math.cos(math.radians(GEAR_TURNS)) - high / 2), step, high
 
 
-(FULL_LAMPS, FULL_TURNS, FULL_OUTSIDE, FULL_LIMIT), (PANEL_LAMPS, PANEL_TURNS, PANEL_OUTSIDE, PANEL_LIMIT) = ring_of_signs(CARS["full"], 17), ring_of_signs(CARS["panel"], 17)
+(FULL_LAMPS, FULL_TURNS, FULL_WARNINGS, FULL_OUTSIDE, FULL_LIMIT), (PANEL_LAMPS, PANEL_TURNS, PANEL_WARNINGS, PANEL_OUTSIDE, PANEL_LIMIT) = map(ring_of_signs, CARS.values())
 
 
 def sign_box(at, r):
@@ -68,16 +69,16 @@ def sign_box(at, r):
 
 class Airship(Bench):
     name, title, fonts, themes, wheels = "airship", "AIRSHIP", {"Josefin": "josefin.ttf"}, THEMES, WHEELS
-    family, weight, limit_within = "Josefin", 700, 115
+    family, weight, limit_within, limit_to_the_end = "Josefin", 700, 115, True
     dials = f"speed 0 {MOST_SPEED} 260 power -80 80 {2 * TUBE_TURNS}"
     front, quiet, mark, behind_chosen = "#1a1c1a", "#2c2e2a", "#b5301a", "#1a1a1430"
     sidebar_trim, tile_view = "girder", (1066, 88, 500)
-    full = Layout("full", FULL, WHEELS.places(Speed=((800, 394), "speed"), PowerCounter=((192, 350), "value"), Clock=((376, 350), "clock"), Battery=((1224, 350), "value"), RangeCounter=((1408, 350), "value"), Odometer=((170, 502), "total"), TripCounter=((1430, 502), "total"), Outside=((FULL_OUTSIDE[0], FULL_OUTSIDE[1] - 5), "round"), SpeedLimit=((FULL_LIMIT[0], FULL_LIMIT[1] + 1), "limit")),
-                  FULL_LAMPS, 18, FULL_TURNS, 20, sign_box(FULL_LIMIT, 34), gear_box(CARS["full"], 57, 56), ((1210, 492), 100), (400, 492),
-                  {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), ((800, 292), -130)), "PowerNeedle": ((284, 594), -TUBE_TURNS)})
-    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 394), "panel_speed"), PowerCounter=((62, 161), "panel"), TripCounter=((62, 219), "panel_trip"), Battery=((514, 161), "panel"), RangeCounter=((514, 219), "panel"), Outside=((PANEL_OUTSIDE[0], PANEL_OUTSIDE[1] - 4), "panel_round"), SpeedLimit=((PANEL_LIMIT[0], PANEL_LIMIT[1] + 1), "panel_limit")),
-                   PANEL_LAMPS, 14, PANEL_TURNS, 15, sign_box(PANEL_LIMIT, 25), gear_box(CARS["panel"], 40, 40), ((486, 528), 78), (90, 528),
-                   {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), ((288, 322), -130)), "PowerNeedle": ((146, 296), -TUBE_TURNS)})
+    full = Layout("full", FULL, WHEELS.places(Speed=((800, 400), "speed"), PowerCounter=((192, 350), "value"), Clock=((376, 350), "clock"), Battery=((1224, 350), "value"), RangeCounter=((1408, 350), "value"), Odometer=((170, 502), "total"), TripCounter=((1430, 502), "total"), Outside=((FULL_OUTSIDE[0], FULL_OUTSIDE[1] - 5), "round"), SpeedLimit=((FULL_LIMIT[0], FULL_LIMIT[1] + 1), "limit")),
+                  FULL_LAMPS, 20, FULL_TURNS, 24, sign_box(FULL_LIMIT, 37), gear_box(CARS["full"], 57, 56), ((1210, 492), 100), (400, 492),
+                  {"SpeedNeedle": ((800, 292), -130), "PowerNeedle": ((284, 594), -TUBE_TURNS)}, warnings=FULL_WARNINGS, warning_radius=20)
+    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 394), "panel_speed"), PowerCounter=((62, 161), "panel"), TripCounter=((59, 219), "panel_trip"), Battery=((514, 161), "panel"), RangeCounter=((514, 219), "panel"), Outside=((PANEL_OUTSIDE[0], PANEL_OUTSIDE[1] - 4), "panel_round"), SpeedLimit=((PANEL_LIMIT[0], PANEL_LIMIT[1] + 1), "panel_limit")),
+                   PANEL_LAMPS, 16, PANEL_TURNS, 16, sign_box(PANEL_LIMIT, 28), gear_box(CARS["panel"], 40, 40), ((486, 528), 78), (90, 528),
+                   {"SpeedNeedle": ((288, 322), -130), "PowerNeedle": ((146, 296), -TUBE_TURNS)}, warnings=PANEL_WARNINGS, warning_radius=16)
 
     def materials(self, theme):
         night = theme["shines"]
@@ -146,15 +147,15 @@ class Airship(Bench):
 
     def tube(self, s, car, theme):
         """The scale lies below the tube and is as bent as the tube itself. Seen from its hub, the ball turns like a needle."""
-        r, thick, reach = car.bend, car.thick, TUBE_TURNS + 1
+        r, thick, reach = car.bend, car.thick, TUBE_TURNS + 4.5
         on = lambda share: TUBE_TURNS * (2 * share - 1)
         s.code.append(f"{{ vec2 e=q-{v2(*car.hub)}; float a=atan(e.x,-e.y); float t=clamp(a,{-math.radians(reach):.4f},{math.radians(reach):.4f}); vec2 c={r}.*vec2(sin(t),-cos(t)); h=U(h,vec2((length(vec3(e-c,p.z-{thick * .8:.1f}))-{thick}.)*.9,{s.of('tube')}.)); }}")
         for turned in (-reach - 1.5, reach + 1.5):
             s.disc(*point(car.hub, r, turned), thick * 1.24, 0, thick * 2, "girder", thick * .36)
         s.parts.append(("tube", "box", (car.hub[0] - r * .46, car.hub[1] - r - thick, r * .92, r * .16 + 2 * thick)))
         large = thick > 20
-        drawn = ticks(car.hub, r - thick * 1.2, r - thick * 1.68, [on(at / 16) for at in range(17)], 2.4 if large else 1.8, theme["label"])
-        drawn += "".join(self.write(text, point(car.hub, r - thick * 2.32, on(share)), car.numbers, theme["label"], turned=on(share)) for share, text in POWERS if large or text != 40)
+        drawn = ticks(car.hub, r - thick * 1.5, r - thick * 1.94, [on(at / 16) for at in range(17)], 2.4 if large else 1.8, theme["label"])
+        drawn += "".join(self.write(text, point(car.hub, r - thick * 2.55, on(share)), car.numbers, theme["label"], turned=on(share)) for share, text in POWERS if large or text != 40)
         s.over += drawn
 
     def ship(self, s, car, theme):
@@ -181,16 +182,22 @@ class Airship(Bench):
     def bars(self, layout, theme):
         """Each cell of the ship is cut to the shape of its hull."""
         (x, y), k = CARS[layout.name].ship, CARS[layout.name].ship_scale
-        step, half, places, drawn = 392 * k / CELLS, round(59 * k), [], {}
+        step, half, places, drawn, low = 392 * k / CELLS, round(59 * k), [], {}, {}
         for at in range(CELLS):
-            left, right = (round(x - 196 * k + edge) for edge in (at * step + 1.6 * k + .6, (at + 1) * step - 1.6 * k - .6))
+            left, right = (round(x - 196 * k + edge) for edge in (at * step + 1.6 * k + .6 - 5 * k * (not at), (at + 1) * step - 1.6 * k - .6))
             box, name = (left, round(y) - half, right - left, 2 * half), f"cell_{at + 1}"
-            colours = (RED, "#6e140c") if not at else (theme["cell"], theme["cell_edge"])
-            shade = f'<linearGradient id="gas" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{colours[1]}"/><stop offset=".34" stop-color="{colours[0]}"/><stop offset=".55" stop-color="{colours[0]}"/><stop offset="1" stop-color="{colours[1]}"/></linearGradient>'
+            colours = theme["cell"], theme["cell_edge"]
+            shade = lambda colours: f'<linearGradient id="gas" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{colours[1]}"/><stop offset=".34" stop-color="{colours[0]}"/><stop offset=".55" stop-color="{colours[0]}"/><stop offset="1" stop-color="{colours[1]}"/></linearGradient>'
             hull = f'<clipPath id="hull"><ellipse cx="{x - left}" cy="{y - box[1]}" rx="{199 * k:.1f}" ry="{58.5 * k:.1f}"/></clipPath>'
             places.append((box, name))
-            drawn[name] = f"<defs>{shade}{hull}</defs>" + rect(0, 0, *box[2:], fill="url(#gas)", clip_path="url(#hull)")
-        return {"BatteryBar": Bars(places, drawn)}
+            cell = lambda colours: f"<defs>{shade(colours)}{hull}</defs>" + rect(0, 0, *box[2:], fill="url(#gas)", clip_path="url(#hull)")
+            drawn[name] = cell(colours)
+            if at < LOW_CELLS:
+                low[f"low_{at + 1}"] = cell((RED, "#6e140c"))
+        car = CARS[layout.name]
+        dial, large = car.dial, layout.name == "full"
+        return {"BatteryBar": Bars(places, drawn), "LowBatteryBar": Bars([(box, name.replace("cell", "low")) for box, name in places[:LOW_CELLS]], low),
+                "LimitLine": self.red_scale(dial, (dial.edge, dial.edge - .055), dial.edge - .10, (2, 4.2) if large else (1.4, 3), theme["hot"], band=(.985, 6 if large else 4))}
 
     def gear(self, letter, width, height, theme, chosen):
         at = "PRND".index(letter) - 1.5
@@ -209,8 +216,8 @@ class Airship(Bench):
         def build(forge, hub):
             forge.add(f"(length(vec3((q-{v2(hub[0], hub[1] - car.bend)})*vec2(.80,1.05),p.z-{thick * .3:.1f}))-{thick * .80:.1f})*.9", "ball")
         drawn = made_hand(f"airship-{name}-ball-{night}", light, side, above, 2, {"ball": ball}, build)
-        speed = hand(f"airship-{name}-speed-{night}", r * .88, r * .042, r * .085, light, "#e8331c", "satin", .9 if night else None, .17, .35)
-        return stops(r, light, "#c8281a", "satin") | {"SpeedNeedle": speed, "PowerNeedle": drawn}
+        speed = hand(f"airship-{name}-speed-{night}", r * .88, r * .042, r * .085, light, "#f4ecd2", "satin", .8 if night else None, .17, .35)
+        return {"SpeedNeedle": speed, "PowerNeedle": drawn}
 
     def door_places(self):
         return door_places(48, 44)

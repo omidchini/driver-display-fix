@@ -189,13 +189,13 @@ def trace():
     """The echo stands where it does at the largest distance, and the strip slides it back."""
     at = FIRST_PULSE + FIRST_GAP + (MOST - 1) * STEP_OF_THE_PULSE
     left, end = TRACE_BOX[0] - 5, TRACE_BOX[0] + TRACE_BOX[2] + (MOST - 1) * STEP_OF_THE_PULSE + 5
-    return shining(ink(f"M{left} {TRACE}H{at - 7}L{at - 3.5} {TRACE - 12}L{at} {TRACE - 48}L{at + 3.5} {TRACE - 10}L{at + 7} {TRACE}H{end}", AMBER, 3.4), "strong")
+    return shining(ink(f"M{left} {TRACE}H{at - 7}L{at - 3.5} {TRACE - 12}L{at} {TRACE_BOX[1] + 14}L{at + 3.5} {TRACE - 10}L{at + 7} {TRACE}H{end}", AMBER, 3.4), "strong")
 
 
 def phosphor():
-    """The line is brightest where the beam has just been, on its left, and has nearly gone where the beam comes next."""
+    """The line is brightest where the beam has just been, on its left, and weakest where the beam comes next. The car ahead stays easy to see."""
     left, top, width, height = TRACE_BOX
-    fading = "".join(f'<stop offset="{at}" stop-color="{SCREEN}" stop-opacity="{dark}"/>' for at, dark in ((0, .93), (.3, .82), (.6, .58), (.85, .25), (1, 0)))
+    fading = "".join(f'<stop offset="{at}" stop-color="{SCREEN}" stop-opacity="{dark}"/>' for at, dark in ((0, .62), (.3, .52), (.6, .36), (.85, .16), (1, 0)))
     return (f'<defs><linearGradient id="fading" gradientUnits="userSpaceOnUse" x1="{left}" x2="{left + width}" y1="0" y2="0" spreadMethod="repeat">{fading}</linearGradient></defs>'
             + rect(left, top, 2 * width, height, fill="url(#fading)"))
 
@@ -225,5 +225,5 @@ def tubes(shapes):
     left, top, width, height = TRACE_BOX
     pulse = f"M{left} {TRACE}H{FIRST_PULSE - 5}L{FIRST_PULSE} {top + 9}L{FIRST_PULSE + 5} {TRACE}"
     number = lambda sign: type_(sign, (0, 1), 34, "#ffb878", 600, 90, extra='filter="url(#weak)"')
-    return Scene(shapes + GLOWS, screen() + shining(ink(pulse, AMBER, 3.4), "strong"), screen() + wire_car(), open_wire_doors(), number=Number((50, -38), (30, 38), number, True),
+    return Scene(shapes + GLOWS, screen() + shining(ink(pulse, AMBER, 3.4), "strong"), screen() + wire_car(), open_wire_doors(), number=Number((0, -66), (30, 38), number, True),
                  strips={"DistancePulse": Strip(TRACE_BOX, (width + (MOST - 1) * STEP_OF_THE_PULSE, height), trace()), "Phosphor": Strip(TRACE_BOX, (2 * width, height), phosphor(), grid())})

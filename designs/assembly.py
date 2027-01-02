@@ -11,10 +11,10 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools")
 from PIL import Image, ImageChops
 
 from layout import parts, place, unpack
-from looks import COUNTERS, GEAR_PARTS, MAKER, NEEDLES, OVER_THE_WHEELS, add, add_counter, add_slider, cover_pages, keep_in_place, own_key, put_in_front, show, signs, silence
+from looks import COUNTERS, ALWAYS_SHOWN, GEAR_PARTS, MAKER, NEEDLES, add, add_counter, add_slider, cover_pages, keep_in_place, own_key, put_in_front, show, signs, silence
 from round_window import RoundWindow, add_needle, trim
 from sidebar import build_sidebar
-from too_fast import HIGHEST_STOP, RED_NUMBERS, stop_size
+from too_fast import CHARGING_NUMBERS, HIGHEST_STOP, ICE_NUMBERS, RED_NUMBERS, stop_size
 
 MODES = "Day", "Night"
 FULL, PANEL = (1600, 600), (576, 600)
@@ -26,6 +26,9 @@ FEW_SHADES = 6
 FLAPS = 8
 # These numbers never go down, but for the trip when it starts anew.
 ONLY_UPWARDS = {"Odometer", "TripCounter", "Clock"}
+# The second set of numbers in the same place as the usual ones, and its colour.
+LIT_NUMBERS = {"Speed": ("LitSpeed", RED_NUMBERS), "Battery": ("LitBattery", RED_NUMBERS), "Outside": ("LitOutside", ICE_NUMBERS)}
+CHARGING_POWER = {"PowerCounter": ("LitPower", CHARGING_NUMBERS)}
 MAKERS_DISTANCE, DISTANCES = MAKER + "/{}Mode/distance/distance{}.png", range(1, 8)
 LAMP_PARTS = {"TextView_nearLight": "low", "TextView_farLight": "high", "TextView_sideLight": "side", "TextView_rearFogLight": "fog",
               "TextView_turnLeft": "left", "TextView_turnRight": "right", "TextView_autoDr": "wheel", "TextView_stopSign": "hold", "TextView_seatBelts": "belt"}
@@ -82,6 +85,10 @@ class Face:
     dials: str = ""
     bars: dict = field(default_factory=dict)
     shining_signs: dict = field(default_factory=dict)
+    # Parts that only tell the helper something, and their boxes.
+    hidden: dict = field(default_factory=dict)
+    # The bars of the speed climb over the lines for the limit.
+    limit_lies_low: bool = False
 
     def __post_init__(self):
         self.brake = self.brake or self.lamps["brake"]
@@ -90,13 +97,14 @@ class Face:
 class Wheels:
     """The counters of a look: sizes gives each kind of wheel its width and height, faces the wheels that look different,
     and between a sign between two wheels as (which wheel it stands before, sign, share of a wheel's width).
-    The speed gets a second set of wheels in the same place, for when the car is too fast."""
+    Speed, battery and temperature get a second set of wheels in the same place, in the colour of their warning."""
 
-    def __init__(self, own, sizes, faces=None, between=None, fades=False, flaps=False, turning=()):
-        """Wheels that roll have a front that makes them look round, numbers that fade or stand on flaps have none. turning names the counters that roll while all others fade."""
-        self.own, self.sizes, self.faces, self.between, self.fades = own, sizes, {"LitSpeed": dict.fromkeys(range(3), RED_NUMBERS)} | (faces or {}), between or {}, fades
+    def __init__(self, own, sizes, faces=None, between=None, fades=False, flaps=False, turning=(), charging_glows=False):
+        """Wheels that roll have a front that makes them look round, numbers that fade or stand on flaps have none. turning names the counters that roll while all others fade.
+        With charging_glows, the number of the power turns green while the car charges."""
+        self.own, self.sizes, self.faces, self.between, self.fades = own, sizes, {lit: dict.fromkeys(range(3), colour) for lit, colour in (*LIT_NUMBERS.values(), *CHARGING_POWER.values())} | (faces or {}), {"TireCounter": (1, "dot", .36)} | (between or {}), fades
         self.pictures_for_a_number, self.is_flat = FLAPS if flaps else 1, fades or flaps
-        self.turning = turning
+        self.turning, self.lit_numbers = turning, LIT_NUMBERS | (CHARGING_POWER if charging_glows else {})
 
     def rolls(self, name):
         return not self.is_flat or name in self.turning
@@ -110,7 +118,7 @@ class Wheels:
         return wheel, (round(x - whole / 2), round(y - height / 2), whole, height)
 
     def places(self, **wanted):
-        return {name: self.place(name, middle, wheel) for name, (middle, wheel) in (wanted | {"LitSpeed": wanted["Speed"]}).items()}
+        return {name: self.place(name, middle, wheel) for name, (middle, wheel) in (wanted | {lit: wanted[name] for name, (lit, _) in self.lit_numbers.items() if name in wanted}).items()}
 
     def strips(self, name, wheel):
         return [(wheel, numbers, self.faces.get(name, {}).get(at, "")) for at, numbers in enumerate(COUNTERS[name][1])]
@@ -186,16 +194,18 @@ def fill_the_same(found, group, face, pattern, needle_pattern, own):
     silence(found["TextView_LimitSpeed"], nothing_of(own))
     show(found["TextView_LimitSpeed"], *face.limit)
     for name, (picture, box) in face.bars.items():
-        add(group, name, pattern, box, picture, visible=name in OVER_THE_WHEELS)
+        add(group, name, pattern, box, picture, visible=name in ALWAYS_SHOWN, low=face.limit_lies_low and name.startswith("LimitLine"))
     for name, (picture, box) in face.shining_signs.items():
-        add(group, name, pattern, box, picture)
+        add(group, name, pattern, box, picture, visible=name in ALWAYS_SHOWN)
     for name, slider in face.sliders.items():
         add_slider(group, name, pattern, slider.box, slider.picture, slider.length, slider.front)
     for name, counter in face.counters.items():
         add_counter(group, name, pattern, counter.box, counter.wheels, counter.front, counter.still, counter.seconds, counter.flaps)
-    if "SpeedLine1" in face.bars:
+    if "SpeedLine1" in face.bars or "WheelBridge1" in face.bars:
         for gears in [part for part in group.values() if isinstance(part, dict) and part.get("caption") in GEAR_PARTS]:
             put_in_front(group, gears)
+    for name, box in face.hidden.items():
+        add(group, name, pattern, box)
     if face.dials:
         add(group, "Dials", pattern, (0, 0, 1, 1))["text"] = face.dials
     turns = turns_of(face.dials)

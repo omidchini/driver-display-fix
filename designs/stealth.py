@@ -4,6 +4,7 @@ import sys
 from dataclasses import dataclass
 
 from assembly import FULL, PANEL, Wheels
+from bench import FREEZING, HARDEST, HEALTHY, ICE, SOFTEST, TOO_SOFT
 from drawing import SHADOW, arc, circle, icon, kilowatts_at, light, linear, path, placed, rect, shining, ticks, type_
 from drawn_look import Bars, Column, DrawnLook, Hand, Layout, moved
 from forge import Forge, Real, SHADE, brighter, kind
@@ -14,7 +15,7 @@ from wire_car import Camera, drawn_ground, drawn_open, drawn_shut
 
 WHEELS = Wheels("stealth", {"speed": (92, 150), "row": (24, 40), "small": (19, 32), "limit": (30, 48), "ring": (26, 43), "panel_large": (72, 118), "panel_little": (15, 26), "panel_sign": (19, 31), "panel_ring": (14, 24)},
                 {"SpeedLimit": dict.fromkeys(range(3), "sign"), "TripCounter": {4: "tenth"}}, {"TripCounter": (4, "dot", .4), "Clock": (2, "colon", .4)}, fades=True)
-MOST_SPEED, FIRST_RED_SPEED, MOST_POWER = 240, 140, 80
+MOST_SPEED, MOST_POWER = 240, 80
 
 
 @dataclass(frozen=True)
@@ -90,17 +91,18 @@ CARS = {"full": InPlaceOfTheSpeed((800, 126), 212, 97, -7, 49, 1.9), "panel": In
 # Small signs drawn around (0, 0), 20 points high.
 SIGNS = {"Battery": "M-12 -6H12V8H-12ZM-8 -6V-10H-4V-6M4 -6V-10H8V-6M-8 1H-3M3 1H8M5.5 -1.5V3.5", "Temperature": "M-3 2V-7A3 3 0 0 1 3 -7V2A5 5 0 1 1 -3 2ZM0 -4V5M6 -7H10M6 -2.5H9",
          "Range": "M-9 9L-3 -9M9 9L3 -9M0 -9V-6M0 -2V2M0 6V9",
-         "Light": "M3.6 0A3.6 3.6 0 1 1 -3.6 0A3.6 3.6 0 1 1 3.6 0Z" + "".join("M{:.1f} {:.1f}L{:.1f} {:.1f}".format(*point((0, 0), 6, angle), *point((0, 0), 9.5, angle)) for angle in range(0, 360, 45))}
-# The numbers of each quarter circle, which share of it is red, if any, and what is measured.
-QUARTERS = {"Battery": ((0, 50, 100), (0, .15), "%"), "Range": ((0, 300, 600), (0, .12), ""), "Temperature": ((-20, 10, 40), (.85, 1), "\u00b0C"), "Light": ((0, 50, 100), (), "%")}
+         "Tire": "M-7.5 9C-12 2 -11 -7 -6 -9M7.5 9C12 2 11 -7 6 -9M-7.5 9H7.5M0 -7V1M0 5V5.4"}
+# The numbers of each quarter circle, which share of it warns, and what is measured.
+HOT = 55 / 60, 1  # From 35 degrees up.
+QUARTERS = {"Battery": ((0, 50, 100), (0, .15), "%"), "Range": ((0, 300, 600), (0, .12), ""), "Temperature": ((-20, 10, 40), FREEZING, "\u00b0C"), "Tire": ((SOFTEST, HEALTHY, HARDEST), TOO_SOFT, "")}
 ON_THE_LEFT = "Battery", "Range"
 STARTS, TURNS = 84, 78
-PLACES = {"full": {"Battery": ((436, 344), 88), "Range": ((566, 532), 96), "Temperature": ((1164, 344), 88), "Light": ((1034, 532), 96)},
-          "panel": {"Battery": ((164, 350), 48), "Range": ((186, 530), 58), "Temperature": ((412, 350), 48), "Light": ((390, 530), 58)}}
+PLACES = {"full": {"Battery": ((436, 344), 88), "Range": ((566, 532), 96), "Temperature": ((1164, 344), 88), "Tire": ((1034, 532), 96)},
+          "panel": {"Battery": ((164, 350), 48), "Range": ((186, 530), 58), "Temperature": ((412, 350), 48), "Tire": ((390, 530), 58)}}
 TITLES = {"full": {"KM/H": ((230, 224), 11), "DRIVE": ((1370, 224), 11), "GAIN": ((1370, 530), 11), "TRIP KM": ((954, 242), 10), "TIME": ((646, 242), 10),
-                   "BATTERY": ((466, 340), 11), "OUTSIDE": ((1134, 340), 11), "RANGE KM": ((598, 528), 11), "BRIGHTNESS": ((1002, 528), 11)},
+                   "BATTERY": ((466, 340), 11), "OUTSIDE": ((1134, 340), 11), "RANGE KM": ((598, 528), 11), "TIRES BAR": ((1002, 528), 11)},
           "panel": {"KM/H": ((82, 194), 9), "DRIVE": ((494, 194), 9), "GAIN": ((494, 487), 9), "TIME": ((199, 193), 8.5), "TRIP KM": ((377, 193), 8.5),
-                    "BATTERY": ((180, 355), 7.5), "OUTSIDE": ((396, 355), 7.5), "RANGE KM": ((204, 534), 8), "BRIGHTNESS": ((372, 534), 7.2)}}
+                    "BATTERY": ((180, 355), 7.5), "OUTSIDE": ((396, 355), 7.5), "RANGE KM": ((204, 534), 8), "TIRES BAR": ((372, 534), 8)}}
 # Beside the tower of the power, as (what it says, how far from the middle, height, size). On the narrow screen the last one stands below the foot, where there is room.
 SHARES = {"full": (("100%", 94, 234, 14), ("0", 131, 374, 16), ("100%", 183, 502, 14)), "panel": (("100%", 44, 212, 9.5), ("0", 47, 343, 11), ("100%", 42, 487, 9.5))}
 UNIT_IN_THE_RING = {"full": (34, 13), "panel": (17, 7)}
@@ -111,10 +113,10 @@ SKIN = "float w=cloud(p.xy*.02); m.colour*=.86+.28*w; m.rough+=.08*w;"
 FOLDS = {"full": "float e=abs(q.x-800.)-(286.-(q.y-96.)*.17); float skin=min(min(-3.-(100.-q.y)*.34,-3.-(q.y-486.)*.30),-3.-(e>0.?e*.035:-e*.16)); skin=min(skin,-3.-max(0.,abs(q.x-800.)*.55+(q.y-470.)*.9-420.)*.12);",
          "panel": "float e=abs(q.x-288.)-190.; float skin=min(min(-3.-(112.-q.y)*.30-abs(q.x-288.)*.05,-3.-(q.y-466.)*.22),-3.-max(0.,e)*.20);"}
 THEMES = {
-    "Day": dict(shines=False, skin=("#4b4f53", "#2f3235", "#202224", "#3a3d40", "#121314"), screen=("#141b2c", "#0a0e18"), orange="#ff8f62", green="#86f59a", white="#f4f8ff", quiet="#7f8ca6", red="#ff4646", cyan="#7fd4ff", grid="#5f6f92"),
-    "Night": dict(shines=True, skin=("#2c2f32", "#1a1c1e", "#101213", "#222527", "#08090a"), screen=("#0a0f1a", "#04060b"), orange="#f07a4c", green="#6fe085", white="#d6e0f0", quiet="#53607a", red="#ff3a3a", cyan="#5fb8e6", grid="#3a4763"),
+    "Day": dict(shines=False, skin=("#4b4f53", "#2f3235", "#202224", "#3a3d40", "#121314"), screen=("#141b2c", "#0a0e18"), orange="#ff8f62", green="#86f59a", white="#f4f8ff", quiet="#7f8ca6", red="#ff4646", cyan="#7fd4ff", ice=ICE, grid="#5f6f92"),
+    "Night": dict(shines=True, skin=("#2c2f32", "#1a1c1e", "#101213", "#222527", "#08090a"), screen=("#0a0f1a", "#04060b"), orange="#f07a4c", green="#6fe085", white="#d6e0f0", quiet="#53607a", red="#ff3a3a", cyan="#5fb8e6", ice=ICE, grid="#3a4763"),
 }
-LAMP_COLOURS = {"brake": "red", "belt": "red", "high": "cyan", "wheel": "cyan", "hold": "orange", "fog": "orange"}
+LAMP_COLOURS = {"brake": "red", "belt": "red", "high": "cyan", "wheel": "cyan", "hold": "orange", "fog": "orange", "snow": "ice", "battery": "red", "tire": "orange", "cup": "orange"}
 
 
 def cut_box(left, top, wide, tall, cut):
@@ -133,14 +135,15 @@ def inside(corners, share):
 
 def quarter(which, hub, radius, theme, size):
     """A quarter circle in thin lines, its numbers outside. The ones on the right are those on the left in a mirror."""
-    numbers, red, unit = QUARTERS[which]
-    first, last = red or (2, 2)
+    numbers, (first, last), unit = QUARTERS[which]
+    warns = theme["ice" if which == "Temperature" else "red"]
+    heat, hot = HOT if which == "Temperature" else (2, 2), theme["red"]
     side = 1 if which in ON_THE_LEFT else -1
     on = lambda share: side * (STARTS - TURNS * share)
-    drawn = arc(hub, radius, on(0), on(1), 3, theme["green"]) + (arc(hub, radius, on(first), on(last), 4.5, theme["red"]) if red else "")
+    drawn = arc(hub, radius, on(0), on(1), 3, theme["green"]) + arc(hub, radius, on(first), on(last), 4.5, warns) + (arc(hub, radius, on(heat[0]), on(heat[1]), 4.5, hot) if which == "Temperature" else "")
     for at, value in enumerate(numbers):
         share = at / (len(numbers) - 1)
-        drawn += ticks(hub, radius + 7, radius - 2, [on(share)], 2, theme["red"] if first <= share <= last else theme["green"])
+        drawn += ticks(hub, radius + 7, radius - 2, [on(share)], 2, warns if first <= share <= last else hot if heat[0] <= share else theme["green"])
         drawn += type_(f"\u2212{-value}" if value < 0 else f"{value}{unit if value == numbers[-1] else ''}", point(hub, radius + size * 1.45, on(share)), size, theme["white"], 700, 92)
     x, y = point(hub, radius + size * 1.45, on(1))
     return drawn + placed(path(SIGNS[which], fill="none", stroke=theme["white"], stroke_width=1.8, stroke_linejoin="round", stroke_linecap="round"), x + side * size * 2.6, y, size / 15)
@@ -158,16 +161,18 @@ class Stealth(Real, DrawnLook):
     room_for_light = 5
     speed_ink = "white"
     front, quiet, mark, tile_view = "#f4f7ff", "#aeb6c4", "#ff8a5c", (560, 14, 480)
-    dials = f"battery 0 100 {-TURNS} range 0 600 {-TURNS} temperature -20 40 {TURNS} light 0 100 {TURNS}"
+    dials = f"battery 0 100 {-TURNS} range 0 600 {-TURNS} temperature -20 40 {TURNS} tire {SOFTEST} {HARDEST} {TURNS}"
     needles = lambda places: {f"{which}Needle": (hub, STARTS if which in ON_THE_LEFT else -STARTS) for which, (hub, _) in places.items()}
-    full = Layout("full", FULL, WHEELS.places(Speed=((800, 140), "speed"), Battery=((466, 310), "row"), RangeCounter=((598, 496), "row"), Outside=((1134, 310), "row"), LightCounter=((1002, 496), "row"), PowerCounter=((1370, 372), "ring"),
+    full = Layout("full", FULL, WHEELS.places(Speed=((800, 140), "speed"), Battery=((466, 310), "row"), RangeCounter=((598, 496), "row"), Outside=((1134, 310), "row"), TireCounter=((1002, 496), "row"), PowerCounter=((1370, 372), "ring"),
                                               TripCounter=((954, 270), "small"), Clock=((646, 270), "small"), SpeedLimit=((800, 262), "limit")),
                   {**{name: (322 + 58 * at, 134) for at, name in enumerate(("low", "side", "high", "fog"))}, **{name: (1104 + 58 * at, 134) for at, name in enumerate(("hold", "wheel", "belt", "brake"))}}, 13,
-                  {"left": (408, 82), "right": (1192, 82)}, 17, (736, 229, 128, 66), (207, 230, 46, 72), (CARS["full"].middle, 100), CARS["full"].middle, needles(PLACES["full"]), upright=True, gear_sign=(725, 29, 150, 36))
-    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 104), "panel_large"), Battery=((177, 335), "panel_little"), RangeCounter=((203, 512), "panel_little"), Outside=((399, 335), "panel_little"), LightCounter=((372, 512), "panel_little"),
+                  {"left": (408, 82), "right": (1192, 82)}, 17, (736, 229, 128, 66), (207, 230, 46, 72), (CARS["full"].middle, 100), CARS["full"].middle, needles(PLACES["full"]), upright=True, gear_sign=(725, 29, 150, 36),
+                  warnings={"battery": (466, 372), "cup": (598, 556), "snow": (1134, 372), "tire": (1002, 556)}, warning_radius=14)
+    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 104), "panel_large"), Battery=((177, 335), "panel_little"), RangeCounter=((203, 512), "panel_little"), Outside=((399, 335), "panel_little"), TireCounter=((372, 512), "panel_little"),
                                                  PowerCounter=((494, 342), "panel_ring"), TripCounter=((377, 214), "panel_little"), Clock=((199, 214), "panel_little"), SpeedLimit=((288, 206), "panel_sign")),
                    {"low": (62, 93), "side": (104, 93), "high": (44, 125), "fog": (86, 125), "hold": (472, 93), "wheel": (514, 93), "belt": (490, 125), "brake": (532, 125)}, 11,
-                   {"left": (112, 56), "right": (464, 56)}, 14, (244, 183, 88, 46), (65, 200, 34, 71), (CARS["panel"].middle, 100), CARS["panel"].middle, needles(PLACES["panel"]), upright=True, gear_sign=(243, 21, 90, 24))
+                   {"left": (112, 56), "right": (464, 56)}, 14, (244, 183, 88, 46), (65, 200, 34, 71), (CARS["panel"].middle, 100), CARS["panel"].middle, needles(PLACES["panel"]), upright=True, gear_sign=(243, 21, 90, 24),
+                   warnings={"battery": (180, 376), "cup": (204, 556), "snow": (396, 376), "tire": (372, 556)}, warning_radius=11)
 
     def light(self, theme):
         return NIGHT if theme["shines"] else DAY
@@ -177,7 +182,7 @@ class Stealth(Real, DrawnLook):
 
     def forged(self, theme, layout):
         full = layout.name == "full"
-        s = Forge(layout.size, self.light(theme), {"skin": kind("#5d6165", .55, .40, 0, 4, .10, more=SKIN), "milled": kind("#52565a" if theme["shines"] else "#1d1f22", .35, .42, 0, 4, .06), "pane": kind("#04060c", 0, .045, .9, painted=True), "socket": kind("#2b2d30", 1, .35)})
+        s = Forge(layout.size, self.light(theme), {"skin": kind("#5d6165", .55, .40, 0, 4, .10, more=SKIN), "milled": kind("#52565a" if theme["shines"] else "#1d1f22", .35, .42, 0, 4, .06), "pane": kind("#04060c", 0, .045, .5, painted=True), "socket": kind("#2b2d30", 1, .35)})
         s.floor, s.bump = s.of("skin"), "FOLD(q)"
         s.folds = f"float FOLD(vec2 q){{ {FOLDS[layout.name]} return min(skin,-1.); }}\n"
         half, lamps = (WIDE_HALF, WIDE_LAMPS) if full else (PANEL_HALF, PANEL_LAMPS)
@@ -206,10 +211,10 @@ class Stealth(Real, DrawnLook):
         tower, size = SPEED_TOWERS[layout.name], 16 if layout.name == "full" else 11
         drawn = self.tower_lines(tower, theme)
         for value in range(0, MOST_SPEED + 1, 20):
-            y, is_red = tower.level(value / MOST_SPEED), value >= FIRST_RED_SPEED
-            drawn += path(f"M{tower.middle - tower.half(y):.1f} {y:.1f}h{2 * tower.half(y):.1f}", stroke=theme["grid"], stroke_width=1, opacity=.5) + self.marks(tower, y, size * .55, theme["red"] if is_red else theme["green"])
+            y = tower.level(value / MOST_SPEED)
+            drawn += path(f"M{tower.middle - tower.half(y):.1f} {y:.1f}h{2 * tower.half(y):.1f}", stroke=theme["grid"], stroke_width=1, opacity=.5) + self.marks(tower, y, size * .55, theme["green"])
             if value % 40 == 0:
-                drawn += "".join(type_(value, (tower.middle + side * (tower.half(y) + 5 + size * 1.15), y), size, theme["red"] if is_red else theme["white"], 700, 92) for side in (-1, 1))
+                drawn += "".join(type_(value, (tower.middle + side * (tower.half(y) + 5 + size * 1.15), y), size, theme["white"], 700, 92) for side in (-1, 1))
         return drawn
 
     def power_tower(self, theme, layout):

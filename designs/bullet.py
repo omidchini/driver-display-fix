@@ -2,14 +2,15 @@
 import math
 import sys
 from assembly import FULL, PANEL, Wheels
-from drawing import SHADOW, circle, icon, kilowatts_at, light, linear, path, radial, rect, SPEED_COLUMNS, column_at, share_at, shining, speed_columns, speeds_written, ticks, type_
+from bench import FREEZING, bent
+from drawing import SHADOW, circle, icon, kilowatts_at, light, linear, path, radial, rect, SPEED_COLUMNS, share_at, shining, speed_columns, speeds_written, ticks, type_
 from drawn_look import Bars, DrawnLook, LAMP_COLOURS, Layout, moved, two_rows
 from forge import Forge, Real, SHADE, brighter, hand, kind, shown, v2
 from round_window import Scene
 from too_fast import LIMIT_LINES
 from vintage_pictures import point
 
-WHEELS = Wheels("bullet", {"speed": (76, 120), "panel_speed": (52, 82), "limit": (34, 54), "row": (24, 38), "small": (17, 27), "panel": (20, 32), "panel_limit": (25, 40)},
+WHEELS = Wheels("bullet", {"speed": (76, 120), "panel_speed": (52, 82), "limit": (34, 54), "row": (24, 38), "range": (34, 54), "small": (17, 27), "panel": (20, 32), "panel_limit": (25, 40)},
                 {"Speed": dict.fromkeys(range(3), "speed"), "SpeedLimit": dict.fromkeys(range(3), "sign"), "Odometer": {6: "tenth"}, "TripCounter": {4: "tenth"}}, {"Odometer": (6, "dot", .4), "TripCounter": (4, "dot", .4)}, fades=True)
 P_POWER, P_BATTERY = ((80, 440), 59), ((496, 440), 59)
 POWER = BATTERY = 105
@@ -40,12 +41,12 @@ def scale(dial, reach, lowest, highest, small, large, ink, theme, size, digits=w
     return lit(drawn + "".join(digits(sign(value), point(middle, radius * numbers, on(value)), radius * size, colour(value), 0, 700) for value in every(large)), theme)
 
 
-SPEED, OUTSIDE = 132, 115
+OUTSIDE = 115
 PLATE, BUTTON, SWITCH_AT, SWITCH, SWITCH_REACH, MOST = (100, 72), (56, 58), (0, 10), 45, 105, 7
 step_at = lambda step: -SWITCH_REACH + 2 * SWITCH_REACH * (step - 1) / (MOST - 1)
 BUTTONS = {name: ((at % 3 - 1) * 63, -34 + at // 3 * 68) for at, name in enumerate(("left_front", "hood", "right_front", "left_back", "trunk", "right_back"))}
-BUTTON_SIGNS = dict(zip(BUTTONS, ("FL", "FRUNK", "FR", "RL", "TRUNK", "RR")))
-button_sign = lambda name, colour, k=1, at=(0, 0): words(BUTTON_SIGNS[name], (at[0] + BUTTONS[name][0] * k, at[1] + BUTTONS[name][1] * k), (21 if len(BUTTON_SIGNS[name]) == 2 else 14) * k, colour, 0, 800)
+BUTTON_SIGNS = dict(zip(BUTTONS, ("FL", "F", "FR", "RL", "T", "RR")))
+button_sign = lambda name, colour, k=1, at=(0, 0): words(BUTTON_SIGNS[name], (at[0] + BUTTONS[name][0] * k, at[1] + BUTTONS[name][1] * k), 26 * k, colour, 0, 800)
 # Where the scale begins, how low it stands, how long it is, and how high its first and its last bar are.
 FULL_CURVE, PANEL_CURVE = (478, 346, 643, 14, 250), (70, 330, 437, 10, 150)
 
@@ -65,14 +66,27 @@ def bar_box(curve, number):
 
 def bar(curve, number, theme):
     _, _, width, height = bar_box(curve, number)
-    colour = theme["green"] if number < 26 else theme["red"]
-    return rect(ROOM, ROOM, width - 2 * ROOM, height - 2 * ROOM, fill=colour, opacity=.55, rx=1) + rect(ROOM, ROOM, width - 2 * ROOM, 6, fill=theme["amber"] if number < 26 else theme["red"], rx=1)
+    return rect(ROOM, ROOM, width - 2 * ROOM, height - 2 * ROOM, fill=theme["green"], opacity=.55, rx=1) + rect(ROOM, ROOM, width - 2 * ROOM, 6, fill=theme["amber"], rx=1)
 
 
-def limit_bar(curve, number, theme):
-    """The bar where the car is too fast. It lies over the usual one and shines at any speed."""
-    _, _, width, height = bar_box(curve, number)
-    return rect(ROOM - 1, ROOM - 1, width - 2 * ROOM + 2, height - 2 * ROOM + 2, fill=theme["red"], rx=1.5)
+def dashes(curve, first, last, colour, wide=2.4):
+    """The line above the bars, between two shares of the scale. Its dashes stand where they always stand."""
+    start, bottom, long, _, _ = curve
+    found, step = "", 14 / long
+    for number in range(math.floor(first / step), math.ceil(last / step)):
+        a, b = max(first, number * step), min(last, (number + 9 / 14) * step)
+        if b > a:
+            found += "M" + "L".join(f"{start + long * share:.1f} {bottom - curve_at(curve, share) - 14:.1f}" for share in (a, (a + b) / 2, b))
+    return path(found, fill="none", stroke=colour, stroke_width=wide)
+
+
+def too_fast_from(curve, value, theme):
+    """From here on the car is too fast, so the line turns red."""
+    first, last = share_at(value), 1 if value == max(LIMIT_LINES) else share_at(value + 5)
+    start, bottom, long, _, _ = curve
+    left, right = math.floor(start + long * first) - ROOM, math.ceil(start + long * last) + ROOM
+    top, foot = (math.floor(bottom - curve_at(curve, share) - 14) for share in (last, first))
+    return (left, top - ROOM, right - left, foot - top + 2 * ROOM), shining(moved(dashes(curve, first, last, theme["red"], 5), (-left, ROOM - top)))
 
 
 THEMES = {
@@ -83,7 +97,7 @@ THEMES = {
 
 class Bullet(Real, DrawnLook):
     fonts = {"Saira": "saira.ttf"}
-    room_for_light = 7
+    room_for_light, limit_to_the_end = 7, True
     front, quiet, mark = "#20262c", "#3c444c", "#0b57c2"
     behind_chosen, tile_view = "#ffffffc0", (430, 110, 560)
     metal = ("#f4f5f6", "#8d9196", "#d6d9dc", "#6a6e73")
@@ -108,17 +122,18 @@ class Bullet(Real, DrawnLook):
         return self.common(theme, linear("shell", *theme["shell"]), linear("hood", *theme["hood"]), linear("face", *theme["face"]), linear("screen", *theme["screen"]), radial("white", (0, theme["white"][0], 1), (.6, theme["white"][0], 1), (1, theme["white"][1], 1))) + SHADE
 
     def bars(self, layout, theme):
-        curve = FULL_CURVE if layout.name == "full" else PANEL_CURVE
+        curve, power = (FULL_CURVE, POWER_AT) if layout.name == "full" else (PANEL_CURVE, P_POWER)
         return {"SpeedBar": Bars([number is not None and (bar_box(curve, number), f"SpeedBar_{number}") for number in speed_columns(48)], {f"SpeedBar_{number}": shining(bar(curve, number, theme)) for number in range(SPEED_COLUMNS)}),
-                "LimitLine": Bars([(bar_box(curve, int(column_at(value))), f"LimitLine_{value}") for value in LIMIT_LINES], {f"LimitLine_{value}": shining(limit_bar(curve, int(column_at(value)), theme)) for value in LIMIT_LINES})}
+                "LimitLine": Bars([(too_fast_from(curve, value, theme)[0], f"LimitLine_{value}") for value in LIMIT_LINES], {f"LimitLine_{value}": too_fast_from(curve, value, theme)[1] for value in LIMIT_LINES})}
 
     def limit(self, width, height, theme, known):
         half, up = width / 2 - 2, height / 2 - 2
         return rect(-half, -up, 2 * half, 2 * up, fill="#140504", rx=5, stroke=theme["red"] if known else "#4a5055", stroke_width=3)
     full = Layout('full', FULL,
-                  counters=WHEELS.places(Speed=((640, 138), 'speed'), SpeedLimit=((844, 156), 'limit'), PowerCounter=((189.5, 195.5), 'small'), Battery=((1409.5, 195.5), 'small'), Odometer=((290, 318), 'row'), TripCounter=((1243, 318), 'row'), RangeCounter=((1374, 318), 'row'), Outside=((1480, 318), 'row')),
-                  lamps={'low': (248, 498), 'side': (312, 498), 'high': (376, 498), 'fog': (440, 498), 'hold': (1160, 498), 'wheel': (1224, 498), 'belt': (1288, 498), 'brake': (1352, 498)},
-                  lamp_radius=24,
+                  counters=WHEELS.places(Speed=((640, 138), 'speed'), SpeedLimit=((844, 156), 'limit'), PowerCounter=((189.5, 195.5), 'small'), Battery=((1409.5, 195.5), 'small'), Odometer=((290, 318), 'row'), TripCounter=((1243, 318), 'row'), RangeCounter=((1410, 312), 'range')),
+                  lamps={'low': (228, 498), 'side': (282, 498), 'high': (336, 498), 'fog': (390, 498), 'hold': (1210, 498), 'wheel': (1264, 498), 'belt': (1318, 498), 'brake': (1372, 498)},
+                  lamp_radius=20,
+                  warnings={'snow': (444, 498), 'battery': (498, 498), 'cup': (1102, 498), 'tire': (1156, 498)}, warning_radius=20,
                   turns={'left': (590, 498), 'right': (1010, 498)},
                   turn_radius=27,
                   limit=(780, 118, 128, 76),
@@ -127,7 +142,8 @@ class Bullet(Real, DrawnLook):
                   doors=(100, 498),
                   needles={'PowerNeedle': ((190, 146), -105), 'BatteryNeedle': ((1410, 146), -105), 'TemperatureNeedle': ((1232, 146), -115), 'HourHand': ((368, 146), 0), 'MinuteHand': ((368, 146), 0)})
     panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 96), "panel_speed"), SpeedLimit=((288, 176), "panel_limit"), PowerCounter=((80, 474), "small"), Battery=((496, 474), "small"), TripCounter=((288, 462), "panel"), Outside=((80, 549), "panel"), RangeCounter=((496, 549), "panel")),
-                   two_rows(288, 512, 50, 48), 16, {"left": (170, 412), "right": (406, 412)}, 18, (241, 149, 94, 54), (208, 392, 40, 38), ((526, 38), 45), (50, 38), {"PowerNeedle": (P_POWER[0], -POWER), "BatteryNeedle": (P_BATTERY[0], -BATTERY)})
+                   two_rows(288, 512, 46, 46), 16, {"left": (170, 412), "right": (406, 412)}, 18, (241, 149, 94, 54), (208, 392, 40, 38), ((526, 38), 45), (50, 38), {"PowerNeedle": (P_POWER[0], -POWER), "BatteryNeedle": (P_BATTERY[0], -BATTERY)},
+                   warnings={"snow": (173, 512), "battery": (173, 558), "cup": (403, 512), "tire": (403, 558)}, warning_radius=16)
 
     def light(self, theme):
         return NIGHT if theme["shines"] else DAY
@@ -151,15 +167,16 @@ class Bullet(Real, DrawnLook):
             s.gauge(x, y, r, "chrome", "white dial", 0, 0, 7, lip="chrome")
             s.print(circle(x, y, r * .985, fill="#efece2" if not night else "#c9b48c") + (words(name, (x, y + r * .30), r * .125, "#16181a", .5, 700) if name else "") + scales, **lit)
         plain = theme | {"shines": False, "dark": "#16181a"}
+        low = lambda dial, reach, part, colour: bent(dial[0], dial[1] * .93, *(reach * (2 * share - 1) for share in part), dial[1] * .07, colour)
         if full:
             s.slot((444, 46, 712, 330), "dark steel", 5, 3, 14, "pane", 7)
             white(POWER_AT, "POWER", scale(POWER_AT, POWER, -80, 80, 10, 40, "#16181a", plain, .18, sign=kilowatts_at, numbers=.62))
-            white(BATTERY_AT, "BATTERY", scale(BATTERY_AT, BATTERY, 0, 100, 10, 50, "#16181a", plain, .18, numbers=.62))
+            white(BATTERY_AT, "BATTERY", scale(BATTERY_AT, BATTERY, 0, 100, 10, 50, "#16181a", plain, .18, numbers=.62) + low(BATTERY_AT, BATTERY, (0, .15), "#d3261a"))
             white(CLOCK_AT, "", ticks(CLOCK_AT[0], CLOCK_AT[1] * .92, CLOCK_AT[1] * .84, range(0, 360, 6), 1, "#16181a") + ticks(CLOCK_AT[0], CLOCK_AT[1] * .92, CLOCK_AT[1] * .76, range(0, 360, 30), 2.6, "#16181a") + "".join(words(h, point(CLOCK_AT[0], CLOCK_AT[1] * .58, h * 30), 14, "#16181a", 0, 700) for h in (12, 3, 6, 9)))
-            white(OUTSIDE_AT, "\u00b0C", scale(OUTSIDE_AT, OUTSIDE, -20, 40, 5, 20, "#16181a", plain, .22, sign=lambda v: f"\u2212{-v}" if v < 0 else v, numbers=.62))
+            white(OUTSIDE_AT, "\u00b0C", scale(OUTSIDE_AT, OUTSIDE, -20, 40, 5, 20, "#16181a", plain, .22, sign=lambda v: f"\u2212{-v}" if v < 0 else v, numbers=.62) + low(OUTSIDE_AT, OUTSIDE, FREEZING, "#2f8fd0"))
         else:
             white(P_POWER, "", scale(P_POWER, POWER, -80, 80, 10, 40, "#16181a", plain, .20, sign=kilowatts_at, numbers=.64))
-            white(P_BATTERY, "", scale(P_BATTERY, BATTERY, 0, 100, 10, 50, "#16181a", plain, .20, numbers=.64))
+            white(P_BATTERY, "", scale(P_BATTERY, BATTERY, 0, 100, 10, 50, "#16181a", plain, .20, numbers=.64) + low(P_BATTERY, BATTERY, (0, .15), "#d3261a"))
         titles = {"Odometer": "TOTAL KM", "TripCounter": "TRIP KM", "RangeCounter": "RANGE KM", "Outside": "OUTSIDE \u00b0C"}
         for name, title in titles.items():
             if name not in layout.counters:
@@ -190,14 +207,14 @@ class Bullet(Real, DrawnLook):
         s.print("".join(words(step, point(middle, 63 * k, step_at(step)), 20 * k, near if step <= 2 else ink, 0, 800) for step in range(1, MOST + 1))
                 + words("NEAR", (x - 66 * k, y + 56 * k), 15 * k, ink, .3, 800) + words("FAR", (x + 68 * k, y + 56 * k), 15 * k, ink, .3, 800), **lit)
         s.disc(*middle, (SWITCH - 1) * k, -9, 9 * k, "plastic", 2)
-        for (x, y) in layout.lamps.values():
+        for (x, y) in (layout.lamps | layout.warnings).values():
             s.well(x, y, layout.lamp_radius - 1, "chrome", 6, 4 if full else 2.6)
         for (x, y) in layout.turns.values():
             s.well(x, y, layout.turn_radius - 1, "chrome", 6, 4.5 if full else 3)
-        s.print("".join(circle(*at, r + 1, fill="#0b0c0d") for places, r in ((layout.lamps, layout.lamp_radius), (layout.turns, layout.turn_radius)) for at in places.values()))
+        s.print("".join(circle(*at, r + 1, fill="#0b0c0d") for places, r in layout.lamp_groups() for at in places.values()))
         for x, y in (((182, 562), (1418, 562), (520, 562), (1080, 562)) if full else ((288, 590),)):
             pass
-        for x, y in (((196, 470), (540, 470), (1060, 470), (1404, 470)) if full else ((14, 500), (562, 500))):
+        for x, y in (((189, 470), (541, 470), (1059, 470), (1411, 470)) if full else ((14, 500), (562, 500))):
             s.disc(x, y, 6.5 if full else 4.5, -4, .8, "steel", 1)
             s.screw(x, y, 4.6 if full else 3.2, .8, "steel", (x * 7) % 180)
         return s
@@ -225,10 +242,9 @@ class Bullet(Real, DrawnLook):
         end, drawn = start + long, super().background(theme, layout)
         for value in speeds_written(20 if full else 40):
             x = start + long * share_at(value)
-            drawn += path(f"M{x:.1f} {bottom + 2}V{bottom - curve_at(curve, max(.01, share_at(value))) - 4:.1f}", stroke=theme["grid"], stroke_width=1) + (words(value, (x, bottom + (13 if full else 12)), 14 if full else 10, theme["ink"] if value <= 130 else theme["red"], 0))
+            drawn += path(f"M{x:.1f} {bottom + 2}V{bottom - curve_at(curve, max(.01, share_at(value))) - 4:.1f}", stroke=theme["grid"], stroke_width=1) + (words(value, (x, bottom + (13 if full else 12)), 14 if full else 10, theme["ink"], 0))
         drawn += path(f"M{start - 6} {bottom + 2}H{end + 6}", stroke=theme["quiet"], stroke_width=1.5)
-        line = "M" + "L".join(f"{start + long * at / 48:.1f} {bottom - curve_at(curve, at / 48) - 14:.1f}" for at in range(49))
-        drawn += shining(path(line, fill="none", stroke=theme["amber"], stroke_width=2.4, stroke_dasharray="9 5"))
+        drawn += shining(dashes(curve, 0, 1, theme["amber"]))
         drawn += "".join(f'<g opacity="{theme["dim"]}">{moved(bar(curve, number, theme), bar_box(curve, number)[:2])}</g>' for number in range(SPEED_COLUMNS))
         return drawn + words("KM/H", (556, 66) if full else (288, 44), 13 if full else 10, theme["quiet"], 2)
 
@@ -249,7 +265,7 @@ class Bullet(Real, DrawnLook):
 
     def scene(self, theme):
         """Push buttons that light up red for an open door, and a turning switch that clicks to one of seven steps for the distance."""
-        lit = lambda name, at: shining(rect(at[0] - BUTTON[0] / 2 + 2, at[1] - BUTTON[1] / 2 + 2, BUTTON[0] - 4, BUTTON[1] - 4, rx=7, fill="#ff3320")) + rect(at[0] - BUTTON[0] / 2 + 9, at[1] - BUTTON[1] / 2 + 9, BUTTON[0] - 18, BUTTON[1] - 18, rx=5, fill="#ff8a76", opacity=.55) + button_sign(name, "#2b0400")
+        lit = lambda name, at: shining(rect(at[0] - BUTTON[0] / 2 + 2, at[1] - BUTTON[1] / 2 + 2, BUTTON[0] - 4, BUTTON[1] - 4, rx=7, fill="#ff3320")) + rect(at[0] - BUTTON[0] / 2 + 9, at[1] - BUTTON[1] / 2 + 9, BUTTON[0] - 18, BUTTON[1] - 18, rx=5, fill="#ff6a50", opacity=.35) + button_sign(name, "#ffffff")
         return Scene(self.shapes(theme), "", "", {name: lit(name, at) for name, at in BUTTONS.items()}, marks=[self.switch(theme, step) for step in range(1, MOST + 1)])
 
 

@@ -1,4 +1,4 @@
-"""Builds the bead look, after American cars of the late 1930s, into build/bead/ui: no hand for the speed but a bead of glass that runs around the dial and shines in the colour of the band below it, with half round dials of butterscotch plastic."""
+"""Builds the bead look, after American cars of the late 1930s, into build/bead/ui: no hand for the speed but a bead of clear glass that runs around the dial and takes the colour of the band below it, with half round dials in butterscotch plastic."""
 import math
 import sys
 from dataclasses import dataclass
@@ -6,12 +6,12 @@ from dataclasses import dataclass
 from assembly import FULL, PANEL, Wheels
 from bench import CHARGES, DEGREES, DOORS, MOST_SPEED, POWERS, SPEEDS, Bench, Dial, bent, door_places
 from drawing import circle, rect, shining, ticks
-from drawn_look import Hand, Layout
-from forge import hand, kind, made_hand, stops, v2
+from drawn_look import Layout
+from forge import Hand, hand, kind, made_hand, v2
 from round_window import Scene
 from vintage_pictures import point
 
-WHEELS = Wheels("bead", {"speed": (42, 66), "panel_speed": (30, 47), "value": (25, 40), "small": (22, 36), "limit": (12, 23), "panel": (18, 29), "panel_limit": (9, 18)},
+WHEELS = Wheels("bead", {"speed": (42, 66), "panel_speed": (30, 47), "value": (25, 40), "small": (22, 36), "limit": (16, 34), "panel": (18, 29), "panel_limit": (12, 26)},
                 {"Odometer": {6: "tenth"}, "TripCounter": {4: "tenth"}, "SpeedLimit": dict.fromkeys(range(3), "sign")}, {"Odometer": (6, "dot", .42), "TripCounter": (4, "dot", .42)})
 GREEN, AMBER, RED = "#35b552", "#ffa61e", "#f2371c"
 STEPS = 7
@@ -40,6 +40,8 @@ class Dashboard:
 DASHBOARDS = {"full": Dashboard((800, 264), 1, (800, 264), 440, 1, 498), "panel": Dashboard((288, 172), .66, (288, 380), 184, .60, 516)}
 CLOCK, THERMOMETER = (104, 264), (1496, 264)
 SPEED_DIAL = Dial((0, 0), 1, SPEEDS, 48, sweep=SWEEP)
+# The red scale: where the lines and the numbers stand, as shares of the radius of the paper.
+PAPER, LINES, WRITTEN_AT = 224, (.790, .7455, .7188), .589
 LOW, HIGH = ("low", "side", "high", "fog"), ("hold", "wheel", "belt", "brake")
 
 
@@ -56,15 +58,16 @@ def glass_bead(x, y, r, colour, lit):
 class Bead(Bench):
     name, title, fonts, themes, wheels = "bead", "BEAD", {"Josefin": "josefin.ttf"}, THEMES, WHEELS
     family, weight, label_size = "Josefin", 700, 14
+    limit_to_the_end = True
     dials = f"speed 0 {MOST_SPEED} {2 * SWEEP} power -80 80 {2 * FAN} battery 0 100 {2 * FAN} temperature -20 40 260"
     front, quiet, mark, behind_chosen = "#f4e6c6", "#dcc69a", "#ffb640", "#00000058"
     sidebar_trim, tile_view = "chrome", (560, 20, 480)
-    full = Layout("full", FULL, WHEELS.places(Speed=((800, 240), "speed"), SpeedLimit=((800, 313), "limit"), PowerCounter=((360, 408), "value"), Battery=((1240, 408), "value"), Odometer=((246, 66), "small"), RangeCounter=((486, 66), "small"), Outside=((1114, 66), "small"), TripCounter=((1354, 66), "small")),
-                  {name: (first + at * 56, 552) for first, names in ((392, LOW), (1040, HIGH)) for at, name in enumerate(names)}, 21, {"left": (624, 552), "right": (976, 552)}, 23, (773, 286, 54, 54), (680, 516, 60, 72), ((1408, 550), 116), (192, 550),
-                  {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), ((800, 264), -SWEEP)), "PowerNeedle": ((360, 264), -FAN), "BatteryNeedle": ((1240, 264), -FAN), "TemperatureNeedle": (THERMOMETER, -130), "HourHand": (CLOCK, 0), "MinuteHand": (CLOCK, 0)})
-    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 153), "panel_speed"), SpeedLimit=((288, 203), "panel_limit"), PowerCounter=((104, 440), "panel"), Battery=((472, 440), "panel"), TripCounter=((288, 404), "panel"), RangeCounter=((60, 54), "panel"), Outside=((516, 54), "panel")),
-                   {name: (288 + side * (32 + at * 64), 488) for side, names in ((-1, LOW[::-1]), (1, HIGH)) for at, name in enumerate(names)}, 19, {"left": (48, 190), "right": (528, 190)}, 23, (266, 181, 44, 44), (200, 528, 44, 62), ((490, 559), 86), (86, 559),
-                   {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), ((288, 172), -SWEEP)), "PowerNeedle": ((104, 380), -FAN), "BatteryNeedle": ((472, 380), -FAN)})
+    full = Layout("full", FULL, WHEELS.places(Speed=((800, 239), "speed"), SpeedLimit=((800, 319), "limit"), PowerCounter=((360, 408), "value"), Battery=((1240, 408), "value"), Odometer=((246, 66), "small"), TripCounter=((474, 66), "small"), RangeCounter=((1126, 66), "small"), Outside=((1354, 66), "small")),
+                  {name: (first + at * 56, 552) for first, names in ((392, LOW), (1040, HIGH)) for at, name in enumerate(names)}, 21, {"left": (624, 552), "right": (976, 552)}, 23, (765, 284, 70, 70), (680, 516, 60, 72), ((1408, 550), 116), (192, 550),
+                  {"SpeedNeedle": ((800, 264), -SWEEP), "PowerNeedle": ((360, 264), -FAN), "BatteryNeedle": ((1240, 264), -FAN), "TemperatureNeedle": (THERMOMETER, -130), "HourHand": (CLOCK, 0), "MinuteHand": (CLOCK, 0)}, warnings={"cup": (262, 408), "tire": (458, 408), "battery": (1142, 408), "snow": (1338, 408)}, warning_radius=23)
+    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 153), "panel_speed"), SpeedLimit=((288, 208), "panel_limit"), PowerCounter=((104, 440), "panel"), Battery=((472, 440), "panel"), TripCounter=((288, 404), "panel"), RangeCounter=((60, 54), "panel"), Outside=((516, 54), "panel")),
+                   {name: (288 + side * (32 + at * 64), 488) for side, names in ((-1, LOW[::-1]), (1, HIGH)) for at, name in enumerate(names)}, 19, {"left": (48, 190), "right": (528, 190)}, 23, (262, 182, 52, 52), (200, 528, 44, 62), ((490, 559), 86), (86, 559),
+                   {"SpeedNeedle": ((288, 172), -SWEEP), "PowerNeedle": ((104, 380), -FAN), "BatteryNeedle": ((472, 380), -FAN)}, warnings={"cup": (34, 118), "tire": (84, 118), "battery": (492, 118), "snow": (542, 118)}, warning_radius=19)
 
     def materials(self, theme):
         return {"lacquer": kind(theme["lacquer"], 0, .10, 1, painted=True, more="m.colour*=.6+.7*exp(-pow((p.y-240.)/240.,2.));"), "plastic": kind(theme["plastic"], 0, .14, .9, more="float w=cloud(p.xy*.012); m.colour*=.75+.5*w;")}
@@ -84,7 +87,7 @@ class Bead(Bench):
             self.half_dial(s, theme, (board.halves[0] + side * board.away, board.halves[1]), board.half_scale, labels, minor, zones)
         if full:
             s.sink(Dial(CLOCK, 65, HOURS, 60, sweep=180, size=19, written_at=.68), theme, self.write, "chrome", 13, 20)
-            s.sink(Dial(THERMOMETER, 65, DEGREES, 12, size=15, written_at=.68, title=("\u00b0C", .46)), theme, self.write, "chrome", 13, 20)
+            s.sink(Dial(THERMOMETER, 65, DEGREES, 12, size=15, written_at=.68, title=("\u00b0C", .46), blue=(0, 23 / 60)), theme, self.write, "chrome", 13, 20)
         s.box(-20, board.ledge + 8, size[0] + 40, 130, 0, 16, "plastic", 8, 8)
         s.box(-20, board.ledge, size[0] + 40, 8, 0, 20, "chrome", 3, 3)
         on_dial, on_half = ("Speed",), ("PowerCounter", "Battery")
@@ -153,7 +156,7 @@ class Bead(Bench):
         light, night, board, name = self.light(theme), theme["shines"], DASHBOARDS[layout.name], layout.name
         k = board.scale
         red = lambda part, length, wide, hub, tail=.15: hand(f"bead-{name}-{part}-{night}", length, wide, hub, light, "#a82416" if night else "#8a1d12", "chrome", .5 if night else None, tail, .35)
-        found = stops(round(212 * k), light, "#8a1d10", "chrome") | {"SpeedNeedle": self.bead(f"{name}-{night}", k, light)}
+        found = {"SpeedNeedle": self.bead(f"{name}-{night}", k, light)}
         for part in ("Power", "Battery"):
             found[f"{part}Needle"] = red("half", 122 * board.half_scale, 8 * board.half_scale + 1, 15 * board.half_scale + 1)
         if name == "full":
@@ -167,6 +170,12 @@ class Bead(Bench):
         ring = made_hand(f"bead-{name}", light, side, above, tall - above, {}, lambda s, hub: s.ring(hub[0], hub[1] - TRACK * k, r, r * 1.27, 0, 12, "chrome", r * .13), 90)
         glass = '<defs><radialGradient id="glass"><stop offset="0" stop-color="#fffbe4" stop-opacity=".92"/><stop offset=".34" stop-color="#fff3c0" stop-opacity=".55"/><stop offset=".72" stop-color="#fff" stop-opacity=".10"/><stop offset="1" stop-color="#200" stop-opacity=".42"/></radialGradient></defs>'
         return Hand(glass + circle(0, round(-TRACK * k, 1), round(r, 1), fill="url(#glass)") + ring.drawn, ring.side, ring.above, 2)
+
+    def bars(self, layout, theme):
+        """The scale above the limit in red."""
+        board = DASHBOARDS[layout.name]
+        k = board.scale
+        return {"LimitLine": self.red_scale(Dial(board.hub, PAPER * k, SPEEDS, 48, sweep=SWEEP, size=max(30 * k, 20), written_at=WRITTEN_AT), LINES[:2], LINES[2], (max(1.8 * k, 1.5), max(3.6 * k, 2.6)), "#c4160a")}
 
     def scene(self, theme):
         places = DOOR_PLACES

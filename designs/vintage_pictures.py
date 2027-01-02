@@ -10,7 +10,7 @@ from PIL import Image
 
 from vintage_lettering import written
 
-GREEN, RED, BLUE, AMBER = "#2fd36a", "#ff3b2f", "#4b8dff", "#ffa52a"
+GREEN, RED, BLUE, AMBER, ICE = "#2fd36a", "#ff3b2f", "#4b8dff", "#ffa52a", "#63c8ff"
 NEEDLE, LIT = "#ff4a1c", "#f4f1e6"
 CAP = ('<radialGradient id="cap"><stop offset="0" stop-color="#6d7074"/><stop offset=".36" stop-color="#8f9397"/>'
        '<stop offset=".42" stop-color="#f7f8f8"/><stop offset=".8" stop-color="#cfd2d5"/><stop offset="1" stop-color="#777b80"/></radialGradient>')
@@ -189,6 +189,10 @@ SYMBOLS = {
     "brake": ('<circle cx="24" cy="16" r="10.500"/><circle cx="24" cy="16" r="3" fill="currentColor"/><path d="M9.500 6C5.500 12 5.500 20 9.500 26M38.500 6C42.500 12 42.500 20 38.500 26"/>', RED),
     "belt": ('<circle cx="24" cy="7" r="5"/><path d="M12 30V23C12 17 16 15 24 15C32 15 36 17 36 23V30M34 13L15 30"/>', RED),
     "wheel": ('<circle cx="24" cy="16" r="13"/><path d="M12 14C18 11 30 11 36 14M24 18V28M20 13L22 18H26L28 13"/>', BLUE),
+    "snow": ("".join(f'<path d="M24 16V2.500M24 8L19.500 4M24 8L28.500 4" transform="rotate({turned} 24 16)"/>' for turned in range(0, 360, 60)), ICE),
+    "battery": ('<path d="M7 7H39V25H7ZM39 12H43V20H39"/><path d="M13 12V20" stroke-width="5"/>', RED),
+    "tire": ('<path d="M15 27H33M15 27C6 18 8 8 14 3M33 27C42 18 40 8 34 3M24 7V16M24 21V21.500M16 27V30.500M21.300 27V30.500M26.700 27V30.500M32 27V30.500"/>', AMBER),
+    "cup": ('<path d="M10 12H32V21C32 27 28 29 21 29C14 29 10 27 10 21ZM32 15H35C41 15 41 24 35 24H31.500M15 7.500C13 5 17 4 15 1.500M21 7.500C19 5 23 4 21 1.500M27 7.500C25 5 29 4 27 1.500"/>', AMBER),
     "left": ('<path d="M4 16L20 4V11H44V21H20V28Z" fill="currentColor"/>', GREEN),
     "right": ('<path d="M44 16L28 4V11H4V21H28V28Z" fill="currentColor"/>', GREEN),
 }

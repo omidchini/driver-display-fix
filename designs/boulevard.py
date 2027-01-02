@@ -1,17 +1,23 @@
-"""Builds the boulevard look, after American luxury cars of the late 1930s, into build/boulevard/ui: metal turned in small circles, cream dials with black rings, and red lacquer."""
+"""Builds the boulevard look, after American luxury cars of the late 1930s, into build/boulevard/ui: metal turned in small circles, cream dials with black rings, two gauges in the shape of a fan, and red lacquer."""
+import math
 import sys
 
 from assembly import FULL, PANEL, Wheels
 from drawing import SHADOW, arc, circle, kilowatts_at, light, linear, path, placed, point, rect, shining, ticks, written
 from drawn_look import DrawnLook, Layout, doors
-from forge import SHADE, Forge, Real, brighter, hand, kind, medal, stops, v2
+from forge import SHADE, Forge, Real, brighter, hand, kind, stops, v2
 from number_drums import NumberDrums
 from round_window import Scene
 
 GEOMETRIC, SLAB = "Josefin", "Rokkitt"
-WHEELS = Wheels("boulevard", {"speed": (44, 68), "panel_speed": (31, 48), "total": (21, 36), "small": (19, 32), "limit": (22, 34), "tiny": (13, 23), "panel": (18, 30), "panel_plate": (19, 30), "panel_limit": (15, 25)},
+WHEELS = Wheels("boulevard", {"speed": (44, 68), "panel_speed": (31, 48), "total": (21, 36), "small": (19, 32), "limit": (22, 34), "tiny": (13, 23), "panel": (18, 30), "panel_plate": (19, 30), "panel_limit": (21, 32)},
                 {"Odometer": {6: "tenth"}, "TripCounter": {4: "tenth"}, "SpeedLimit": dict.fromkeys(range(3), "sign")}, {"Odometer": (6, "dot", .42), "TripCounter": (4, "dot", .42)})
-SPEED, POWER, BATTERY, OUTSIDE, DISTANCE = 130, 120, 120, 110, 62
+SPEED, POWER, BATTERY, OUTSIDE, DISTANCE = 130, 120, 120, 110, 29
+ICE = "#5cc0ea"
+# Both fans, for the doors and for the distance: how far their point lies below the middle, half their angle, and their edges around that point.
+POINT, HALF_FAN, INNER, OUTER = 92, 36, 24, 178
+FIELDS = {"left_front": (-1, 1, "FL"), "hood": (0, 1, "F"), "right_front": (1, 1, "FR"), "left_back": (-1, 0, "RL"), "trunk": (0, 0, "T"), "right_back": (1, 0, "RR")}
+ROWS = (40, 108), (111, 172)
 MOST_SPEED = 240
 SPEED_DIAL, POWER_DIAL, BATTERY_DIAL, CLOCK, OUTSIDE_DIAL = ((800, 266), 222), ((284, 212), 152), ((1316, 212), 152), ((512, 440), 54), ((1088, 440), 54)
 PANEL_SPEED_DIAL, PANEL_POWER_DIAL, PANEL_BATTERY_DIAL = ((288, 200), 156), ((96, 412), 64), ((480, 412), 64)
@@ -51,21 +57,18 @@ def on_power(value):
     return value / 80 * POWER
 
 
-def levers(s, opened):
-    """Six small levers of chrome on black plates. Each points up while its door is closed, and down on a red plate when it is open."""
-    for x, y, letters in LEVERS:
-        s.box(x + 79, y + 73, 42, 54, 0, 8, "chrome", 7, 2)
-        s.box(x + 81.5, y + 75.5, 37, 49, 0, 9, "shining slot" if opened else "slot", 5, 1)
-        s.box(x + 94, y + 100, 12, 21, 0, 9.6, "ring", 6, .4)
-        s.disc(x + 100, y + (116 if opened else 105), 6.4, 8, 20, "chrome", 4)
+def field(angle, row, room=0):
+    """One of six fields of the fan for the doors, which lie in it as the doors do."""
+    near, far = ROWS[row]
+    half = HALF_FAN / 3
+    edge = lambda reach, side: point((0, POINT), reach, angle * 2 * half + side * (half - math.degrees((1.5 + room) / reach)))
+    corners = [edge(near + room, -1), *(edge(far - room, at / 4 - 1) for at in range(9)), edge(near + room, 1)]
+    return "M" + "L".join(f"{x:.2f} {y:.2f}" for x, y in corners) + "Z"
 
 
-def letters_of_the_levers(colour):
-    return "".join(written(letters, (x, y - 11), 24, colour, SLAB, 700) for x, y, letters in LEVERS)
-
-
-LEVERS = [(-45, -29, "FL"), (0, -29, "F"), (45, -29, "FR"), (-45, 29, "RL"), (0, 29, "T"), (45, 29, "RR")]
-DOOR_OF_THE_LEVER = "left_front", "hood", "right_front", "left_back", "trunk", "right_back"
+def letters_in(angle, row, letters, colour):
+    near, far = ROWS[row]
+    return written(letters, point((0, POINT), near + (far - near) * (.56 if row else .72), angle * 2 * HALF_FAN / 3), 32 if row else 19, colour, SLAB, 700)
 
 
 class Boulevard(NumberDrums, Real, DrawnLook):
@@ -77,10 +80,10 @@ class Boulevard(NumberDrums, Real, DrawnLook):
     needles = {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), (SPEED_DIAL[0], -SPEED)), "PowerNeedle": (POWER_DIAL[0], -POWER), "BatteryNeedle": (BATTERY_DIAL[0], -BATTERY), "TemperatureNeedle": (OUTSIDE_DIAL[0], -OUTSIDE), "HourHand": (CLOCK[0], 0), "MinuteHand": (CLOCK[0], 0)}
     full = Layout("full", FULL, WHEELS.places(Speed=((800, 338), "speed"), PowerCounter=((284, 266), "small"), Battery=((1316, 254), "small"), RangeCounter=((1316, 341), "small"), Odometer=((335, 485), "total"), TripCounter=((1265, 485), "total"), SpeedLimit=((800, 444), "limit")),
                   {name: (x, 543) for name, x in zip(("low", "side", "high", "fog", "hold", "wheel", "belt", "brake"), (506, 558, 610, 662, 938, 990, 1042, 1094))}, 20, {"left": (556, 64), "right": (1044, 64)}, 22, (738, 412, 124, 64), (704, 518, 48, 50),
-                  ((1470, 484), 74), (130, 484), needles)
+                  ((1464, 486), 74), (136, 486), needles, warnings={"tire": (246, 402), "cup": (322, 402), "battery": (1278, 402), "snow": (1354, 402)}, warning_radius=19)
     panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 250), "panel_speed"), PowerCounter=((96, 436), "tiny"), Battery=((480, 436), "tiny"), TripCounter=((288, 481), "panel"), Outside=((96, 545), "panel_plate"), RangeCounter=((480, 545), "panel_plate"), SpeedLimit=((288, 329), "panel_limit")),
-                  {name: (x, y) for name, x, y in zip(("low", "side", "high", "fog", "hold", "wheel", "belt", "brake"), (216, 264, 312, 360) * 2, (525,) * 4 + (565,) * 4)}, 14, {"left": (44, 160), "right": (532, 160)}, 17, (244, 305, 88, 48), (208, 380, 40, 42),
-                  ((512, 72), 52), (64, 72), {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), (PANEL_SPEED_DIAL[0], -SPEED)), "PowerNeedle": (PANEL_POWER_DIAL[0], -POWER), "BatteryNeedle": (PANEL_BATTERY_DIAL[0], -BATTERY)})
+                  {name: (x, y) for name, x, y in zip(("low", "side", "high", "fog", "hold", "wheel", "belt", "brake"), (216, 264, 312, 360) * 2, (525,) * 4 + (565,) * 4)}, 14, {"left": (44, 168), "right": (532, 168)}, 17, (230, 300, 116, 56), (208, 380, 40, 42),
+                  ((512, 66), 46), (64, 66), {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), (PANEL_SPEED_DIAL[0], -SPEED)), "PowerNeedle": (PANEL_POWER_DIAL[0], -POWER), "BatteryNeedle": (PANEL_BATTERY_DIAL[0], -BATTERY)}, warnings={"tire": (44, 226), "cup": (44, 284), "battery": (532, 226), "snow": (532, 284)}, warning_radius=17)
     instruments = {"full": (SPEED_DIAL, POWER_DIAL, BATTERY_DIAL, FULL_PLATES), "panel": (PANEL_SPEED_DIAL, PANEL_POWER_DIAL, PANEL_BATTERY_DIAL, PANEL_PLATES)}
 
     def shapes(self, theme):
@@ -129,7 +132,7 @@ class Boulevard(NumberDrums, Real, DrawnLook):
                 + "".join(slab(v, point(middle, r * .775, on_speed(v)), r * .125, ring_ink if v < 140 else "#ff7a5a") for v in range(0, 241, 20)), **shines)
         s.print(capitals("KM/H", (middle[0], middle[1] - r * .40), r * .070, ink, 2), **shines)
         middle, r = power
-        s.print(self.scale(power, POWER, 32 if full else 16, 4, ring_ink) + arc(middle, r * .80, -POWER, -1, r * .030, "#3fa56a") + arc(middle, r * .80, 1, POWER, r * .030, "#e08a1c"), **shines)
+        s.print(self.scale(power, POWER, 32 if full else 16, 4, ring_ink), **shines)
         s.print("".join(slab(kilowatts_at(v), point(middle, r * .56, on_power(v)), r * (.15 if full else .19), ink) for v in ((-80, -40, 0, 40, 80) if full else (0,))) + (capitals("POWER", (middle[0], middle[1] - r * .33), r * .085, ink, 1.5) if full else ""), **shines)
         middle, r = battery
         s.print(self.scale(battery, BATTERY, 20 if full else 10, 4 if full else 2, ring_ink) + arc(middle, r * .80, along(BATTERY, 0), along(BATTERY, .15), r * .030, "#d8281c"), **shines)
@@ -140,7 +143,9 @@ class Boulevard(NumberDrums, Real, DrawnLook):
             c, r = CLOCK
             s.print(ticks(c, r * .92, r * .86, range(0, 360, 6), .8, ink) + ticks(c, r * .92, r * .80, range(0, 360, 30), 2, ink) + "".join(slab(number, point(c, r * .62, number * 30), r * .29, ink) for number in (12, 3, 6, 9)), **shines)
             c, r = OUTSIDE_DIAL
-            s.print(ticks(c, r * .92, r * .84, [along(OUTSIDE, at / 12) for at in range(13)], .9, ink) + ticks(c, r * .92, r * .78, [along(OUTSIDE, at / 3) for at in range(4)], 2.2, ink) + "".join(slab(str(v).replace("-", "\u2212"), point(c, r * .57, along(OUTSIDE, (v + 20) / 60)), r * .27, ink) for v in (-20, 0, 20, 40)) + capitals("\u00b0C", (c[0], c[1] + r * .60), r * .22, ink), **shines)
+            s.print(ticks(c, r * .92, r * .84, [along(OUTSIDE, at / 12) for at in range(13)], .9, ink) + ticks(c, r * .92, r * .78, [along(OUTSIDE, at / 3) for at in range(4)], 2.2, ink) + arc(c, r * .94, along(OUTSIDE, 0), along(OUTSIDE, 23 / 60), r * .06, ICE) + "".join(slab(str(v).replace("-", "\u2212"), point(c, r * .57, along(OUTSIDE, (v + 20) / 60)), r * .27, ink) for v in (-20, 0, 20, 40)) + capitals("\u00b0C", (c[0], c[1] + r * .60), r * .22, ink), **shines)
+        for middle in (layout.doors, layout.window[0]):
+            self.fan(s, middle, layout.window[1] / 100)
         x, y, w, h = BLOCKS[layout.name]
         s.parts.append(("block", "box", (x, y, w, h)))
         s.box(x - 3, y - 3, w + 6, h + 6, -4, 9, "chrome", 17 if full else 13, 2)
@@ -170,11 +175,18 @@ class Boulevard(NumberDrums, Real, DrawnLook):
         a, top, step, tall = layout.gears
         s.slot((a - 4, top, 4 * step + 8, tall), "chrome", 3.5 if full else 2.6, 17 if full else 9, 8, "card", 6)
         s.print(rect(a - 5, top - 1, 4 * step + 10, tall + 2, fill=theme["card"]))
-        for places, r in ((layout.lamps, layout.lamp_radius), (layout.turns, layout.turn_radius)):
+        for places, r in layout.lamp_groups():
             for at in places.values():
                 s.well(*at, r - 1, "chrome", 17 if places is layout.lamps else 10, 3.6 if full else 2.6)
                 s.print(circle(*at, r, fill="#0b0b0c"))
         return s
+
+    def fan(self, s, middle, k):
+        """A gauge in the shape of a fan, narrow below and wide above, in a rim of chrome."""
+        s.parts.append((f"fan at {middle[0]}", "box", (middle[0] - 108 * k, middle[1] - 92 * k, 216 * k, 172 * k)))
+        half = math.radians(HALF_FAN)
+        s.code.append(f"{{ vec2 f=q-{v2(middle[0], middle[1] + POINT * k)}; float d=smax(max(length(f)-{OUTER * k:.1f},{INNER * k:.1f}-length(f)),abs(f.x)*{math.cos(half):.4f}+f.y*{math.sin(half):.4f},{8 * k:.1f});"
+                      f" h=U(h,vec2(ext(abs(d-{4 * k:.1f})-{5 * k:.1f},p.z,-10.,12.,3.)*.8,{s.of('chrome')}.)); h=U(h,vec2(ext(d,p.z,-10.,8.,.5),{s.of('ring')}.)); }}")
 
     def lamp(self, name, radius, theme, on):
         return Real.lamp(self, name, radius, theme | {"lamp_off": "#55504a"}, on)
@@ -204,35 +216,20 @@ class Boulevard(NumberDrums, Real, DrawnLook):
         return found
 
     def scene(self, theme):
-        night, light = theme["shines"], self.light(theme)
-        name = "Night" if night else "Day"
+        night = theme["shines"]
         cream, ink = theme["cream"], theme["ink"]
         turned = lambda step: along(DISTANCE, (step - 1) / 6)
 
-        def fan(radius):
-            corners = [point((0, 0), radius, angle) for angle in range(-DISTANCE - 9, DISTANCE + 10, 6)]
-            return "M0 22L" + "L".join(f"{x:.2f} {y + 22:.2f}" for x, y in corners) + "Z"
-        lift = lambda content: placed(content, 0, 22)
-        drawn = circle(0, 0, 100, fill=cream) + rect(-35, 51, 70, 24, fill="#8f0d0f") + path(fan(112), fill=theme["black"]) + path(fan(106), fill=cream) + lift(ticks((0, 0), 101, 90, [turned(step) for step in range(1, 8)], 3, ink) + ticks((0, 0), 101, 95, [turned(1 + step / 2) for step in range(13)], 1.5, ink) + "".join(slab(step, point((0, 0), 74, turned(step)), 24, ink) for step in range(1, 8))
-                                                                                            + arc((0, 0), 47, turned(1), turned(2), 5, theme["red"]) + arc((0, 0), 47, turned(2), turned(3), 5, theme["amber"]) + arc((0, 0), 47, turned(3), turned(7), 5, theme["green"]))
-
-        def cover(s):
-            s.ring(100, 100, 92, 100, 0, 9, "chrome", 3)
-            s.box(66, 152, 68, 22, 0, 7, "lacquer", 6, 2)
-            s.disc(100, 122, 14, 0, 9, "chrome", 3)
-        behind = self.window_medal(f"fan-{name}", light, "ivory", drawn, cover, theme, night)
-        closed, opened = (self.window_medal(f"levers-{name}-{state}", light, "lacquer", circle(0, 0, 100, fill="#8f0d0f"), lambda s, state=state: (s.ring(100, 100, 92, 100, 0, 9, "chrome", 3), levers(s, state)), theme, night) + letters_of_the_levers("#ffffff" if state else theme["digit"]) for state in (False, True))
-        lit = {door: f'<clipPath id="lever_{door}">{rect(x - 21, y - 27, 42, 54, rx=7)}</clipPath><g clip-path="url(#lever_{door})">{opened}</g>' for door, (x, y, _) in zip(DOOR_OF_THE_LEVER, LEVERS)}
-        pointer = placed(path("M-3.4 8L-1.2 -84H1.2L3.4 8Z", fill="#c01a12" if not night else "#ff4a30") + circle(0, 0, 8, fill="url(#chrome)"), 0, 0)
-        return Scene(self.shapes(theme), behind + capitals("GAP", (0, 63), 14, "#fff1cf", 2), closed, lit, hand=pointer, hand_rests_at=-DISTANCE, hand_at=(0, 22), hand_reach=(11, 86, 11))
-
-    def window_medal(self, name, light, ground, printed, more, theme, night):
-        s = Forge((200, 200), dict(light, eye="900."), self.materials(theme), 1.0 if night else 0)
-        s.board(ground)
-        s.print(f'<g transform="translate(100 100)">{printed}</g>', shines=night and ground == "ivory")
-        more(s)
-        where = s.picture(f"boulevard-{name}", 110, tuple(self.fonts.values()))
-        return f'<clipPath id="whole_{name}"><circle r="100"/></clipPath><g clip-path="url(#whole_{name})"><image href="{where.as_uri()}" x="-100" y="-100" width="200" height="200"/></g>'
+        hub = (0, POINT)
+        face = path("M" + "L".join(f"{x:.2f} {y:.2f}" for x, y in [*(point(hub, OUTER - 6, at) for at in range(-HALF_FAN, HALF_FAN + 1, 6)), *(point(hub, INNER + 4, at) for at in range(HALF_FAN, -HALF_FAN - 1, -6))]) + "Z", fill=cream)
+        drawn = face + ticks(hub, 164, 148, [turned(step) for step in range(1, 8)], 3.4, ink) + ticks(hub, 164, 155, [turned(1 + step / 2) for step in range(13)], 1.6, ink) + "".join(slab(step, point(hub, 126, turned(step)), 30, ink) for step in range(1, 8))
+        drawn += arc(hub, 94, turned(1), turned(2), 7, theme["red"]) + arc(hub, 94, turned(2), turned(3), 7, theme["amber"]) + arc(hub, 94, turned(3), turned(7), 7, theme["green"])
+        behind = drawn + capitals("GAP", (0, 34), 17, ink, 2)
+        closed = "".join(path(field(angle, row), fill=cream, stroke=ink, stroke_width=1.6) + letters_in(angle, row, letters, ink) for angle, row, letters in FIELDS.values())
+        lit = {door: shining(path(field(angle, row, 1), fill="#ff2a18")) + letters_in(angle, row, letters, "#ffffff") for door, (angle, row, letters) in FIELDS.items()}
+        pointer = path("M-4.4 -30L-1.3 -164H1.3L4.4 -30Z", fill="#c01a12" if not night else "#ff4a30")
+        area = (-112, -92, 224, 196)
+        return Scene(self.shapes(theme), behind, closed, lit, hand=pointer, hand_rests_at=-DISTANCE, hand_at=(0, POINT), hand_reach=(14, 168, 3), area=area, doors_area=area)
 
 
 if __name__ == "__main__":

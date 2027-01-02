@@ -3,23 +3,23 @@ import sys
 from dataclasses import dataclass
 
 from assembly import FULL, PANEL, Wheels
-from bench import CHARGES, DEGREES, DOORS, MOST_SPEED, POWERS, Bench, Dial, door_places
+from bench import CHARGES, DEGREES, DOORS, ICE, MOST_SPEED, POWERS, Bench, Dial, door_places
 from drawing import circle, path, placed, rect, shining
 from drawn_look import Bars, Column, Layout
 from forge import hand, kind, v2
-from number_drums import drum_behind, turned_away
-from round_window import Number, Scene
+from round_window import Scene
 from too_fast import LIMIT_LINES
 from vintage_pictures import walnut
 
-WHEELS = Wheels("column", {"speed": (46, 72), "panel_speed": (34, 54), "value": (25, 40), "small": (22, 36), "limit": (13, 27), "panel": (18, 29), "panel_limit": (11, 22)},
+WHEELS = Wheels("column", {"speed": (44, 69), "panel_speed": (30, 48), "value": (25, 40), "small": (22, 36), "limit": (16, 33), "panel": (18, 29), "panel_limit": (13, 27)},
                 {"Odometer": {6: "tenth"}, "TripCounter": {4: "tenth"}, "SpeedLimit": dict.fromkeys(range(3), "sign")}, {"Odometer": (6, "dot", .42), "TripCounter": (4, "dot", .42)})
 YELLOW, ORANGE, RED, AMBER, GREEN, LIT = "#ffd22e", "#ff8a1a", "#ff3a1e", "#ffb02e", "#6fd06a", "#f4f1e6"
 # Each colour begins with stripes at the first speed, and is whole from the second on.
 COLOURS = (50, 90, ORANGE), (130, 170, RED)
 STRIPES = 3
 DOOR_PLACES = door_places(58, 39)
-STEPS = 7
+GAPS = [(step / 6, step + 1) for step in range(7)]
+FROST = 23 / 60  # Up to 3 degrees, on the scale of the temperature.
 THEMES = {
     "Day": dict(paper="#121314", ink="#f4f1e6", label="#f4e6c8", digit="#f4f1e6", digit_tenth="#a3180f", drum="#26262a", drum_tenth="#f4f1e6", sign_paper="#f4f1e6", sign_ink="#1b1712", quiet="#9a9184", lamp_off="#6a655e", empty="#2b2723", gear="#2a1a0e", door="#8c8375",
                 wood=(126, 66, 30), leather="#7a1a18", ivory="#efe8d4", paper_glows=0, shines=False),
@@ -28,7 +28,7 @@ THEMES = {
 }
 HOURS = [((hour / 12 + .5) % 1, hour or 12) for hour in (0, 3, 6, 9)]
 READY = (1312, 524, 224, 48)
-GAPS = [(at / STEPS, at) for at in range(STEPS + 1)]
+NARROW = "Saira"  # The font of the tall numbers beside the column.
 RANGES = [(value / 400, value) for value in range(0, 401, 100)]
 LOW, HIGH = ("low", "side", "high", "fog"), ("hold", "wheel", "belt", "brake")
 
@@ -53,26 +53,21 @@ class Shrine:
 
 
 SPEEDS = {"full": Shrine(800, 26, 336, 456, 62, 350, 40), "panel": Shrine(288, 16, 246, 354, 42, 274, 32)}
-SMALL = {"full": {"power": Shrine(530, 86, 136, 316, 114, 372, 22, 22), "battery": Shrine(1070, 86, 136, 316, 114, 372, 22, 22), "gap": Shrine(366, 86, 124, 316, 114, 372, 22, 20), "range": Shrine(1234, 86, 124, 316, 114, 372, 22, 20)},
+SMALL = {"full": {"power": Shrine(530, 86, 136, 316, 114, 372, 22, 22), "battery": Shrine(1070, 86, 136, 316, 114, 372, 22, 22), "outside": Shrine(366, 86, 124, 316, 114, 372, 22, 20), "range": Shrine(1234, 86, 124, 316, 114, 372, 22, 20)},
          "panel": {"power": Shrine(82, 92, 120, 246, 114, 314, 22, 20), "battery": Shrine(494, 92, 120, 246, 114, 314, 22, 20)}}
 
 
-def gap_bar(number, wide, high, colour):
-    """One of the seven pieces of the column for the distance."""
-    return rect(0, high * (1 - number / STEPS) + 1.5, wide, high / STEPS - 3, fill=colour, rx=2)
-
-
 class ColumnLook(Bench):
-    name, title, fonts, themes, wheels = "column", "COLUMN", {"Josefin": "josefin.ttf"}, THEMES, WHEELS
+    name, title, fonts, themes, wheels = "column", "COLUMN", {"Josefin": "josefin.ttf", NARROW: "saira.ttf"}, THEMES, WHEELS
     family, label_size = "Josefin", 14
-    dials = "temperature -20 40 260 range 0 400 1"
+    dials = "temperature -20 40 260 range 0 400 1 distance 1 7 260"
     front, quiet, mark, behind_chosen = "#f4e6c8", "#d9c29a", "#ffd22e", "#00000058"
     sidebar_trim, tile_view = "chrome", (600, 30, 400)
-    full = Layout("full", FULL, WHEELS.places(Speed=((800, 430), "speed"), SpeedLimit=((922, 430), "limit"), PowerCounter=((530, 444), "value"), Battery=((1070, 444), "value"), RangeCounter=((1234, 444), "small"), Odometer=((148, 400), "small"), TripCounter=((1452, 400), "small")),
-                  {name: (first + at * 56, 548) for first, names in ((376, LOW), (1056, HIGH)) for at, name in enumerate(names)}, 21, {"left": (610, 548), "right": (990, 548)}, 24, (892, 400, 60, 60), (668, 516, 66, 66), ((366, 444), 100), (176, 548),
-                  {"TemperatureNeedle": ((1452, 184), -130), "HourHand": ((148, 184), 0), "MinuteHand": ((148, 184), 0)}, gear_sign=READY)
-    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 328), "panel_speed"), SpeedLimit=((376, 328), "panel_limit"), PowerCounter=((82, 372), "panel"), Battery=((494, 372), "panel"), TripCounter=((288, 430), "panel"), RangeCounter=((494, 438), "panel"), Outside=((82, 438), "panel")),
-                   {name: (288 + side * (32 + at * 64), 488) for side, names in ((-1, LOW[::-1]), (1, HIGH)) for at, name in enumerate(names)}, 19, {"left": (42, 32), "right": (534, 32)}, 20, (354, 306, 44, 44), (196, 528, 46, 58), ((486, 557), 84), (90, 557))
+    full = Layout("full", FULL, WHEELS.places(Speed=((800, 430), "speed"), SpeedLimit=((914, 430), "limit"), PowerCounter=((530, 444), "value"), Battery=((1070, 444), "value"), RangeCounter=((1234, 444), "small"), Outside=((366, 444), "small"), Odometer=((148, 400), "small"), TripCounter=((1452, 400), "small")),
+                  {name: (first + at * 56, 548) for first, names in ((456, LOW), (976, HIGH)) for at, name in enumerate(names)}, 21, {"left": (670, 64), "right": (930, 64)}, 21, (877, 393, 74, 74), (668, 516, 66, 66), ((1452, 184), 84), (176, 548),
+                  {"HourHand": ((148, 184), 0), "MinuteHand": ((148, 184), 0)}, gear_sign=READY, warnings={"tire": (344, 548), "cup": (400, 548), "battery": (1200, 548), "snow": (1256, 548)}, warning_radius=21)
+    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 328), "panel_speed"), SpeedLimit=((374, 328), "panel_limit"), PowerCounter=((82, 372), "panel"), Battery=((494, 372), "panel"), TripCounter=((288, 430), "panel"), RangeCounter=((494, 438), "panel"), Outside=((82, 438), "panel")),
+                   {name: (288 + side * (32 + at * 64), 488) for side, names in ((-1, LOW[::-1]), (1, HIGH)) for at, name in enumerate(names)}, 19, {"left": (188, 40), "right": (388, 40)}, 14, (344, 298, 60, 60), (196, 528, 46, 58), ((486, 557), 84), (90, 557), warnings={"tire": (38, 34), "cup": (88, 34), "battery": (488, 34), "snow": (538, 34)}, warning_radius=19)
 
     def materials(self, theme):
         return {"walnut": kind("#6b3a1a", 0, .12, 1, painted=True), "ivory": kind(theme["ivory"], 0, .20, .7), "hide": kind(theme["leather"], 0, .42, .3, more="m.colour*=.8+.35*cloud(p.xy*.03);")}
@@ -93,26 +88,36 @@ class ColumnLook(Bench):
         s.over += self.tall_scale(SPEEDS[layout.name], theme, full) + "".join(self.small_scale(name, at, theme, full) for name, at in SMALL[layout.name].items())
         if full:
             s.sink(Dial((148, 184), 92, HOURS, 60, sweep=180, size=23, written_at=.68), theme, self.write, "chrome", 14, 20)
-            s.sink(Dial((1452, 184), 92, DEGREES, 12, size=19, written_at=.68, title=("\u00b0C", .46)), theme, self.write, "chrome", 14, 20)
+        s.sink(self.gap_dial(layout), theme, self.write, "chrome", 14 if full else 6, 20 if full else 36, z=0 if full else 27)
         self.counter_windows(s, layout, "chrome", 3 if full else 2.4, lambda name: 8 if name == "Speed" else 0)
         left, top, wide, high = layout.gears
         for at in range(4):
             x = left + (at + .5) * wide
             s.box(x - wide * .45, top, wide * .90, high, 16, 38, "chrome", 9, 4)
             s.box(x - wide * .38, top + wide * .07, wide * .76, high - wide * .14, 16, 42, "ivory", 6, 4)
-        self.lamp_holes(s, layout, "chrome", 5 if full else 4, 0 if not full else 27)
+        for places, radius in layout.lamp_groups():
+            for x, y in places.values():
+                if places is not layout.turns:
+                    s.round_hole(x, y, radius, "chrome", 5 if full else 4, 27 if full else 0)
         self.keys_for_the_doors(s, layout)
         names = {"Odometer": "TOTAL KM", "TripCounter": "TRIP KM"} if full else {"TripCounter": "TRIP KM", "RangeCounter": "RANGE KM", "Outside": "OUTSIDE \u00b0C"}
         for name, text in names.items():
             x, y, w, h = layout.counters[name][1]
             s.over += self.label(text, (x + w / 2, y - 15), theme["label"], 14 if full else 13)
-        if full:
+        if not full:
+            s.over += self.label("GAP", (422, 558), theme["label"], 13)
+        else:
             x, y, w, h = READY
             s.box(x - 7, y - 7, w + 14, h + 14, 16, 38, "chrome", (h + 14) / 2, 5)
             s.box(x, y, w, h, 16, 40, "cell", h / 2, 1)
             s.over += placed("".join(self.waiting(text, w, theme["lamp_off"]) for text in ("NEUTRAL", "READY")), x + w / 2, y + h / 2)
-            self.gap_window(s, layout)
         return s
+
+    def gap_dial(self, layout):
+        """Lies across from the clock on the wide screen, and across from the doors on the narrow one."""
+        if layout.name == "full":
+            return Dial(layout.window[0], 92, GAPS, 12, size=23, written_at=.68, title=("GAP", .46))
+        return Dial(layout.window[0], 33, GAPS[::3], 6, size=13, written_at=.58)
 
     def shrine(self, s, at, high):
         x, y = at.middle, at.top + at.high / 2
@@ -133,36 +138,33 @@ class ColumnLook(Bench):
         return f'<defs><clipPath id="{name}">{rect(x, y(MOST_SPEED), wide, y(0) - y(MOST_SPEED))}</clipPath></defs><g clip-path="url(#{name})">{drawn}</g>'
 
     def tall_scale(self, at, theme, full):
-        """Long lines every 20 km/h, and the numbers on both sides in turn."""
-        half, long, size = at.column / 2, 24 if full else 18, 28 if full else 23
+        """Long lines every 20 km/h, and tall narrow numbers, one on each side in turn."""
+        half, long, size = at.column / 2, 24 if full else 18, 42 if full else 34
         drawn = self.speed_colours(at) + path(f"M{at.middle - half - 3} {at.first - 5}V{at.foot + 2}M{at.middle + half + 3} {at.first - 5}V{at.foot + 2}", stroke="#c9ccce", stroke_width=3, fill="none")
         for speed in range(0, MOST_SPEED + 1, 5):
             reach = long if not speed % 20 else long * .6 if not speed % 10 else long * .36
             y = at.at(speed / MOST_SPEED)
             drawn += "".join(rect(at.middle + side * (half + 11) - (0 if side > 0 else reach), y - 1.2, reach, 2.4, fill=theme["ink"]) for side in (-1, 1))
             if not speed % 20:
-                drawn += "".join(self.write(speed, (at.middle + side * (half + long + (40 if full else 33)), y + 1), size, theme["ink"]) for side in (-1, 1))
+                side = 1 if speed % 40 else -1
+                drawn += self.write(speed, (at.middle + side * (half + long + (40 if full else 31)), y + 1), size, YELLOW, 500, 50).replace(self.family, NARROW)
         return drawn + self.write("KM/H", (at.middle - (122 if full else 88), (430 if full else 328) + 1), 17 if full else 14, theme["quiet"])
 
     def small_scale(self, name, at, theme, full):
-        labels, text = {"power": (POWERS if full else POWERS[::2], "POWER KW"), "battery": (CHARGES, "BATTERY %"), "gap": (GAPS[1:], "GAP AHEAD"), "range": (RANGES, "RANGE KM")}[name]
+        labels, text = {"power": (POWERS if full else POWERS[::2], "POWER KW"), "battery": (CHARGES, "BATTERY %"), "outside": (DEGREES, "OUTSIDE \u00b0C"), "range": (RANGES, "RANGE KM")}[name]
         x, top, wide, high = at.box()
         left = at.middle - at.wide / 2
-        drawn = rect(x, top, wide, high, fill=theme["empty"]) if name != "gap" else "".join(f'<g transform="translate({x} {top})">{gap_bar(number, wide, high, theme["empty"])}</g>' for number in range(1, STEPS + 1))
-        shift = .5 / STEPS if name == "gap" else 0
+        drawn = rect(x, top, wide, high, fill=theme["empty"])
         for share, text_ in labels:
-            y = at.at(share - shift)
+            y = at.at(share)
             drawn += rect(x + wide + 6, y - 1.2, 10, 2.4, fill=theme["ink"]) + self.write(text_, (x + wide + (38 if full else 34), y + 1), 20 if full else 18, theme["ink"])
         if name == "battery":
             drawn += rect(x - 9, at.at(.15), 5, at.foot - at.at(.15), fill=RED)
+        if name == "outside":
+            drawn += rect(x - 9, at.at(FROST), 5, at.foot - at.at(FROST), fill=ICE)
         if name == "power":
             drawn += rect(x - 12, at.at(.5) - 1.5, 9, 3, fill=theme["ink"])
         return drawn + self.label(text, (at.middle, at.top - (28 if full else 24)), theme["label"], 14 if full else 13)
-
-    def gap_window(self, s, layout):
-        (x, y), _ = layout.window
-        wide, high = WHEELS.sizes["small"]
-        s.drum_window((x - wide / 2, y - high / 2, wide, high), "chrome")
 
     def gear_sign(self, text, width, height, theme, colour):
         """Each has its own half of the window, where its word waits unlit."""
@@ -189,9 +191,11 @@ class ColumnLook(Bench):
     def hands(self, layout, theme):
         if layout.name != "full":
             return {}
-        light, night = self.light(theme), theme["shines"]
-        cream = lambda part, length, wide, tail=.15: hand(f"column-{part}-{night}", length, wide, 8, light, "#ffdf9c" if night else "#f2ecd8", "chrome", .8 if night else None, tail, .35)
-        return {"HourHand": cream("hour", 50, 7, .12), "MinuteHand": cream("minute", 76, 5.4, .12), "TemperatureNeedle": cream("outside", 76, 5.4)}
+        return {"HourHand": self.cream_hand(theme, "hour", 50, 7), "MinuteHand": self.cream_hand(theme, "minute", 76, 5.4)}
+
+    def cream_hand(self, theme, part, length, wide, hub=8):
+        night = theme["shines"]
+        return hand(f"column-{part}-{night}", length, wide, hub, self.light(theme), "#ffdf9c" if night else "#f2ecd8", "chrome", .8 if night else None, .12, .35)
 
     def columns(self, layout, theme):
         """What covers the speed is dark above and clear below. In the thin columns the lit half of a strip rises from below."""
@@ -203,11 +207,11 @@ class ColumnLook(Bench):
             left, top, wide, high = at.box(lower, upper)
             return Column((left, top, wide, high), 2 * high, rect(0, 0, wide, high, fill=theme["empty"]) + rect(0, high, wide, high, fill=colour))
 
-        found |= {"UsingColumn": rising(small["power"], AMBER, .5, 1), "BatteryColumn": rising(small["battery"], GREEN)}
+        found |= {"UsingColumn": rising(small["power"], AMBER, .5, 1), "BatteryColumn": rising(small["battery"], GREEN), "LowBatteryColumn": rising(small["battery"], RED)}
         left, top, wide, high = small["power"].box(0, .5)
         found["ChargingColumn"] = Column((left, top, wide, high), 2 * high, rect(0, 0, wide, high, fill=GREEN) + rect(0, high, wide, high, fill=theme["empty"]))
         if "range" in small:
-            found["RangeColumn"] = rising(small["range"], LIT)
+            found |= {"RangeColumn": rising(small["range"], LIT), "TemperatureColumn": rising(small["outside"], LIT), "FrostColumn": rising(small["outside"], ICE)}
         return found
 
     def bars(self, layout, theme):
@@ -229,17 +233,10 @@ class ColumnLook(Bench):
         sign = lambda name, colour: self.write(DOORS[name], (places[name][0], places[name][1] + size * .07), size, colour, 700)
         doors = {name: shining(circle(*places[name], r, fill=RED)) + sign(name, "#ffffff") for name in places}
         doors_area = (-82 * k / unit, -40 * k / unit, 164 * k / unit, 80 * k / unit)
-        if full:
-            (x, y), at = layout.window[0], SMALL["full"]["gap"]
-            left, top, wide, high = at.box()
-            mark = lambda number: f'<g transform="translate({left - x} {top - y})">{shining(gap_bar(number, wide, high, LIT))}</g>'
-            wheel = WHEELS.sizes["small"]
-            drum = lambda text: placed(drum_behind(*wheel, theme["drum"]), -wheel[0] / 2, -wheel[1] / 2) + self.number(text, *wheel, theme, "")
-            return Scene(self.shapes(theme), rect(-1, -1, 2, 2, fill="none"), "".join(sign(name, theme["door"]) for name in places), doors, [mark(number) for number in range(1, STEPS + 1)],
-                         number=Number((0, 0), wheel, drum, False, turned_away), area=(left - x - 14, top - y - 6, 2 * (x - left + 14), y - top + 6 + wheel[1] / 2 + 2), doors_area=doors_area)
-        bar = lambda step, colour: rect(-76 + step * 22.4, 30 - 16 - step * 5.2, 17, 16 + step * 5.2, fill=colour, rx=3)
-        behind = "".join(bar(step, theme["empty"]) for step in range(STEPS)) + self.label("GAP", (-54, -18), theme["label"], 17)
-        return Scene(self.shapes(theme), behind, "".join(sign(name, theme["door"]) for name in places), doors, [shining(bar(step, LIT)) for step in range(STEPS)], area=(-90, -40, 180, 80), doors_area=doors_area)
+        around = self.gap_dial(layout).radius / unit
+        pointer = self.cream_hand(theme, "gap", 76, 5.4) if full else self.cream_hand(theme, "small gap", 27, 3, 3.6)
+        return Scene(self.shapes(theme), "", "".join(sign(name, theme["door"]) for name in places), doors, hand=placed(pointer.drawn, 0, 0, 1 / unit), hand_rests_at=-130,
+                     hand_reach=tuple(round(reach / unit, 6) - 1e-5 for reach in (pointer.side, pointer.above, pointer.below)), area=(-around, -around, 2 * around, 2 * around), doors_area=doors_area)
 
 
 if __name__ == "__main__":

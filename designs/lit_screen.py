@@ -1,4 +1,5 @@
 """What the looks after modern sports cars share: light numbers on a dark screen, a red ring for the limit, six panes for the doors, bars for the distance, and scales that bend."""
+from bench import RedScale
 from drawing import circle, placed, rect, shining, ticks, type_, wedge
 from drawn_look import LAMP_COLOURS, Bars, DrawnLook, moved
 from forge import Real, SHADE
@@ -42,11 +43,11 @@ def evenly(first, last, count):
     return [(first + step * at, first + step * (at + 1)) for at in range(count)]
 
 
-class LitScreen(Real, DrawnLook):
+class LitScreen(RedScale, Real, DrawnLook):
     """The theme gives light, quiet, dim, red, pane, mark and gap. pane_size is that of a door's pane by layout, and stretch and weight are those of the numbers by kind of wheel."""
     pane_size, gap_step = {"full": (38, 24), "panel": (40, 24)}, 19
     sign = {"full": (72, 34), "panel": (72, 34)}  # Half the place of the doors, and of the distance.
-    weight, stretch = 600, 92
+    weight, stretch, scale_stretch = 600, 92, 100
     speed_ink = "light"
 
     def shapes(self, theme):
@@ -54,6 +55,9 @@ class LitScreen(Real, DrawnLook):
 
     def number(self, sign, width, height, theme, face):
         return type_(sign, (0, height * .04), height, theme[face or "light"], self.weight, min(self.stretch, 165 * width / height))
+
+    def scale_number(self, text, at, size, colour):
+        return type_(text, at, size, colour, 600, self.scale_stretch)
 
     def between(self, sign, kind, width, height, theme):
         dot = height * .11

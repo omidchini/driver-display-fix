@@ -2,10 +2,11 @@
 import sys
 from dataclasses import dataclass
 from assembly import FULL, PANEL, Wheels
+from bench import SPEEDS, Dial, RedScale
 from door_windows import taps
 from drawing import SHADOW, circle, icon, kilowatts_at, light, linear, placed, radial, rect, shining, ticks, written
 from drawn_look import Column, DrawnLook, LAMP_COLOURS, Layout, two_rows
-from forge import Forge, Real, SHADE, brighter, hand, kind, shown, stops
+from forge import Forge, Real, SHADE, brighter, hand, kind, shown
 from liquid import tube
 from round_window import Scene
 from vintage_pictures import point
@@ -19,7 +20,7 @@ KIND = """vec4 l=lump(bend(p.xy)); float heat=HEAT(p.xy); float own=clamp(heat*1
 m.colour=mix(vec3(.022,.020,.019),vec3(.24,.225,.21),ash*(.35+.65*own)); float deep=smoothstep(.45,1.0,l.x); float hot=clamp(own*(1.-ash*.80)*(.45+.75*cloud(p.xy*.055+3.))*(.55+.6*deep)+deep*deep*heat*(.25+.75*cloud(p.xy*.03+15.))*.62,0.,1.2);
 m.shine=mix(mix(vec3(.0),vec3(.30,.014,.0005),smoothstep(.06,.34,hot)),vec3(1.15,.24,.014),smoothstep(.30,.74,hot))+vec3(.9,.75,.16)*smoothstep(.74,1.05,hot);"""
 SLAB = "Rokkitt"
-MAIN, LEFT, RIGHT = ((800, 252), 214), ((356, 176), 112), ((1264, 176), 112)
+MAIN, LEFT, RIGHT = ((800, 252), 214), ((348, 176), 100), ((1252, 176), 100)
 P_MAIN, P_LEFT, P_RIGHT = ((288, 190), 158), ((80, 424), 70), ((496, 424), 70)
 TOOLS = """vec4 lump(vec2 p){ vec2 i=floor(p),f=fract(p); float a=9.,b=9.; vec2 id=vec2(0.),at=vec2(0.); for(int y=-1;y<2;y++) for(int x=-1;x<2;x++){ vec2 g=vec2(x,y),o=(.5+.38*(vec2(hash(i+g),hash(i+g+31.))*2.-1.)); vec2 v=g+o-f; float s=.80+.45*hash(i+g+77.); float d=max(length(v),.88*max(abs(v.x+v.y*.5),abs(v.y-v.x*.35)))/s; if(d<a){ b=a; a=d; id=i+g; at=v; } else if(d<b) b=d; } return vec4(a,b-a,hash(id+5.),hash(id+19.)); }
 vec2 bend(vec2 q){ return (q+7.*vec2(cloud(q*.035),cloud(q*.035+8.)))*SCALE; }
@@ -52,9 +53,9 @@ def shared_face(above, below):
     values = lambda half, large: [v for v in range(half.low, half.high + 1, half.lines[large]) if large or (v - half.low) % half.lines[1]]
     signed = lambda v: str(v).replace("-", "\u2212") if above.name != "POWER" else str(kilowatts_at(v))
     drawn = toned_ticks(top, 78, 69, over, values(above, 0), 2, above.tone) + toned_ticks(top, 78, 64, over, values(above, 1), 3.6, above.tone)
-    drawn += toned_ticks(bottom, 50, 43, under, values(below, 0), 1.8, below.tone) + toned_ticks(bottom, 50, 40, under, values(below, 1), 2.8, below.tone)
-    drawn += "".join(say_on_dial(signed(v), point(top, 48, over(v)), 21, above.tone(v), 700) for v in above.numbers) + "".join(say_on_dial(v, point(bottom, 58 + 6 * (v >= 100), under(v)), 14.5, below.tone(v), 700) for v in below.numbers)
-    return drawn + say_on_dial(above.name, (0, -34), 10.5, spacing=.8) + say_on_dial(below.name, (0, 15), 10.5, spacing=.8)
+    drawn += toned_ticks(bottom, 46, 39, under, values(below, 0), 1.8, below.tone) + toned_ticks(bottom, 46, 36, under, values(below, 1), 2.8, below.tone)
+    drawn += "".join(say_on_dial(signed(v), point(top, 49, over(v)), 22, above.tone(v), 700) for v in above.numbers) + "".join(say_on_dial(v, point(bottom, 55 + 6 * (v >= 100), under(v)), 16, below.tone(v), 700) for v in below.numbers)
+    return drawn + say_on_dial(above.name, (0, -34), 10.5, spacing=.8) + say_on_dial(below.name, (0, 15), 11, spacing=.8)
 
 
 @dataclass(frozen=True)
@@ -69,7 +70,7 @@ class Half:
 
 
 POWER_HALF = Half(-80, 80, (10, 40), (-80, -40, 0, 40, 80), lambda v: BLUE if v < 0 else RED if v >= 60 else INK, "POWER")
-BATTERY_HALF = Half(0, 100, (10, 50), (0, 50, 100), lambda v: RED if v <= 20 else BLUE if v >= 80 else INK, "BATTERY")
+BATTERY_HALF = Half(0, 100, (10, 50), (0, 50, 100), lambda v: RED if v <= 15 else BLUE if v >= 80 else INK, "BATTERY")
 HEAT_HALF = Half(-20, 40, (5, 10), (-20, 0, 20, 40), lambda v: BLUE if v <= 3 else RED if v >= 35 else INK)
 AHEAD_HALF = Half(1, 7, (1, 1), (1, 4, 7), lambda v: RED if v < 3 else BLUE if v > 5 else INK, "AHEAD")
 
@@ -79,7 +80,7 @@ def type_and_turn(say, text, middle, reach, turned, size):
     return say(text, (x, y), size, weight=700)
 
 
-TUBE = (1056, 84, 26, 232)
+TUBES = {"full": (1056, 84, 26, 232), "panel": (485, 212, 22, 106)}
 
 
 def slab(text, at, size, colour, spacing=0, weight=700, anchor="middle"):
@@ -87,8 +88,8 @@ def slab(text, at, size, colour, spacing=0, weight=700, anchor="middle"):
 
 
 THEMES = {
-    "Day": dict(plate=("#4a4743", "#24221f"), rust=.22, brass=("#fff0bd", "#b07d2c", "#f0cf7f", "#7c5417"), copper=("#ffc9a0", "#a4532a", "#e08a58", "#6b3115"), bolt=("#8f8a82", "#2c2a27"), face=("#fffaf0", "#e6dcc4"), ink="#17140f", red="#b8241a", needle="#17140f", sky=("#a9d3ea", "#e6f3f8"), ground="#58654a", ahead="#ffb43c", window="#7a1512", window_ink="#ffe9ad", tenth="#ffffff", sign_ink="#17140f", speed_ink="#fbf2d8", tag="#ffe3a0", fire=.85, warm=.10, glass=".40", shines=False, water=("#d8fff4", "#3fb8a0"), paint="#1f5a3c", off="#2b1512", mark="#8d7a66"),
-    "Night": dict(plate=("#2b2119", "#0c0806"), rust=.26, brass=("#e0ae5a", "#5a3711", "#a97a34", "#33200a"), copper=("#e08a55", "#5a2810", "#a8552a", "#341406"), bolt=("#6b5038", "#160e08"), face=("#ffdf9d", "#c9823a"), ink="#1a0d04", red="#8f130c", needle="#1a0d04", sky=("#0b1326", "#25304a"), ground="#10130f", ahead="#ffa02e", window="#3c0b08", window_ink="#ffd28a", tenth="#fff3da", sign_ink="#1a0d04", speed_ink="#ffe4b0", tag="#eab766", fire=1, warm=.42, glass=".10", shines=True, water=("#a9ffe6", "#1f8a74"), paint="#123a26", off="#1a0b08", mark="#6d553f"),
+    "Day": dict(hot="#cf1d17", plate=("#4a4743", "#24221f"), rust=.22, brass=("#fff0bd", "#b07d2c", "#f0cf7f", "#7c5417"), copper=("#ffc9a0", "#a4532a", "#e08a58", "#6b3115"), bolt=("#8f8a82", "#2c2a27"), face=("#fffaf0", "#e6dcc4"), ink="#17140f", red="#b8241a", needle="#17140f", sky=("#a9d3ea", "#e6f3f8"), ground="#58654a", ahead="#ffb43c", window="#7a1512", window_ink="#ffe9ad", tenth="#ffffff", sign_ink="#17140f", speed_ink="#fbf2d8", tag="#ffe3a0", fire=.85, warm=.10, glass=".40", shines=False, water=("#d8fff4", "#3fb8a0"), paint="#1f5a3c", off="#2b1512", mark="#8d7a66"),
+    "Night": dict(hot="#a90f08", plate=("#2b2119", "#0c0806"), rust=.26, brass=("#e0ae5a", "#5a3711", "#a97a34", "#33200a"), copper=("#e08a55", "#5a2810", "#a8552a", "#341406"), bolt=("#6b5038", "#160e08"), face=("#ffdf9d", "#c9823a"), ink="#1a0d04", red="#8f130c", needle="#1a0d04", sky=("#0b1326", "#25304a"), ground="#10130f", ahead="#ffa02e", window="#3c0b08", window_ink="#ffd28a", tenth="#fff3da", sign_ink="#1a0d04", speed_ink="#ffe4b0", tag="#eab766", fire=1, warm=.42, glass=".10", shines=True, water=("#a9ffe6", "#1f8a74"), paint="#123a26", off="#1a0b08", mark="#6d553f"),
 }
 WHEELS = Wheels("steam", {"speed": (48, 70), "panel_speed": (35, 52), "plate": (22, 36), "limit": (28, 42), "small": (16, 25), "panel": (20, 32), "panel_limit": (19, 29)},
                 {"Speed": dict.fromkeys(range(3), "speed"), "SpeedLimit": dict.fromkeys(range(3), "sign"), "Odometer": {6: "tenth"}, "TripCounter": {4: "tenth"}, "PowerCounter": dict.fromkeys(range(3), "sign")}, {"Odometer": (6, "dot", .4), "TripCounter": (4, "dot", .4)})
@@ -100,9 +101,9 @@ def stem(dial, share):
     return round(x), round(y + radius * share)
 
 
-class Steam(Real, DrawnLook):
+class Steam(RedScale, Real, DrawnLook):
     sidebar_trim = "old brass"
-    room_for_light = 7
+    room_for_light, limit_to_the_end = 7, True
     limit_is_printed = True
     metal = ("#f4f5f6", "#8d9196", "#d6d9dc", "#6a6e73")
 
@@ -118,12 +119,14 @@ class Steam(Real, DrawnLook):
         return drawn + icon(name, (0, 0), radius * 1.15, ("#fff" if name in ("brake", "belt") else ink) if on else mark)
     name, title, themes, wheels = "steam", "STEAM", THEMES, WHEELS
     fonts = {SLAB: "rokkitt.ttf", "Saira": "saira.ttf"}
-    full = Layout("full", FULL, WHEELS.places(Speed=((800, 354), "speed"), PowerCounter=((1140, 380), "plate"), Odometer=((236, 380), "plate"), TripCounter=((454, 380), "plate"), Battery=((1238, 380), "plate"), Outside=((1336, 380), "plate"), RangeCounter=((1434, 380), "plate"), SpeedLimit=((800, 428), "limit")),
-                  {**{name: (150 + 66 * at, 500) for at, name in enumerate(("low", "side", "high", "fog"))}, **{name: (1252 + 66 * at, 500) for at, name in enumerate(("hold", "wheel", "belt", "brake"))}}, 21, {"left": (520, 510), "right": (1080, 510)}, 25, (750, 402, 100, 54),
-                  (676, 516, 62, 50), ((1492, 180), 88), (124, 180), {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), (MAIN[0], -SPEED)), "TemperatureNeedle": ((1492, 169), -84), "PowerNeedle": (stem(LEFT, UPPER), -HALF), "BatteryNeedle": (stem(LEFT, LOWER), 180 + QUARTER), "HourHand": (RIGHT[0], 0), "MinuteHand": (RIGHT[0], 0)})
+    full = Layout("full", FULL, WHEELS.places(Speed=((800, 354), "speed"), PowerCounter=((1140, 380), "plate"), Odometer=((220, 380), "plate"), TripCounter=((446, 380), "plate"), Battery=((1238, 380), "plate"), Outside=((1336, 380), "plate"), RangeCounter=((1434, 380), "plate"), SpeedLimit=((800, 428), "limit")),
+                  {name: (first + 58 * at, 500) for first, names in ((112, ("low", "side", "high", "fog")), (1314, ("hold", "wheel", "belt", "brake"))) for at, name in enumerate(names)}, 21, {"left": (522, 510), "right": (1078, 510)}, 31, (750, 402, 100, 54),
+                  (676, 516, 62, 50), ((1482, 176), 97), (118, 176), {"SpeedNeedle": (MAIN[0], -SPEED), "TemperatureNeedle": ((1482, 164), -84), "PowerNeedle": (stem(LEFT, UPPER), -HALF), "BatteryNeedle": (stem(LEFT, LOWER), 180 + QUARTER), "HourHand": (RIGHT[0], 0), "MinuteHand": (RIGHT[0], 0)},
+                  warnings={"snow": (344, 500), "battery": (402, 500), "cup": (1198, 500), "tire": (1256, 500)}, warning_radius=21)
     panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 258), "panel_speed"), PowerCounter=((41, 562), "panel"), Battery=((120, 562), "panel"), TripCounter=((288, 472), "panel"), Outside=((456, 562), "panel"), RangeCounter=((535, 562), "panel"), SpeedLimit=((288, 312), "panel_limit")),
-                   two_rows(288, 528, 48, 44), 15, {"left": (40, 160), "right": (536, 160)}, 17, (252, 292, 72, 40), (208, 384, 40, 38), ((496, 63), 55), (80, 63),
-                   {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), (P_MAIN[0], -SPEED)), "TemperatureNeedle": ((496, 56), -84), "PowerNeedle": (stem(P_LEFT, UPPER), -HALF), "BatteryNeedle": (stem(P_LEFT, LOWER), 180 + QUARTER), "HourHand": (P_RIGHT[0], 0), "MinuteHand": (P_RIGHT[0], 0)})
+                   two_rows(288, 528, 42, 44), 14, {"left": (36, 166), "right": (540, 166)}, 24, (252, 292, 72, 40), (208, 384, 40, 38), ((496, 63), 55), (80, 63),
+                   {"SpeedNeedle": (P_MAIN[0], -SPEED), "TemperatureNeedle": ((496, 56), -84), "PowerNeedle": (stem(P_LEFT, UPPER), -HALF), "BatteryNeedle": (stem(P_LEFT, LOWER), 180 + QUARTER), "HourHand": (P_RIGHT[0], 0), "MinuteHand": (P_RIGHT[0], 0)},
+                   warnings={"snow": (183, 528), "battery": (183, 572), "cup": (393, 528), "tire": (393, 572)}, warning_radius=14)
 
     def shapes(self, theme):
         rough = '<filter id="rough" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".035 .05" numOctaves="4" seed="11"/><feColorMatrix values="0 0 0 0 .45  0 0 0 0 .22  0 0 0 0 .08  1.6 0 0 0 -.72"/></filter><filter id="cast" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".5" numOctaves="2" seed="3" result="n"/><feDiffuseLighting in="n" surfaceScale="1.1" diffuseConstant="1.1" lighting-color="#fff"><feDistantLight azimuth="235" elevation="55"/></feDiffuseLighting></filter>'
@@ -163,17 +166,17 @@ class Steam(Real, DrawnLook):
             s.pipe([(1069, 70), (1069, -20)], 9, "copper", 17)
             s.pipe([(-20, 56), (52, 56), (52, -20)], 8, "copper", 13, 26)
             s.pipe([(1620, 56), (1548, 56), (1548, -20)], 8, "copper", 13, 26)
-            for line in ([(124, -20), (124, 76)], [(124, 284), (124, 438)], [(356, -20), (356, 49)], [(356, 303), (356, 438)], [(545, 252), (558, 252)], [(1492, -20), (1492, 78)], [(1492, 282), (1492, 296), (1538, 296)]):
+            for line in ([(118, -20), (118, 66)], [(118, 286), (118, 438)], [(348, -20), (348, 66)], [(348, 286), (348, 438)], [(545, 252), (558, 252)], [(1482, -20), (1482, 66)], [(1482, 282), (1482, 300), (1538, 300)]):
                 s.pipe(line, 6, "copper", 6, 14)
-            for x_, y_ in ((124, 69), (124, 291), (356, 42), (356, 310), (1492, 71)):
+            for x_, y_ in ((118, 52), (118, 300), (348, 52), (348, 300), (1482, 52)):
                 s.nut(x_, y_, 22, 13, True, z=8)
             s.joint(545, 252, "ud", 9, 16)
-            for a in (124, 356):
+            for a in (118, 348):
                 s.joint(a, 438, "ulr", 9, 16)
             for a in (1240,):
                 s.nut(a, 438, 28, 22, False, z=16)
-            s.pipe([(62, 438), (62, 296), (-20, 296)], 8, "copper", 17, 30)
-            s.pipe([(1538, 438), (1538, 296), (1620, 296)], 8, "copper", 17, 30)
+            s.pipe([(62, 438), (62, 300), (-20, 300)], 8, "copper", 17, 30)
+            s.pipe([(1538, 438), (1538, 300), (1620, 300)], 8, "copper", 17, 30)
             s.valve(545, 86, 49, True, 11, 17, 5, 8)
             s.valve(62, 368, 46, True, 9, 17, 5, 20)
             s.valve(1538, 368, 46, True, 9, 17, 5, 50)
@@ -183,9 +186,9 @@ class Steam(Real, DrawnLook):
             s.rivets(8, 0, 34, 4, "cast iron")
             s.pipe([(-20, 208), (80, 208), (110, 208)], 5.5, "copper", 6, 1)
             s.pipe([(80, 129), (80, 344)], 7, "copper", 12)
-            s.pipe([(496, 127), (496, 300), (596, 300)], 7, "copper", 12, 28)
+            s.pipe([(496, 127), (496, 344)], 7, "copper", 12)
             s.valve(80, 278, 37, True, 8, 12, 5, 20)
-            for x_, y_ in ((80, 137), (80, 337), (496, 135), (496, 230)):
+            for x_, y_ in ((80, 137), (80, 337), (496, 135)):
                 s.nut(x_, y_, 22, 14, True, z=12)
             s.joint(80, 208, "udlr", 7, 12)
             s.nut(105, 208, 18, 9, False, z=7)
@@ -201,23 +204,23 @@ class Steam(Real, DrawnLook):
             every = lambda step: range(low, high + 1, step)
             s.print(f'<circle cx="{m[0]}" cy="{m[1]}" r="{r * .93}" fill="none" stroke="{ink}" stroke-width="{r * .006:.1f}"/>' + toned_ticks(m, r * .93, r * .885, on, [v for v in every(small) if (v - low) % large], max(1, r * .006), tone) + toned_ticks(m, r * .93, r * .84, on, every(large), max(1.8, r * .015), tone)
                     + "".join(say(abs(v), point(m, r * .70, on(v)), r * size, tone(v), 700) for v in every(large)) + say(name, (m[0], m[1] + r * at), r * (.085 if r > 130 else .115), ink, 500, 1), **lit)
-        scale(main, SPEED, 0, MOST_SPEED, 5, 20, .128, "KM/H", -.34, lambda v: v >= 140)
+        scale(main, SPEED, 0, MOST_SPEED, 5, 20, .128, "KM/H", -.34, lambda v: False)
         s.print(placed(shared_face(POWER_HALF, BATTERY_HALF), *left[0], left[1] / 100) + placed(shared_face(HEAT_HALF, AHEAD_HALF) + say_on_dial("\u00b0C", (0, -34), 12), *small[0], small[1] / 100), **lit)
         m, r = right
         s.print(ticks(m, r * .93, r * .88, range(0, 360, 6), r * .011, ink) + ticks(m, r * .93, r * .83, range(0, 360, 30), r * .029, ink) + "".join(type_and_turn(say, name, m, r * .67, at * 30, r * .185) for at, name in enumerate(("XII", "I", "II", "III", "IIII", "V", "VI", "VII", "VIII", "IX", "X", "XI")) if at % 3 == 0), **lit)
+        a, top, wide, tall = TUBES[layout.name]
+        c, nut, across = a + wide / 2, 26 if full else 20, 42 if full else 34
+        s.slot((a, top, wide, tall), "brass", 6 if full else 5, 12, 8, "glass", 10)
+        for y in (top - nut * .77, top + tall + nut * .77):
+            s.nut(c, y, wide + 20 if full else wide + 16, nut, True, z=14)
+        for share, name in ((0, "0"), (.5, "50"), (1, "100")):
+            y = top + tall * (1 - share)
+            s.box(a + wide + 8, y - 11, across, 22, -4, 5, "red enamel", 3)
+            s.print(say(name, (a + wide + 8 + across / 2, y), 15, tag, 600), **lit)
         if full:
-            a, top, wide, tall = TUBE
-            c = a + wide / 2
-            s.slot((a, top, wide, tall), "brass", 6, 12, 8, "glass", 10)
-            for y in (top - 20, top + tall + 20):
-                s.nut(c, y, 46, 26, True, z=14)
-            for share, name in ((0, "0"), (.5, "50"), (1, "100")):
-                y = top + tall * (1 - share)
-                s.box(a + wide + 8, y - 11, 42, 22, -4, 5, "red enamel", 3)
-                s.print(say(name, (a + wide + 29, y), 15, tag, 600), **lit)
             names = {"Odometer": "TOTAL KM", "TripCounter": "TRIP KM", "PowerCounter": "POWER", "Battery": "BATTERY %", "Outside": "OUTSIDE °C", "RangeCounter": "RANGE KM"}
-            for at in (249, 1351):
-                s.plate((at - 130, 468, 260, 64), "plate", "brass", 24, (), 30, 0)
+            for at in (257, 1343):
+                s.plate((at - 178, 468, 356, 64), "plate", "brass", 24, (), 30, 0)
         else:
             names = {"TripCounter": "TRIP KM", "PowerCounter": "POWER", "Battery": "BATTERY %", "Outside": "OUTSIDE °C", "RangeCounter": "RANGE KM"}
         for name, text in names.items():
@@ -226,6 +229,7 @@ class Steam(Real, DrawnLook):
             s.plate((x - e, y - e - 13, w + 2 * e, h + 2 * e + 11), "red enamel", "brass", 6, (), 5, .8)
             s.print(say(text, (x + w / 2, y - e - 1), 12.5 if w > 90 else 10.5, tag, 600, .6), raised=True, **lit)
             s.slot((x - 1, y + 2, w + 2, h - 4), "brass", 2.5, 8, 3, "black", 6)
+            s.print(rect(x - 1, y + 2, w + 2, h - 4, fill="#0d0b09", rx=3))
         for name in ("Speed",):
             s.slot(layout.counters[name][1], "brass", 6, -4, 3, "black", 7)
         for (x, y) in (layout.doors,):
@@ -237,11 +241,21 @@ class Steam(Real, DrawnLook):
         s.print(rect(x + 7, y + 7, w - 14, h - 14, fill="none", rx=4, stroke=red, stroke_width=h * .06), **lit)
         if night:
             s.glow += rect(x + 3, y + 3, w - 6, h - 6, fill="#b98a4c", rx=6) + rect(x + 7, y + 7, w - 14, h - 14, fill="none", rx=4, stroke=red, stroke_width=h * .06)
-        for (x, y) in layout.lamps.values():
-            s.well(x, y, layout.lamp_radius - 1, "brass", 28 if full else 8, 3.5)
-        for (x, y) in layout.turns.values():
-            s.well(x, y, layout.turn_radius - 1, "brass", 12, 5)
+        for places, r in layout.lamp_groups():
+            turns = places is layout.turns
+            for x, y in places.values():
+                s.well(x, y, r - 1, "brass", 12 if turns else 28 if full else 8, 5 if turns else 3.5)
+                s.print(circle(x, y, r, fill="#0d0b09"))
         return s
+
+    def scale_number(self, text, at, size, colour):
+        return slab(text, at, size, colour)
+
+    def bars(self, layout, theme):
+        """From the limit on, the edge of the dial turns red, like the mark for the highest pressure on a boiler."""
+        (main, r), (left, small) = (MAIN, LEFT) if layout.name == "full" else (P_MAIN, P_LEFT)
+        red = self.red_scale(Dial(main, r, SPEEDS, 48, SPEED, r * .128, .70), (.93, .885), .84, (r * .006, r * .015), theme["hot"], band=(.962, r * .05))
+        return {"LimitLine": red}
 
     def wheel(self, width, height, theme, face):
         return ""
@@ -265,15 +279,13 @@ class Steam(Real, DrawnLook):
         one = lambda name, r, share, wide=.055: hand(f"steam-{name}-{r}-{night}", r * share, r * wide, r * .075, light, "#1c1a18", "old brass")
         lower = lambda name, r: hand(f"steam-{name}-{r}-{night}", r * .40, r * .06, r * .06, light, RED, "old brass", tail=.1)
         return {"SpeedNeedle": one("speed", main, .87), "PowerNeedle": one("power", left, .62, .08), "BatteryNeedle": lower("battery", left), "TemperatureNeedle": one("heat", layout.window[1], .62, .08),
-                "HourHand": one("hour", right, .52, .10), "MinuteHand": one("minute", right, .80, .065)} | stops(main, light, RED, "old brass")
+                "HourHand": one("hour", right, .52, .10), "MinuteHand": one("minute", right, .80, .065)}
 
     def columns(self, layout, theme):
         """Water in a gauge glass, with slanted lines behind it that turn over below the water."""
-        if layout.name != "full":
-            return {}
-        a, top, wide, tall = TUBE
-        water = tube(wide, 2 * tall, tall, "water", self.light(theme) | {"eye": "1."}, theme["shines"], stripes=True)
-        return {"BatteryColumn": Column((a, top, wide, tall), 2 * tall, shown(water, 0, 0, wide, 2 * tall), "")}
+        box = _, _, wide, tall = TUBES[layout.name]
+        water = lambda colour: Column(box, 2 * tall, shown(tube(wide, 2 * tall, tall, colour, self.light(theme) | {"eye": "1."}, theme["shines"], stripes=True), 0, 0, wide, 2 * tall), "")
+        return {"BatteryColumn": water("water"), "LowBatteryColumn": water("red")}
 
     def scene(self, theme):
         """A brass-framed gauge for the distance, and six taps on copper pipes for the doors: a tap across its pipe is an open door."""

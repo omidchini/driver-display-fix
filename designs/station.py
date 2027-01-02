@@ -2,6 +2,7 @@
 import sys
 import math
 from assembly import FULL, PANEL, Wheels
+from bench import SPEEDS, Dial, RedScale
 from drawing import SHADOW, arc, circle, light, linear, path, radial, rect, shining, ticks, type_
 from drawn_look import Bars, CAR, CAR_WINDOWS, DrawnLook, Layout, doors
 from forge import Forge, Real, SHADE, brighter, hand, kind, shown, stops, v2
@@ -25,8 +26,8 @@ def words(text, at, size, colour, spacing=1.0, weight=600, anchor="middle", stre
 FULL_BOARDS = (("DEPARTURES", (36, 34, 486, 346)), ("ARRIVALS", (1078, 34, 486, 346)))
 PANEL_BOARDS = (("DEPARTURES", (15, 391, 262, 110)), ("ARRIVALS", (299, 391, 262, 110)))
 FULL_ROWS = {"TOTAL KM": (0, 0), "TRIP KM": (0, 1), "RANGE KM": (0, 2), "OUTSIDE °C": (0, 3), "TIME": (1, 0), "BATTERY %": (1, 1), "POWER": (1, 2.55)}
-PANEL_ROWS = {"TRIP KM": (0, 0), "RANGE KM": (0, 1), "OUTSIDE \u00b0C": (0, 2), "BATTERY %": (1, 0), "POWER": (1, 1), "GEAR": (1, 2)}
-WINDOWS = {"full": ((268, 120), (268, 120)), "panel": ((256, 72), (296, 72))}
+PANEL_ROWS = {"TRIP KM": (0, 0), "RANGE KM": (0, 1), "OUTSIDE \u00b0C": (0, 2), "BATTERY %": (1, 0), "POWER": (1, 1), "TIME": (1, 2)}
+WINDOWS = {"full": ((250, 112), (278, 112)), "panel": ((256, 72), (296, 72))}
 
 
 def ground(s, wide, tall, k):
@@ -127,10 +128,19 @@ def coach_window(size, light, night):
 
 
 THEMES = {
-    "Day": dict(wood=(150, 92, 50), brass=("#ffe6a8", "#a8762c", "#e6c071"), sky=("#dff1f7", "#9cc7d8"), wall=("#cfa98a", "#8f5f45"), mortar="#e3cbb4", iron=("#4f7467", "#1f3831"), rivet="#7fa396", board="#141617", flap=("#2b2e30", "#17191a"), flap_ink="#f5f2e6", yellow="#ffd23a", face=("#fffdf4", "#e9e2cd"), ink="#16181a", red="#c4201a", enamel="#15407a", enamel_ink="#ffffff", glow=0, shines=False, amber="#ffb43c", green="#4fd27e", cyan="#62c8ff", glass=".45"),
-    "Night": dict(wood=(58, 33, 17), brass=("#a98444", "#3d290f", "#7a5c2a"), sky=("#142236", "#060b14"), wall=("#4a3226", "#1d130e"), mortar="#33231b", iron=("#1d302a", "#080f0d"), rivet="#38514a", board="#070808", flap=("#1c1e1f", "#0c0d0e"), flap_ink="#efe6c8", yellow="#e8b82c", face=("#ffeebd", "#d99a45"), ink="#1a120a", red="#c4201a", enamel="#0b2347", enamel_ink="#cfd8e6", glow=1, shines=True, amber="#ffa62e", green="#3cc46c", cyan="#4db4ea", glass=".12"),
+    "Day": dict(wood=(150, 92, 50), brass=("#ffe6a8", "#a8762c", "#e6c071"), sky=("#dff1f7", "#9cc7d8"), wall=("#cfa98a", "#8f5f45"), mortar="#e3cbb4", iron=("#4f7467", "#1f3831"), rivet="#7fa396", board="#141617", flap=("#2b2e30", "#17191a"), flap_ink="#f5f2e6", yellow="#ffd23a", face=("#fffdf4", "#e9e2cd"), ink="#16181a", hot="#c4160e", red="#c4201a", enamel="#15407a", enamel_ink="#ffffff", glow=0, shines=False, amber="#ffb43c", green="#4fd27e", cyan="#62c8ff", glass=".45"),
+    "Night": dict(wood=(58, 33, 17), brass=("#a98444", "#3d290f", "#7a5c2a"), sky=("#142236", "#060b14"), wall=("#4a3226", "#1d130e"), mortar="#33231b", iron=("#1d302a", "#080f0d"), rivet="#38514a", board="#070808", flap=("#1c1e1f", "#0c0d0e"), flap_ink="#efe6c8", yellow="#e8b82c", face=("#ffeebd", "#d99a45"), ink="#1a120a", hot="#b31006", red="#c4201a", enamel="#0b2347", enamel_ink="#cfd8e6", glow=1, shines=True, amber="#ffa62e", green="#3cc46c", cyan="#4db4ea", glass=".12"),
 }
-WHEELS = Wheels("station", {"speed": (52, 78), "panel_speed": (38, 58), "flap": (34, 54), "limit": (28, 44), "small": (22, 34), "card": (18, 27), "panel_limit": (20, 32)},
+SIGNALS, WARNINGS = ("low", "side", "high", "fog", "hold", "wheel"), ("belt", "brake", "battery", "tire", "cup", "snow")
+
+
+def in_two_rows(names, left):
+    return {name: (left + 74 * (at % 3), 451 + 56 * (at // 3)) for at, name in enumerate(names)}
+
+
+FULL_LAMPS = in_two_rows(SIGNALS, 1100) | in_two_rows(WARNINGS, 1356)
+EXTRA = "snow", "battery", "tire", "cup"
+WHEELS = Wheels("station", {"speed": (52, 78), "panel_speed": (38, 58), "flap": (34, 54), "limit": (25, 54), "card": (18, 27), "panel_limit": (19, 42)},
                 {"Speed": dict.fromkeys(range(3), "flap"), "Clock": dict.fromkeys(range(4), "yellow"), "SpeedLimit": dict.fromkeys(range(3), "sign"), "Odometer": {6: "tenth"}, "TripCounter": {4: "tenth"}}, {"Odometer": (6, "dot", .4), "TripCounter": (4, "dot", .4), "Clock": (2, "colon", .4)}, flaps=True)
 
 
@@ -147,23 +157,23 @@ def bulb(size, colour, on):
     return shining(drawn) + circle(middle, middle, size * .4, fill="#fff", opacity=.7) if on else drawn
 
 
-class Station(Real, DrawnLook):
+class Station(RedScale, Real, DrawnLook):
     sidebar_trim = "old brass"
     name, title, fonts, themes, wheels = "station", "STATION", {"Saira": "saira.ttf"}, THEMES, WHEELS
     dials = f"speed 0 {MOST_SPEED} {2 * SPEED}"
-    room_for_light = 7
+    room_for_light, limit_to_the_end = 7, True
     limit_is_printed = True
     sidebar_board, front, mark = "panel wood", "#fff", "#ffcf3d"
 
     def finish_sidebar(self, board, width, height):
         board.print(walnut((150, 92, 50), width, height))
 
-    full = Layout("full", FULL, WHEELS.places(Speed=((800, 354), "speed"), Odometer=((388, 115), "flap"), TripCounter=((422, 188), "flap"), RangeCounter=((463, 261), "flap"), Outside=((463, 334), "flap"), Clock=((1474, 115), "flap"), Battery=((1497, 188), "flap"), PowerCounter=((1497, 302), "flap"), SpeedLimit=((800, 446), "limit")),
-                  {**{name: (360 + 56 * at, 496) for at, name in enumerate(("low", "side", "high", "fog"))}, **{name: (1072 + 56 * at, 496) for at, name in enumerate(("hold", "wheel", "belt", "brake"))}}, 20, {"left": (632, 556), "right": (968, 556)}, 22, (738, 402, 124, 78),
-                  (664, 530, 68, 54), ((1430, 498), 100), (170, 498), dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), (CLOCK[0], -SPEED)))
-    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 264), "panel_speed"), PowerCounter=(on_card("PowerCounter", 1, 1), "card"), Battery=(on_card("Battery", 1, 0), "card"), Outside=(on_card("Outside", 0, 2), "card"), TripCounter=(on_card("TripCounter", 0, 0), "card"), RangeCounter=(on_card("RangeCounter", 0, 1), "card"), SpeedLimit=((288, 331), "panel_limit")),
-                   {**{name: (36 + 44 * (at % 2), 34 + 44 * (at // 2)) for at, name in enumerate(("low", "side", "high", "fog"))}, **{name: (496 + 44 * (at % 2), 34 + 44 * (at // 2)) for at, name in enumerate(("hold", "wheel", "belt", "brake"))}}, 15, {"left": (46, 150), "right": (530, 150)}, 18, (242, 298, 92, 58), (453, 473, 25, 27), ((416, 554), 100), (140, 554),
-                   dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), (PANEL_CLOCK[0], -SPEED)))
+    full = Layout("full", FULL, WHEELS.places(Speed=((800, 332), "speed"), Odometer=((388, 115), "flap"), TripCounter=((422, 188), "flap"), RangeCounter=((463, 261), "flap"), Outside=((463, 334), "flap"), Clock=((1474, 115), "flap"), Battery=((1497, 188), "flap"), PowerCounter=((1497, 302), "flap"), SpeedLimit=((800, 426), "limit")),
+                  {name: at for name, at in FULL_LAMPS.items() if name not in EXTRA}, 21, {"left": (624, 556), "right": (976, 556)}, 26, (748, 384, 104, 78),
+                  (664, 530, 68, 54), ((423, 479), 100), (159, 479), {"SpeedNeedle": (CLOCK[0], -SPEED)}, warnings={name: FULL_LAMPS[name] for name in EXTRA})
+    panel = Layout("panel", PANEL, WHEELS.places(Clock=(on_card("Clock", 1, 2), "card"), Speed=((288, 250), "panel_speed"), PowerCounter=(on_card("PowerCounter", 1, 1), "card"), Battery=(on_card("Battery", 1, 0), "card"), Outside=(on_card("Outside", 0, 2), "card"), TripCounter=(on_card("TripCounter", 0, 0), "card"), RangeCounter=(on_card("RangeCounter", 0, 1), "card"), SpeedLimit=((288, 313), "panel_limit")),
+                   {**{name: (36 + 44 * (at % 2), 34 + 44 * (at // 2)) for at, name in enumerate(("low", "side", "high", "fog"))}, **{name: (496 + 44 * (at % 2), 34 + 44 * (at // 2)) for at, name in enumerate(("hold", "wheel", "belt", "brake"))}}, 15, {"left": (58, 158), "right": (518, 158)}, 27, (249, 283, 78, 58), (10, 290, 54, 42), ((416, 554), 100), (140, 554),
+                   {"SpeedNeedle": (PANEL_CLOCK[0], -SPEED)}, gears_in_pairs=True, warnings={name: (485 + 54 * (at % 2), 311 + 42 * (at // 2)) for at, name in enumerate(("battery", "cup", "tire", "snow"))}, warning_radius=16)
 
     def shapes(self, theme):
         brick = f'<pattern id="brick" width="60" height="32" patternUnits="userSpaceOnUse"><rect width="60" height="32" fill="{theme["mortar"]}"/><g fill="{theme["wall"][0]}"><rect x="1" y="1" width="58" height="14"/><rect x="-29" y="17" width="58" height="14"/><rect x="31" y="17" width="58" height="14"/></g></pattern>'
@@ -180,12 +190,16 @@ class Station(Real, DrawnLook):
         full = layout.name == "full"
         size, whole = (6.5, 23) if full else (4, 18)
         rows = {"BatteryBar": (1106, 239, 27.6, 15), "PowerBar": (1170, 349, 20.6, 16)} if full else {"BatteryBar": (24, 530, 10.5, 15), "PowerBar": (404, 530, 10.2, 16)}
-        found = {}
+        at, r = CLOCK if full else PANEL_CLOCK
+        found = {"LimitLine": self.red_scale(Dial(at, r, SPEEDS, 48, SPEED, r * .13, .725), (.965, .905), .855, (r * .012, r * .032), theme["hot"])}
         for name, (left, y, step, count) in rows.items():
-            colour = lambda number: ("cyan" if number < 8 else "amber") if name == "PowerBar" else "red" if number < 2 else "amber" if number < 5 else "green"
+            colour = lambda number: ("green" if number < 8 else "amber") if name == "PowerBar" else "red" if number < 2 else "amber" if number < 5 else "green"
             used = dict.fromkeys(colour(number) for number in range(count))
             found[name] = Bars([((round(left + number * step - whole / 2), round(y - whole / 2), whole, whole), f"{name}_{colour(number)}") for number in range(count)], {f"{name}_{tone}": bulb(size, theme[tone] if tone != "red" else "#ff3a28", True) for tone in used})
-        return found if full else {}
+        return found if full else {"LimitLine": found["LimitLine"]}
+
+    def scale_number(self, text, at, size, colour):
+        return words(text, at, size, colour, 0, 600)
 
     def scene(self, theme):
         """The track up to the train ahead. The further away it is, the more sleepers shine."""
@@ -238,8 +252,8 @@ class Station(Real, DrawnLook):
         if night:
             s.print(f'<circle cx="{x}" cy="{y}" r="{r * .98}" fill="#cf9a55"/>', shines=True)
         ink, on = "#141414", lambda v: -SPEED + 2 * SPEED * v / MOST_SPEED
-        s.print(arc((x, y), r * .945, on(130), on(240), r * .040, "#b3201a") + ticks((x, y), r * .965, r * .925, [on(v) for v in range(0, 241, 2)], r * .006, ink) + ticks((x, y), r * .965, r * .895, [on(v) for v in range(0, 241, 10)], r * .012, ink) + ticks((x, y), r * .965, r * .855, [on(v) for v in range(0, 241, 20)], r * .032, ink)
-                + "".join(words(v, point((x, y), r * .725, on(v)), r * .13, ink, 0, 600) for v in range(0, 241, 20)) + words("KM/H", (x, y - r * .36), r * .08, ink, 2, 600), shines=night)
+        s.print(ticks((x, y), r * .965, r * .905, [on(v) for v in range(0, 241, 5)], r * .012, ink) + ticks((x, y), r * .965, r * .855, [on(v) for v in range(0, 241, 20)], r * .032, ink)
+                + "".join(self.scale_number(v, point((x, y), r * .725, on(v)), r * .13, ink) for v in range(0, 241, 20)) + words("KM/H", (x, y - r * .36), r * .08, ink, 2, 600), shines=night)
         lit = dict(shines=night)
         for title, (left, top, wide, tall) in (FULL_BOARDS if full else PANEL_BOARDS):
             e = 15 if full else 9
@@ -258,38 +272,41 @@ class Station(Real, DrawnLook):
             for name, (at, row) in FULL_ROWS.items():
                 left, top, wide, _ = FULL_BOARDS[at][1]
                 s.print(words(name, (left + 18, top + 81 + row * 73), 19, "#f0bd2c", 1.5, 500, "start"), **lit)
-            s.print(words("GAIN", (1096, 349), 13, "#62c8ff", 1, 500, "start") + words("DRIVE", (1546, 349), 13, "#ffb43c", 1, 500, "end"), **lit)
+            s.print(words("GAIN", (1096, 349), 13, "#4fd27e", 1, 500, "start") + words("DRIVE", (1546, 349), 13, "#ffb43c", 1, 500, "end"), **lit)
         else:
             s.print("".join(words(name, (PANEL_BOARDS[board][1][0] + 10, 426 + 30.5 * row), 12.5, "#f0bd2c", 1, 500, "start") for name, (board, row) in PANEL_ROWS.items()), **lit)
         for name, (_, (a, top, wide, tall)) in ((n_, c) for n_, c in layout.counters.items() if n_ not in ("SpeedLimit", "Speed")):
             s.slot((a - 2, top - 2, wide + 4, tall + 4) if full else (a, top, wide, tall), "dark steel", 2 if full else 1.4, 3, 2, "black", 5)
         a, top, wide, tall = layout.counters["Speed"][1]
         s.slot((a - 3, top - 3, wide + 6, tall + 6), "dark steel", 5, -4, 4, "black", 8)
-        for (cx, cy), (wide, tall) in zip((layout.doors, layout.window[0]), WINDOWS["full"]) if full else (((288, 554), (552, 72)),):
+        for (cx, cy), (wide, tall) in (((298, 479), (528, 112)),) if full else (((288, 554), (552, 72)),):
             s.slot((cx - wide / 2 - 2, cy - tall / 2 - 2, wide + 4, tall + 4), "brass", 6, 8, 5, "black", 8)
         if not full:
             for left in (8, 468):
                 s.plate((left, 6, 100, 100), "plate", "brass", 9, (), 14, 0)
-        for bars_ in self.bars(layout, theme).values():
+            s.plate((456, 290, 112, 84), "plate", "brass", 9, (), 14, 0)
+        for bars_ in (bars for name, bars in self.bars(layout, theme).items() if name != "LimitLine"):
             for (bx, by, bw, bh), _ in bars_.places:
                 s.well(bx + bw / 2, by + bh / 2, 6.6, "dark steel", 3, 1.6)
         if full:
-            for at, name in ((444, "SIGNALS"), (1156, "WARNINGS")):
-                s.plate((at - 114, 466, 228, 60), "plate", "brass", 7, (), 28, 0)
-                s.plate((at - 100, 543, 200, 28), "blue enamel", None, 6, ((at - 88, 557, 3), (at + 88, 557, 3)), 4, 0)
-                s.print(rect(at - 97, 546, 194, 22, fill="none", rx=3, stroke="#e8e6dc", stroke_width=1.4) + words(name, (at, 558), 15, "#eeece2", 3, 600), **lit)
-        a, top, step, tall = layout.gears
-        edge = 4 if full else 1.5
-        for i in range(4):
-            s.plate((a + i * step + edge, top + 2, step - 2 * edge, tall - 4), "blue enamel", "brass" if full else None, 8, (), 5, 0)
+            for at in (1174, 1430):
+                s.plate((at - 119, 421, 238, 116), "plate", "brass", 7, (), 24, 0)
+            for at, name in ((159, "DOORS"), (423, "TRAIN AHEAD"), (1174, "SIGNALS"), (1430, "WARNINGS")):
+                s.plate((at - 100, 549, 200, 28), "blue enamel", None, 6, ((at - 88, 563, 3), (at + 88, 563, 3)), 4, 0)
+                s.print(rect(at - 97, 552, 194, 22, fill="none", rx=3, stroke="#e8e6dc", stroke_width=1.4) + words(name, (at, 564), 15, "#eeece2", 3, 600), **lit)
+        (a, top, *_), middles = layout.all_gears()
+        step, tall = layout.gears[2:]
+        for at, down in middles:
+            s.plate((a + at - step / 2 + 4, top + down - tall / 2 + 2, step - 8, tall - 4), "blue enamel", "brass", 8, (), 5, 0)
         lx, ly, w, h = layout.limit
         s.plate((lx + 3, ly + 3, w - 6, h - 6), "white enamel", None, -5, (), 8, 0)
-        sign = rect(lx + 6, ly + 6, w - 12, h - 12, fill="none", rx=6, stroke="#b3201a", stroke_width=h * .075) + words("MAX", (lx + w / 2, ly + h * .22), h * .145, "#141617", 2, 600)
+        sign = rect(lx + 6, ly + 6, w - 12, h - 12, fill="none", rx=6, stroke="#b3201a", stroke_width=h * .075) + words("MAX", (lx + w / 2, ly + h * .25), h * .14, "#141617", 2, 600)
         if night:
             s.glow += rect(lx + 3, ly + 3, w - 6, h - 6, fill="#c79a5c", rx=8)
         s.print(sign, **lit)
-        for (lx, ly) in layout.lamps.values():
-            s.well(lx, ly, layout.lamp_radius - 1, "dark steel", 13, 3.5)
+        for places, radius in (layout.lamp_groups()[0], layout.lamp_groups()[2]):
+            for lx, ly in places.values():
+                s.well(lx, ly, radius - 1, "dark steel", 13, 3.5)
         for (lx, ly) in layout.turns.values():
             s.well(lx, ly, layout.turn_radius - 1, "brass", 12, 5)
         return s
@@ -301,10 +318,11 @@ class Station(Real, DrawnLook):
         return Real.lamp(self, name, radius, theme | {"lamp_off": "#3a4146"}, on)
 
     def gear(self, letter, width, height, theme, chosen):
+        size = height * (.60 if height > 50 else .72)
         if not chosen:
-            return words(letter, (0, 1), height * .60, "#8fa3c0" if not theme["shines"] else "#4c5c78", 0, 600)
-        edge = 5 if width > 30 else 2
-        return shining(rect(-width * .5 + edge, -height * .5 + 3, width - 2 * edge, height - 6, fill="#ffc52e", rx=5)) + words(letter, (0, 1), height * .64, "#141617", 0, 700)
+            return words(letter, (0, 1), size, "#8fa3c0" if not theme["shines"] else "#4c5c78", 0, 600)
+        edge = 5
+        return shining(rect(-width * .5 + edge, -height * .5 + 3, width - 2 * edge, height - 6, fill="#ffc52e", rx=5)) + words(letter, (0, 1), size * 1.06, "#141617", 0, 700)
 
     def wheel(self, width, height, theme, face):
         if face == "sign":
@@ -319,7 +337,7 @@ class Station(Real, DrawnLook):
 
     def number(self, sign, width, height, theme, face):
         if face == "sign":
-            return words("\u2212" if sign == "-" else sign, (0, height * .12), height * .78, "#16181a", 0, 600, stretch=80)
+            return words("\u2212" if sign == "-" else sign, (0, height * .12), height * .80, "#16181a", 0, 600, stretch=84)
         return words("\u2212" if sign == "-" else sign, (0, height * .03), height * .84, {"yellow": "#f5c236", "tenth": theme["amber"]}.get(face, "#f3f0e4"), 0, 600, stretch=80) + rect(-width / 2, -.8, width, 1.6, fill="#050606", opacity=.85)
 
     def hands(self, layout, theme):

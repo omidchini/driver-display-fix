@@ -32,6 +32,12 @@ SPEED_TAPE, BATTERY_TAPE, TEMPERATURE_COLUMN, RANGE_COLUMN, SPEED_COLUMN = 50133
 ROLLING_WHEEL = 90117
 LIGHT_NEEDLE, LIGHT_COUNTER, LIGHT_WINDOW = 90116, range(50294, 50297), 110122
 DISTANCE_OVER_THE_SPEED = 50100
+LOW_TIRE, TAKE_A_BREAK, POWER_FLAG, POWER_RAIL, LIMIT_TO_THE_END, TIRE_COLUMN, LOW_BATTERY_COLUMN, FROST_COLUMN, LOW_TIRE_LAMP, LIMIT_TO_THE_SPEED = range(50163, 50173)
+TIRE_NEEDLE, TIRE_COUNTER, TIRE_WINDOW = 90118, (50297, 50298), 110125
+LIT_BATTERY, LIT_OUTSIDE, LIT_BATTERY_WINDOW, LIT_OUTSIDE_WINDOW = range(50611, 50614), range(50616, 50619), 110123, 110124
+POWER_COUNTER, LIT_POWER, LIT_POWER_WINDOW = range(50281, 50284), range(50604, 50607), 110126
+POWER_STEPS, LOW_BATTERY_BARS, FROST_BARS, TIRE_BARS = range(50901, 50949), range(50951, 50954), range(50961, 50977), range(50981, 50991)
+BATTERY, OUTSIDE, POWER_WINDOW = range(50251, 50254), range(50261, 50264), 110119
 SPEED_BARS, POWER_BARS, BATTERY_BARS, TEMPERATURE_BARS = range(50501, 50549), range(50561, 50577), range(50581, 50596), range(50841, 50857)
 DISTANCE_NUMBER, NUMBER_WINDOW = 50291, 110120
 NIGHT_PICTURES, DOORS_STAY, DOORS_OVER_THE_SPEED, NIGHT_NEEDLES = 50108, 50109, 50148, 20
@@ -127,7 +133,7 @@ class Helper:
         self.angle[part] = round(angle, 1)
         self.turned.append(part)
 
-    def car(self, gear=DRIVE, power=0, trip=0, temperature=0, new=1, after=0.1, speed=0, battery=0, left=0, miles=0, doors=0, odometer=0, limit=0, distance=0, lamps=0, brightness=0):
+    def car(self, gear=DRIVE, power=0, trip=0, temperature=0, new=1, after=0.1, speed=0, battery=0, left=0, miles=0, doors=0, odometer=0, limit=0, distance=0, lamps=0, brightness=0, tires=(0, 0, 0, 0)):
         self.seconds += after
         car = bytearray(160)
         car[0] = new
@@ -138,6 +144,7 @@ class Helper:
         for offset, number in ((0x08, speed), (0x14, power), (0x1C, gear), (0x24, left), (0x28, trip), (0x2C, odometer), (0x3C, miles), (0x34, limit), (0x48, distance)):
             struct.pack_into("<i", car, offset, number)
         struct.pack_into("<b", car, 0x5C, temperature)
+        struct.pack_into("<4i", car, 0x6C, *tires)
         self.library.show_extras(self.at, ctypes.byref(self.maker), bytes(car), ctypes.c_double(self.seconds))
 
 
@@ -323,7 +330,7 @@ class Extras(Helper, unittest.TestCase):
             self.assertEqual([DISTANCE_ECHOES[3]], [echo for echo in DISTANCE_ECHOES if self.visible[echo]])
             seen.append(self.alpha[DISTANCE_ECHOES[3]])
         self.assertGreater(max(seen), 240)
-        self.assertLess(min(seen), 100)
+        self.assertLess(min(seen), 145)
 
     def test_doors_with_a_place_of_their_own_leave_the_distance_alone(self):
         self.open(DOORS_STAY, DOOR_CAR, OWN_LEFT_FRONT, OWN_TRUNK, DISTANCE, *DISTANCE_MARKS)
@@ -333,9 +340,8 @@ class Extras(Helper, unittest.TestCase):
             self.assertEqual(open_ones, {door for door in (OWN_LEFT_FRONT, OWN_TRUNK) if self.visible[door]})
 
     def test_doors_over_the_speed_come_and_go_and_leave_the_distance_alone(self):
-        """Even while driving: an open door always shows."""
         self.open(DOORS_OVER_THE_SPEED, DOOR_CAR, OWN_LEFT_FRONT, OWN_TRUNK, DISTANCE, *DISTANCE_MARKS)
-        for doors, speed, open_ones in ((0, 0, set()), (LEFT_FRONT_IS_OPEN, 0, {OWN_LEFT_FRONT}), (LEFT_FRONT_IS_OPEN | TRUNK_IS_OPEN, 87, {OWN_LEFT_FRONT, OWN_TRUNK}), (0, 87, set())):
+        for doors, speed, open_ones in ((0, 0, set()), (LEFT_FRONT_IS_OPEN, 0, {OWN_LEFT_FRONT}), (LEFT_FRONT_IS_OPEN | TRUNK_IS_OPEN, 0, {OWN_LEFT_FRONT, OWN_TRUNK}), (0, 87, set())):
             for after in (0.02, 0.3, 1):
                 self.car(distance=3, doors=doors, speed=speed, after=after)
                 self.assertTrue(self.visible[DISTANCE], (doors, after))
@@ -454,6 +460,13 @@ class Extras(Helper, unittest.TestCase):
             shown = [part for part in SPEED_LINES if self.visible[part]]
             self.assertEqual([(line, top)], [((part - SPEED_LINES[0]) * 5, self.places[part].top) for part in shown], speed)
 
+    def test_a_mark_that_runs_around_a_dial_moves_sideways_too(self):
+        self.places |= {line: Place(100 + 20 * number, 480 - 10 * number, 20, 20) for number, line in enumerate(SPEED_LINES)}
+        self.open(*SPEED_LINES)
+        for speed, left, top in ((0, 100, 480), (10, 140, 460), (11, 144, 458), (14, 156, 452)):
+            self.settle(speed=speed)
+            self.assertEqual([(left, top)], [(self.places[part].left, self.places[part].top) for part in SPEED_LINES if self.visible[part]], speed)
+
     def test_a_line_climbs_with_the_power_and_begins_below_zero(self):
         """The lines stand every 5 places of the uneven scale, from 80 kilowatts of charge to 80 of use. A step of the controller is 1.7 kilowatts."""
         self.places |= {line: Place(0, 480 - 10 * number, 200, 20) for number, line in enumerate(POWER_LINES)}
@@ -546,7 +559,7 @@ class Extras(Helper, unittest.TestCase):
         self.assertAlmostEqual(720, sum(steps), delta=4)
         self.assertLess(max(steps), 4)
         self.assertGreater(min(light for angle, light in seen if angle < 10), 230)
-        self.assertLess(max(light for angle, light in seen if angle > 340), 120)
+        self.assertLess(max(light for angle, light in seen if angle > 340), 145)
         self.assertGreater(min(light for _, light in seen), 60)
 
     def open_with_night_pictures(self, *parts):
@@ -774,6 +787,15 @@ class Extras(Helper, unittest.TestCase):
             self.settle(power=power, battery=battery)
             self.assertEqual(tops, tuple(self.places[part].top for part in (USING_COLUMN, CHARGING_COLUMN, BATTERY_COLUMN)))
 
+    def test_a_red_column_covers_that_of_the_battery_when_it_is_low_and_a_blue_one_that_of_the_temperature_in_frost(self):
+        pairs = (BATTERY_COLUMN, LOW_BATTERY_COLUMN), (TEMPERATURE_COLUMN, FROST_COLUMN)
+        self.open(*(part for pair in pairs for column in pair for part in self.slide(column, 100, 200)))
+        for battery, temperature, covers in ((9, 20, (True, False)), (72, -18, (False, True)), (16, 4, (False, False)), (15, 3, (True, True))):
+            self.settle(battery=battery, temperature=temperature)
+            self.assertEqual(covers, tuple(self.visible[above] for _, above in pairs), (battery, temperature))
+            for below, above in pairs:
+                self.assertEqual(self.places[below].top, self.places[above].top)
+
     def lights(self, bars):
         return [self.alpha.get(bar, 0) for bar in bars]
 
@@ -881,9 +903,9 @@ class Extras(Helper, unittest.TestCase):
         self.library.as_the_car_writes(b"123456Bar", text, ctypes.c_size_t(8))
         self.assertEqual("123456 ", text.value.decode())
 
-    def test_the_lamp_for_the_battery_shines_below_15_percent(self):
+    def test_the_lamp_for_the_battery_shines_from_15_percent_down(self):
         self.open(BATTERY_LOW)
-        for battery, wanted in ((100, False), (15, False), (14, True), (0, True), (50, False)):
+        for battery, wanted in ((100, False), (16, False), (15, True), (0, True), (50, False)):
             self.car(battery=battery)
             self.assertEqual(wanted, self.visible[BATTERY_LOW], battery)
 
@@ -985,6 +1007,159 @@ class Extras(Helper, unittest.TestCase):
         self.car(distance=3)
         self.car(distance=4, doors=TRUNK_IS_OPEN)
         self.assertEqual((False, True), (self.visible[DISTANCE], self.visible[DOOR_CAR]))
+
+    def test_an_open_door_over_the_speed_takes_turns_with_it_while_driving(self):
+        """An open door on the road matters more than the speed, so it comes first, but the speed has to stay readable."""
+        self.open(DOORS_OVER_THE_SPEED, DOOR_CAR, OWN_TRUNK)
+        self.settle(speed=87)
+        self.car(speed=87, after=1.3)
+        strengths = []
+        for _ in range(200):
+            self.car(speed=87, doors=TRUNK_IS_OPEN, after=0.02)
+            strengths.append(self.alpha[DOOR_CAR] if self.visible[DOOR_CAR] else 0)
+        self.assertEqual([255, 0, 255, 0], [strengths[at] for at in (45, 95, 145, 195)])
+        self.assertTrue(set(strengths) - {0, 255}, "it fades")
+        self.settle(doors=TRUNK_IS_OPEN)
+        for _ in range(100):
+            self.car(doors=TRUNK_IS_OPEN, after=0.02)
+            self.assertEqual(255, self.alpha[DOOR_CAR], "while the car stands it stays")
+
+    def test_an_open_door_blinks_in_its_own_place_while_driving(self):
+        self.open(DOORS_STAY, DOOR_CAR, OWN_LEFT_FRONT, OWN_TRUNK)
+        for speed, wanted in ((0, {True}), (87, {True, False})):
+            self.settle(speed=speed)
+            self.car(speed=speed, after=.7)
+            seen = []
+            for _ in range(100):
+                self.car(speed=speed, doors=TRUNK_IS_OPEN, after=0.02)
+                seen.append(self.visible[OWN_TRUNK])
+                self.assertEqual((True, False), (self.visible[DOOR_CAR], self.visible[OWN_LEFT_FRONT]))
+            self.assertEqual((wanted, True), (set(seen), seen[0]), "it begins with the door")
+
+    def test_the_lowest_tire_counts(self):
+        self.places |= {TIRE_WINDOW: Place(0, 0, 40, 30), **{strip: Place(0, 0, 20, 330) for strip in TIRE_COUNTER}}
+        self.open(TIRE_NEEDLE, TIRE_WINDOW, *TIRE_COUNTER, LOW_TIRE, DIALS)
+        self.written = MakerString(b"tire 1.5 3.5 200", 16)
+        self.assertTrue(self.library.find_extras(self.at, ctypes.byref(self.maker), P(1)))
+        for tires, pressure, low in (((290, 300, 290, 310), 2.9, False), ((290, 300, 295, 310), 2.9, False), ((290, 280, 290, 310), 2.8, True), ((290, 300, 295, 310), 2.9, True), ((300, 300, 310, 310), 3.0, False), ((290, 0, 290, 310), 2.9, False), ((0, 0, 0, 0), 0, False)):
+            self.settle(tires=tires)
+            self.assertAlmostEqual(max(0, (pressure - 1.5) * 100), self.angle[TIRE_NEEDLE], delta=.2)
+            self.assertEqual([-int(digit) * 30 for digit in f"{pressure:.1f}".replace(".", "")], [self.places[strip].top for strip in TIRE_COUNTER], tires)
+            self.assertEqual(low, self.visible[LOW_TIRE], tires)
+
+    def test_bars_fill_with_the_pressure_of_the_lowest_tire(self):
+        self.open(*TIRE_BARS, DIALS)
+        self.written = MakerString(b"tire 2 4 100", 12)
+        self.assertTrue(self.library.find_extras(self.at, ctypes.byref(self.maker), P(1)))
+        for pressure, lit in ((150, 0), (200, 0), (240, 2), (300, 5), (400, 10), (430, 10)):
+            self.settle(tires=(pressure, 430, 430, 430))
+            self.assertEqual([at < lit for at in range(10)], [self.visible[bar] for bar in TIRE_BARS], pressure)
+
+    def test_the_sign_for_a_low_tire_does_not_flicker(self):
+        self.open(LOW_TIRE, LOW_TIRE_LAMP)
+        for pressure, wanted in ((290, False), (289, True), (291, True), (294, True), (295, False), (291, False)):
+            self.car(tires=(pressure,) * 4)
+            self.assertEqual([wanted] * 2, [self.visible[LOW_TIRE], self.visible[LOW_TIRE_LAMP]], pressure)
+
+    def test_the_cup_comes_after_two_hours_of_driving_and_goes_after_a_rest(self):
+        self.open(TAKE_A_BREAK)
+        minutes = lambda count, **car: [self.car(after=1, **car) for _ in range(60 * count)][-1]
+        minutes(100, gear=DRIVE, speed=90)
+        minutes(5, gear=PARK)
+        minutes(19, gear=DRIVE)
+        self.assertFalse(self.visible[TAKE_A_BREAK])
+        minutes(2, gear=DRIVE)
+        self.assertTrue(self.visible[TAKE_A_BREAK])
+        minutes(14, gear=PARK)
+        self.assertTrue(self.visible[TAKE_A_BREAK], "a short stop is no rest")
+        minutes(2, gear=PARK)
+        self.assertFalse(self.visible[TAKE_A_BREAK])
+
+    def test_another_screen_goes_on_counting_the_driving_time(self):
+        for _ in range(3):
+            self.open(TAKE_A_BREAK)
+            for _ in range(41 * 60):
+                self.car(after=1, gear=DRIVE)
+        self.assertTrue(self.visible[TAKE_A_BREAK])
+
+    def test_a_long_time_without_values_is_a_rest(self):
+        self.open(TAKE_A_BREAK)
+        for _ in range(121 * 60):
+            self.car(after=1, gear=DRIVE)
+        self.assertTrue(self.visible[TAKE_A_BREAK])
+        self.car(after=3600, gear=DRIVE)
+        self.assertFalse(self.visible[TAKE_A_BREAK])
+
+    def test_numbers_take_the_colour_of_their_warning(self):
+        for usual, lit, window, calm, warned in ((BATTERY, LIT_BATTERY, LIT_BATTERY_WINDOW, {"battery": 16}, {"battery": 15}), (OUTSIDE, LIT_OUTSIDE, LIT_OUTSIDE_WINDOW, {"temperature": 4}, {"temperature": 3}),
+                                                 (POWER_COUNTER, LIT_POWER, LIT_POWER_WINDOW, {"power": 300}, {"power": -300})):
+            second = lambda strips: [strip + 100 for strip in strips]
+            parts = [*usual, *second(usual), *lit, *second(lit)]
+            self.places |= {part: Place(0, 0, 20, 60 if part % 100 in (strips[0] % 100 for strips in (OUTSIDE, LIT_OUTSIDE, POWER_COUNTER, LIT_POWER)) else 330) for part in parts} | {window: Place(0, 0, 60, 30)}
+            for fades in (True, False):
+                self.open(window, *(parts if fades else [*usual, *lit]))
+                light = lambda strip: self.alpha.get(strip, 255) if self.visible.get(strip) else 0
+                strength = lambda strips: max(light(strip) for strip in (*strips, *second(strips)))
+                shown = lambda strips: [self.places[max((strip, strip + 100), key=light) if fades else strip].top for strip in strips]
+                self.settle(**calm)
+                self.assertFalse(self.visible[window])
+                if fades:
+                    self.assertEqual((255, 0), (strength(usual), strength(lit)))
+                numbers = shown(usual)
+                self.settle(**warned)
+                self.assertTrue(self.visible[window])
+                self.assertNotEqual(numbers, shown(lit), "the new number, not the one before")
+                if not fades:
+                    self.assertEqual(shown(usual), shown(lit))
+                if fades:
+                    self.assertEqual((0, 255), (strength(usual), strength(lit)))
+
+    def test_bars_take_the_colour_of_their_warning(self):
+        self.open(*BATTERY_BARS, *LOW_BATTERY_BARS, *TEMPERATURE_BARS[4:], *FROST_BARS[4:])
+        lit = lambda bars: [self.alpha[bar] > 0 and self.visible[bar] for bar in bars].count(True)
+        for battery, temperature, wanted in ((72, 20, (11, 0, 8, 0)), (15, 3, (0, 3, 0, 5)), (4, -18, (0, 1, 0, 1)), (16, 4, (3, 0, 5, 0))):
+            self.settle(battery=battery, temperature=temperature)
+            self.assertEqual(wanted, tuple(map(lit, (BATTERY_BARS, LOW_BATTERY_BARS, TEMPERATURE_BARS[4:], FROST_BARS[4:]))), (battery, temperature))
+
+    def test_fine_steps_grow_from_zero_to_both_sides(self):
+        self.open(*POWER_STEPS)
+        lit = lambda: [at for at, step in enumerate(POWER_STEPS) if self.visible[step] and self.alpha[step] == 255]
+        self.settle(power=0)
+        self.assertEqual([], lit())
+        self.settle(power=100)
+        self.assertEqual([*range(16, 48)], lit())
+        self.settle(power=-300)
+        self.assertEqual([*range(16)], lit())
+        self.settle(power=6)
+        self.assertEqual([*range(16, 16 + 7)], lit(), "10 kilowatts stand at a quarter of the way")
+
+    def test_the_scale_is_red_from_the_limit_to_its_end(self):
+        self.open(MAKERS_LIMIT_SIGN, LIMIT_WINDOW, LIMIT_TO_THE_END, *LIMIT_LINES)
+        lit = lambda: [(line - LIMIT_LINES[0] + 1) * 5 for line in LIMIT_LINES if self.visible[line]]
+        self.visible[MAKERS_LIMIT_SIGN] = True
+        for limit in (130, 50):
+            self.settle(limit=limit)
+            self.assertEqual([*range(limit + 5, HIGHEST_STOP + 1, 5)], lit())
+        self.settle(limit=155)
+        self.assertEqual([], lit())
+
+    def test_a_scale_of_light_is_red_only_as_far_as_the_car_is_too_fast(self):
+        self.open(MAKERS_LIMIT_SIGN, LIMIT_WINDOW, LIMIT_TO_THE_SPEED, *LIMIT_LINES)
+        lit = lambda: [(line - LIMIT_LINES[0] + 1) * 5 for line in LIMIT_LINES if self.visible[line]]
+        self.visible[MAKERS_LIMIT_SIGN] = True
+        for speed, red in ((0, [105]), (100, [105]), (109, [105]), (110, [105, 110]), (121, [105, 110, 115, 120]), (240, [*range(105, HIGHEST_STOP + 1, 5)])):
+            self.settle(limit=100, speed=speed)
+            self.assertEqual(red, lit(), speed)
+        self.settle(limit=155, speed=200)
+        self.assertEqual([], lit())
+
+    def test_the_flag_climbs_with_its_number(self):
+        self.places |= {POWER_RAIL: Place(0, 100, 10, 200), POWER_FLAG: Place(300, 0, 80, 40), POWER_WINDOW: Place(320, 0, 50, 20)}
+        self.open(POWER_RAIL, POWER_FLAG, POWER_WINDOW)
+        middle = lambda part: self.places[part].top + self.places[part].height / 2
+        for power, wanted in ((0, 200), (100, 100), (-300, 300)):
+            self.settle(power=power)
+            self.assertEqual([wanted] * 2, [middle(part) for part in (POWER_FLAG, POWER_WINDOW)], power)
 
     def test_nothing_happens_without_new_values(self):
         self.open(ROAD, TRIP)

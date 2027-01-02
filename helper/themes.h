@@ -6,7 +6,7 @@
 #define OWN_SCREENS "ownScreens"
 
 enum { MOST_THEMES = 64, TILES = 6, MAKERS_BUTTONS = 3, LONGEST_PATH = 512 };
-enum { NO_GROUP = -1, OLD_SCHOOL, MODERN, DIGITAL, VEHICLES, FANTASY, GROUPS };
+enum { NO_GROUP = -1, OLD_SCHOOL, MODERN, DIGITAL, VEHICLES, FANTASY, GROUPS, RANDOM = GROUPS, PAGES };
 
 struct theme {
     char settings[LONGEST_PATH], picture[LONGEST_PATH];
@@ -14,19 +14,19 @@ struct theme {
     bool in_use, at_random;
 };
 
-/* A tile leads to a look, or without one to a group. */
+/* A tile leads to a look, or without one to the page of a group or of RANDOM. */
 struct entry {
     const struct theme *theme;
     int group;
 };
 
 /* The sidebar's button THEME puts a tile for each look in the place of the sidebar's own buttons.
- * First come the groups and the looks without one. If they do not all fit, the last tile turns to the next page.
- * On the last page of a group it leads back. */
+ * First come the groups, RANDOM and the looks without a group. If they do not all fit, the last tile turns to the next page.
+ * On the last page of a group and of RANDOM it leads back. */
 struct theme_picker {
     void *button, *makers[MAKERS_BUTTONS], *tiles[TILES];
     struct theme themes[MOST_THEMES];
-    struct entry listed[GROUPS + MOST_THEMES];
+    struct entry listed[PAGES + MOST_THEMES];
     char screens[LONGEST_PATH];
     int count, listed_count, group, page;
     bool offered, open;

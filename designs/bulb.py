@@ -186,3 +186,4 @@ def glowing_glass(name, width, height, room, rows, colours, light, passes, long,
 
 
 ORANGE, RED = ((1.0, .185, .016), (1.0, .52, .17)), ((.62, .010, .005), (1.0, .27, .17))
+GREEN, BLUE = ((.020, .50, .10), (.50, 1.0, .58)), ((.015, .20, .95), (.45, .80, 1.0))

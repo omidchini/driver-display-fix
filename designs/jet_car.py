@@ -50,5 +50,10 @@ def drawn(camera, line, glass, wide):
 
 
 def opened(camera, red, wide):
+    """An open door or lid hangs on its opening, which glows. What is beyond the car is hidden by it."""
     leaves = {name: swung(door(*where), where[0]) for name, where in DOORS.items()} | {"hood": lifted(HOOD, HOOD_OPENS), "trunk": lifted(TRUNK, TRUNK_OPENS)}
-    return {name: shining(path(camera.outline(leaf), fill=red, fill_opacity=.32, stroke=red, stroke_width=round(wide * 1.2, 2), stroke_linejoin="round")) for name, leaf in leaves.items()}
+    openings = {name: door(*where) for name, where in DOORS.items()} | {"hood": HOOD, "trunk": TRUNK}
+    shape = lambda spots, seen, line: path(camera.outline(spots), fill=red, fill_opacity=seen, stroke=red, stroke_width=round(wide * line, 2), stroke_linejoin="round")
+    hidden = '<defs><mask id="beyond" maskUnits="userSpaceOnUse" x="-400" y="-400" width="800" height="800"><rect x="-400" y="-400" width="800" height="800" fill="#fff"/>' + "".join(path(camera.outline(face), fill="#000") for face in faces()) + "</mask></defs>"
+    beyond = lambda name, leaf: f'{hidden}<g mask="url(#beyond)">{leaf}</g>' if name.startswith("right") else leaf
+    return {name: shining(shape(openings[name], .62, .6) + beyond(name, shape(leaf, .32, 1.2))) for name, leaf in leaves.items()}

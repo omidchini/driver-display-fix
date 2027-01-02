@@ -2,7 +2,7 @@
 THEME puts tiles in the place of the buttons: one for each group of looks, and in a group one for each look on the stick. Every look brings its own tile, and one without a tile is not offered.
 
 Run on its own, it builds the look "original" into build/original/ui: the maker's screens with this sidebar, so that THEME is
-there too. "random" is the same with another tile. The display never shows it, unless the stick holds no look with dials of its own.
+there too. "random" is the same, and holds the entries of RANDOM. The display never shows it, unless the stick holds no look with dials of its own.
 
 Usage: python tools/sidebar.py <the display's own ui folder> <Chrome program>
 """
@@ -26,13 +26,15 @@ SYMBOLS = {
 }
 # Every look with dials of its own belongs to one of these. The helper knows them by the same names.
 GROUPS = {
-    "old-school": ('<circle cx="24" cy="24" r="17"/><circle cx="24" cy="24" r="4.5"/><path d="M7.5 21L19.5 23M40.5 21L28.5 23M24 28.5V41"/>', ("bead", "boulevard", "column", "cupola", "dome", "drum", "rally", "rosegold", "vintage")),
-    "modern": ('<path d="M12 36A17 17 0 1 1 36 36Z"/><rect x="17.5" y="19" width="13" height="9.5" rx="3"/><path d="M7.5 22H17.5M30.5 22H40.5M20.5 28.5L18.5 36M27.5 28.5L29.5 36"/>', ("bronze", "carbon", "redline", "floating", "glass", "skeleton", "stealth", "steel", "tourer")),
-    "digital": ('<path d="M15 9H33M15 24H33M15 39H33M12 12V21M36 12V21M12 27V36M36 27V36" stroke-width="4"/>', ("amber", "crt", "digital", "diodes", "grid", "jet", "lights", "original", "road")),
-    "vehicles": ('<path d="M24 6V42M17 14H31M9 27C10 36 17 41 24 42C31 41 38 36 39 27M9 27L5.5 32M9 27L14 30.5M39 27L42.5 32M39 27L34 30.5"/><circle cx="24" cy="6" r="3"/>', ("airship", "bridge", "buggy", "bullet", "cockpit", "speedboat", "steam", "submarine", "tram")),
-    "fantasy": ('<path d="M31 8A17 17 0 1 0 40 31A14 14 0 0 1 31 8z"/><path d="M39 9V17M35 13H43"/>', ("atlas", "chronograph", "control", "deco", "hifi", "jukebox", "lacquer", "station", "tubes")),
+    "old-school": ('<circle cx="24" cy="24" r="17"/><circle cx="24" cy="24" r="4.5"/><path d="M7.5 21L19.5 23M40.5 21L28.5 23M24 28.5V41"/>', ("bead", "boulevard", "column", "cupola", "dome", "drum", "pearl", "rally", "rosegold", "vintage")),
+    "modern": ('<path d="M12 36A17 17 0 1 1 36 36Z"/><rect x="17.5" y="19" width="13" height="9.5" rx="3"/><path d="M7.5 22H17.5M30.5 22H40.5M20.5 28.5L18.5 36M27.5 28.5L29.5 36"/>', ("bronze", "carbon", "redline", "floating", "glass", "skeleton", "stealth", "steel", "tourer", "yellow")),
+    "digital": ('<path d="M15 9H33M15 24H33M15 39H33M12 12V21M36 12V21M12 27V36M36 27V36" stroke-width="4"/>', ("amber", "arc", "crt", "digital", "diodes", "grid", "jet", "original", "road", "wave")),
+    "vehicles": ('<path d="M24 6V42M17 14H31M9 27C10 36 17 41 24 42C31 41 38 36 39 27M9 27L5.5 32M9 27L14 30.5M39 27L42.5 32M39 27L34 30.5"/><circle cx="24" cy="6" r="3"/>', ("airship", "bridge", "buggy", "bullet", "capsule", "cockpit", "speedboat", "steam", "submarine", "tram")),
+    "fantasy": ('<path d="M31 8A17 17 0 1 0 40 31A14 14 0 0 1 31 8z"/><path d="M39 9V17M35 13H43"/>', ("atlas", "chronograph", "control", "deco", "hifi", "jukebox", "lacquer", "lights", "station", "tubes")),
 }
-RESTING = "capsule", "turbine"
+RESTING = "turbine",
+DICE = '<rect x="8" y="8" width="32" height="32" rx="7"/>' + "".join(f'<circle cx="{x}" cy="{y}" r="2.6" fill="#f2ede2"/>' for x, y in ((17, 17), (31, 17), (24, 24), (17, 31), (31, 31)))
+EVERY_LOOK = "".join(f'<rect x="{x}" y="{y}" width="13" height="10" rx="2.5"/>' for x in (1, 18, 35) for y in (11, 27))
 DARK = {"back": '<div style="width:178px;height:600px;border-radius:26px 0 0 26px;background:#15181c;box-shadow:inset 1px 0 0 #353b42"></div>',
         "front": "#eceff3", "quiet": "#98a1ab", "tile": "#2b3138", "mark": "#eceff3"}
 
@@ -66,9 +68,9 @@ def leading_tile(symbol, title, style, in_use=False):
 def leading_tiles(style):
     yield "more.png", leading_tile("".join(f'<circle cx="{x}" cy="27" r="4.5" fill="#f2ede2"/>' for x in (4, 24, 44)), "MORE", style)
     yield "back.png", leading_tile('<path d="M22 13L8 27L22 41M9 27H42"/>', "BACK", style)
-    for group, (symbol, _) in GROUPS.items():
+    for name, symbol in {**{group: symbol for group, (symbol, _) in GROUPS.items()}, "random": DICE, "all": EVERY_LOOK}.items():
         for state, in_use in (("", False), ("_in_use", True)):
-            yield f"{group}{state}.png", leading_tile(symbol, group.upper(), style, in_use)
+            yield f"{name}{state}.png", leading_tile(symbol, name.upper(), style, in_use)
 
 
 def sidebar_drawings(own, style=DARK, tile=None):

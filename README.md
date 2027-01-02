@@ -43,8 +43,8 @@ You need a Windows PC, an empty USB stick of up to 32 GB, and about 10 minutes.
 
 ## The looks
 
-Forty looks, each inspired by the style of a time or a place and made from scratch, with no name, logo or picture of a car maker. **ORIGINAL** keeps the maker's look and only corrects the values. With **RANDOM**, the
-display shows another look at every start: of all looks, or only of one group. The groups are old-school, modern, digital, vehicles and fantasy. The brass, leather, glass, wood and rust in most of them are calculated, with light that is followed ray by ray, and not photographed.
+Forty-nine looks, each inspired by the style of a time or a place and made from scratch, with no name, logo or picture of a car maker. **ORIGINAL** keeps the maker's look and only corrects the values. With **RANDOM**, the
+display shows another look at every start: of all looks, or only of one group. The groups are old-school, modern, digital, vehicles and fantasy, with ten looks each. The brass, leather, glass, wood and rust in most of them are calculated, with light that is followed ray by ray, and not photographed.
 
 **A watch without a back**
 
@@ -56,17 +56,19 @@ In the middle, the steel wheels turn with the speed and the brass ones with the 
 
 ![Wood and round dials, Art Deco, jukebox, chronograph, ship's bridge, steam engine and railway station, by day on the left and by night on the right](docs/looks_of_their_time.webp)
 
-In every look, the speed limit stands close to the speed. From 5 km/h over the limit, the speed turns red, and in most looks a small mark on the scale shows where that is.
+In every look, the speed limit stands close to the speed. From 5 km/h over the limit, the speed turns red, and in most looks the scale is red from there on.
+
+Four lamps light up only when needed: a battery at 15 % or less, 3 °C or colder, a tire below 2.9 bar, and a cup of coffee after two hours of driving. A door that opens while you drive blinks.
 
 **After sports cars and dashboards**
 
 ![Stealth, carbon, bronze, turbine, floating dial, turned steel, grand tourer, digital and amber, by day on the left and by night on the right](docs/cars.webp)
 
-In stealth and bronze, a small car takes the place of the speed while a door is open. Turbine is part of the source here, but not of the download.
+In stealth and bronze, a small car takes the place of the speed while a door is open. While driving, the two take turns. Turbine is part of the source here, but not of the download.
 
 **Not in the pictures yet**
 
-Twenty-three more: a car of 1937 with turned metal and red lacquer, a dashboard of 1960 under one glass dome, numbers on turning drums from the 1970s, a rally car, a hi-fi amplifier with lit meters, a control room of green enamel with a lit diagram of the energy and a wheel that turns with the car, an airship, an old tram, a speedboat, a dial of 1939 with a glowing glass bead in place of the needle, a speed that climbs a column as in cars of 1959, tubes of rose gold on quilted leather, five dials in silver rims on carbon, a dome of glass lit from inside between two wings, a wall of dots of light, a screen of 1985 with a road in it, gold on black lacquer, a moon buggy in golden foil, whose switches flip with the doors and the lights, half a ring of numbers around a polished dome as in a car of 1949, three picture tubes in walnut, red diodes behind smoked glass, the amber screen of a jet, and the glowing bars of the first digital dashboards above a floor of fine lines. A space capsule with a globe is part of the source here, but not of the download.
+The pictures on this page show version 1.1. Most of these looks have been redrawn since then, closer to what inspired them. And there are twenty-eight more: a car of 1937 with turned metal and red lacquer, a dashboard of 1960 under one glass dome, numbers on turning drums from the 1970s, a rally car, a hi-fi amplifier with lit meters, a control room of green enamel with a lit diagram of the energy and a wheel that turns with the car, an airship, an old tram, a speedboat, a dial of 1939 with a glowing glass bead in place of the needle, a speed that climbs a column as in cars of 1959, tubes of rose gold on quilted leather, five dials in silver rims on carbon, a dome of glass lit from inside between two wings, a wall of dots of light, a screen of 1985 with a road in it, gold on black lacquer, a moon buggy in golden foil, whose switches flip with the doors and the lights, half a ring of numbers around a polished dome as in a car of 1949, three picture tubes in walnut, red diodes behind smoked glass, the amber screen of a jet, the glowing bars of the first digital dashboards above a floor of fine lines, a green band that climbs beside a hill of light as in a sports car of 1984, an orange arc as in a roadster of 1999, one yellow dial between two dark screens, mother-of-pearl in walnut as in open cars of the 1930s, and a space capsule with a globe.
 
 **Stars and machines**
 
@@ -84,7 +86,7 @@ Twenty-three more: a car of 1937 with turned metal and red lacquer, a dashboard 
 | Power | Jumps between both ends of the scale | Kilowatts, estimated from the speed. The scale gives small powers more room, because normal driving needs less than 20 most of the time |
 | Mileage | An old value whenever the car is parked | The last right value the car sent; it never goes back |
 | Speed | 237 km/h while the car is switched off | 0 |
-| Tires | 0 until the car has driven | The last known pressure until a new one arrives |
+| Tires | 0 until the car has driven | The last known pressure until a new one arrives. Some looks show the lowest of the four |
 | Phone link | The display takes the phone's address back after 30 seconds | The phone keeps it for 10 days |
 
 It only changes what this add-on display draws. It sends nothing to the car, and the car's own mileage is never touched.
@@ -124,7 +126,8 @@ values since the car updates of late 2026.
 
 - **Any display or car other than the one this was made for.** There it starts from the stick, and Android Auto works beside the looks of version 1.0.
 - The looks with calculated light at night on the road. They have been on one short drive by day; otherwise they were seen with made-up values, while parked. Beside Android Auto, only `jukebox` and `skeleton` have been tried.
-- The nineteen looks without a picture above. They have not been on a display yet.
+- The looks without a picture above, and the redrawn ones. They have not been on a display yet.
+- The tire pressures and the warning for them. Nobody has compared them with the car's own screen.
 - Apple CarPlay, and long drives with this version.
 - The red warning and the speed limit on the road. So far they were seen with made-up values, while parked.
 - The power value. It moves with the car, but nobody has compared it with the real one.

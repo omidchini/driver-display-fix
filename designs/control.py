@@ -4,7 +4,7 @@ import sys
 from dataclasses import dataclass
 
 from assembly import FULL, PANEL, Wheels
-from bench import AMBER, CHARGES, DEGREES, MOST_SPEED, POWERS, SPEEDS, Bench, Dial, Meter, door_places, numbered
+from bench import AMBER, CHARGES, DEGREES, FREEZING, ICE, MOST_SPEED, POWERS, RED, SPEEDS, Bench, Dial, Meter, door_places, numbered
 from drawing import circle, path, placed, rect, shining
 from drawn_look import Bars, Column, Hand, Layout, moved
 from forge import hand, kind
@@ -12,7 +12,7 @@ from number_drums import drum_behind, turned_away
 from round_window import Number, Scene, Strip
 from vintage_pictures import point
 
-WHEELS = Wheels("control", {"speed": (35, 56), "panel_speed": (28, 45), "value": (22, 36), "small": (19, 30), "panel_small": (15, 25), "total": (18, 28), "clock": (25, 40), "panel": (18, 29), "limit": (28, 52), "panel_limit": (21, 39)},
+WHEELS = Wheels("control", {"speed": (42, 67), "panel_speed": (30, 48), "value": (22, 36), "small": (19, 30), "panel_small": (15, 25), "total": (18, 28), "clock": (25, 40), "panel": (18, 29), "limit": (28, 52), "panel_limit": (21, 39)},
                 {"Odometer": {6: "tenth"}, "TripCounter": {4: "tenth"}, "SpeedLimit": dict.fromkeys(range(3), "sign")}, {"Odometer": (6, "dot", .42), "TripCounter": (4, "dot", .42), "Clock": (2, "colon", .42)})
 LIVE, CHARGING, SAFE = "#ffc45e", "#4fe07a", "#4fe07a"
 STATES = {"Ready": "#4fe07a", "Running": "#4fe07a", "Neutral": AMBER, "Reverse": "#fff0d2"}
@@ -57,15 +57,15 @@ class Diagram:
 DIAGRAMS = {
     "full": Diagram(Dial((800, 212), 172, SPEEDS, 48, title=("km/h", -.34)), Dial((500, 200), 88, POWERS, 32, size=17, written_at=.71, title=("kW", -.26)), (1100, 200), 75, (440, 336, 120, 84), (1040, 336, 120, 84), (350, 446, 114, 108), (1190, 500), 50, 500,
                     ((478, 690), (910, 1124)), ((534, 586, 638), (954, 1006, 1058)), 1.0, (500, 1100), (306, 494), 15, 6, ((800, 569), 4, 76, 26)),
-    "panel": Diagram(Dial((288, 148), 122, SPEEDS, 48, title=("km/h", -.36)), Dial((74, 126), 54, [(0, ""), POWERS[2], POWERS[4], POWERS[6], (1, "")], 16, size=15, written_at=.60), (502, 126), 50, (26, 200, 96, 56), (454, 200, 96, 56), (36, 284, 76, 72), (502, 320), 30, 320,
+    "panel": Diagram(Dial((288, 148), 122, SPEEDS, 48, size=16, title=("km/h", -.36)), Dial((74, 126), 54, [(0, ""), POWERS[2], POWERS[4], POWERS[6], (1, "")], 16, size=15, written_at=.60), (502, 126), 50, (26, 200, 96, 56), (454, 200, 96, 56), (36, 284, 76, 72), (502, 320), 30, 320,
                      ((122, 198), (378, 456)), ((144, 172), (404, 432)), .72, (74, 502), (188, 280), 11, 5, ((288, 451), 2, 66, 21)),
 }
 METERS = {
-    "full": {"BatteryColumn": Meter("BATTERY", (1476, 74, 64, 250), CHARGES, 20), "RangeColumn": Meter("RANGE", (1338, 74, 64, 250), RANGES, 24), "TemperatureColumn": Meter("OUTSIDE", (198, 74, 64, 250), DEGREES, 12), "gap": Meter("GAP AHEAD", (60, 74, 64, 250), GAPS, 6)},
+    "full": {"BatteryColumn": Meter("BATTERY", (1476, 74, 64, 250), CHARGES, 20, zone=(0, .15, RED)), "RangeColumn": Meter("RANGE", (1338, 74, 64, 250), RANGES, 24), "TemperatureColumn": Meter("OUTSIDE", (198, 74, 64, 250), DEGREES, 12, zone=(*FREEZING, ICE)), "gap": Meter("GAP AHEAD", (60, 74, 64, 250), GAPS, 6)},
     "panel": {"gap": Meter("GAP AHEAD", (404, 464, 148, 54), GAPS, 6, 16)},
 }
 UNITS = {"RangeCounter": "km", "Battery": "%", "Outside": "\u00b0C"}
-LOW, HIGH = ("low", "side", "high", "fog"), ("hold", "wheel", "belt", "brake")
+LOW, HIGH, WARNINGS = ("low", "side", "high", "fog"), ("hold", "wheel", "belt", "brake"), ("snow", "battery", "cup", "tire")
 
 
 class Control(Bench):
@@ -73,12 +73,12 @@ class Control(Bench):
     dials = f"speed 0 {MOST_SPEED} 260 power -80 80 260 temperature -20 40 1 range 0 {MOST_RANGE} 1"
     front, quiet, mark, behind_chosen = "#f2f3e0", "#c9d4c0", "#ffad33", "#05100a60"
     tile_view, sidebar_trim = (436, 30, 728), "trim"
-    full = Layout("full", FULL, WHEELS.places(Speed=((800, 302), "speed"), PowerCounter=((500, 255), "small"), SpeedLimit=((1100, 201), "limit"), Outside=((230, 368), "value"), RangeCounter=((1370, 368), "value"), Battery=((1508, 368), "value"), Odometer=((654, 428), "total"), TripCounter=((946, 428), "total"), Clock=((230, 487), "clock")),
-                  {name: (1361 + 52 * at, y) for names, y in ((LOW, 460), (HIGH, 513)) for at, name in enumerate(names)}, 19, {"left": (372, 62), "right": (1228, 62)}, 23, (1025, 125, 150, 150), (696, 473, 52, 54), ((92, 200), 100), (92, 487),
-                  {"SpeedNeedle": ((800, 212), -130), "PowerNeedle": ((500, 200), -130), "RollingWheel": ((1190, 500), 0)})
-    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 214), "panel_speed"), PowerCounter=((74, 158), "panel_small"), SpeedLimit=((502, 127), "panel_limit"), Battery=((74, 384), "panel"), TripCounter=((288, 391), "panel"), RangeCounter=((502, 384), "panel"), Outside=((288, 518), "panel")),
-                   {name: (288 + round((at - 3.5) * 54), 564) for at, name in enumerate(LOW + HIGH)}, 17, {"left": (36, 36), "right": (540, 36)}, 17, (452, 76, 100, 100), (208, 299, 40, 42), ((478, 491), 100), (98, 490),
-                   {"SpeedNeedle": ((288, 148), -130), "PowerNeedle": ((74, 126), -130), "RollingWheel": ((502, 320), 0)})
+    full = Layout("full", FULL, WHEELS.places(Speed=((800, 306), "speed"), PowerCounter=((500, 255), "small"), SpeedLimit=((1100, 201), "limit"), Outside=((230, 368), "value"), RangeCounter=((1370, 368), "value"), Battery=((1508, 368), "value"), Odometer=((654, 428), "total"), TripCounter=((946, 428), "total"), Clock=((230, 487), "clock")),
+                  {name: (1361 + 52 * at, y) for names, y in ((LOW, 446), (HIGH, 494)) for at, name in enumerate(names)}, 18, {"left": (374, 62), "right": (1226, 62)}, 28, (1025, 125, 150, 150), (696, 473, 52, 54), ((92, 200), 100), (92, 487),
+                  {"SpeedNeedle": ((800, 212), -130), "PowerNeedle": ((500, 200), -130), "RollingWheel": ((1190, 500), 0)}, warnings={name: (1361 + 52 * at, 542) for at, name in enumerate(WARNINGS)}, warning_radius=18)
+    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 217), "panel_speed"), PowerCounter=((74, 158), "panel_small"), SpeedLimit=((502, 127), "panel_limit"), Battery=((74, 384), "panel"), TripCounter=((288, 391), "panel"), RangeCounter=((502, 384), "panel"), Outside=((288, 518), "panel")),
+                   {name: (288 + round((at - 3.5) * 45), 564) for at, name in enumerate(LOW + HIGH)}, 16, {"left": (34, 34), "right": (542, 34)}, 21, (452, 76, 100, 100), (208, 299, 40, 42), ((478, 491), 100), (98, 490),
+                   {"SpeedNeedle": ((288, 148), -130), "PowerNeedle": ((74, 126), -130), "RollingWheel": ((502, 320), 0)}, warnings={name: (288 + round(away * 45), 564) for name, away in zip(WARNINGS, (-5.5, -4.5, 4.5, 5.5))}, warning_radius=16)
 
     def materials(self, theme):
         return {"panel": kind("#2b6450" if theme["shines"] else "#1f4a3a", 0, .30, .7, painted=True, more=ENAMEL), "lid": kind("#17191a", 0, .3, .5), "trim": kind("#c9ccce", 1, .28, grain=3, amount=.05), "duct": kind("#14201a", 0, .5, .2, painted=True)}
@@ -259,6 +259,9 @@ class Control(Bench):
         s.slot(meter.box, "lid", 11 if not lies else 8, 15, 5, "paper", 16)
         s.lit_paper(rect(x - 1, y - 1, w + 2, h + 2, fill=theme["paper"]), theme)
         drawn = ""
+        if meter.zone:
+            first, last = meter.at(meter.zone[0]), meter.at(meter.zone[1])
+            drawn += rect(x + w * .86, last, w * .14, first - last, fill=meter.zone[2])
         for at in range(meter.minor + 1):
             place = meter.at(at / meter.minor)
             drawn += rect(place - .7, y + h * .74, 1.5, h * .16, fill=ink) if lies else rect(x + w * .74, place - .7, w * .19, 1.5, fill=ink)
@@ -307,9 +310,14 @@ class Control(Bench):
                 pictures[f"{kind_}{number + 1}"] = alone(self.arrows(d, number, colour, back))
                 places.append((beside, f"{kind_}{number + 1}"))
         cells = [((cx - 3, cy - 3, cw + 6, ch + 6), "cell") for cx, cy, cw, ch in self.cells(d)]
-        cell = shining(rect(3, 3, cells[0][0][2] - 6, cells[0][0][3] - 6, fill=CHARGING, rx=1))
-        return {"PowerBar": numbered(charging[::-1] + driving, pictures, 16, 9 - len(charging)), "BatteryBar": Bars(cells, {"cell": cell}), "LimitLine": self.limit_marks(d.speed, 9 if layout.name == "full" else 8),
+        cell = lambda colour: shining(rect(3, 3, cells[0][0][2] - 6, cells[0][0][3] - 6, fill=colour, rx=1))
+        return {"PowerBar": numbered(charging[::-1] + driving, pictures, 16, 9 - len(charging)), "BatteryBar": Bars(cells, {"cell": cell(CHARGING)}), "LowBatteryBar": Bars([(box, "low_cell") for box, _ in cells[:3]], {"low_cell": cell("#ff3a26")}), "LimitLine": self.limit_marks(d.speed, 9 if layout.name == "full" else 8),
                 "TooFastSign": Bars([(self.around_the_alarm(d), "too_fast")], {"too_fast": self.alarm(d)})}
+
+    def limit(self, width, height, theme, known):
+        """The ring of the sign is dull, so that the bright rim around it stands out once the car is too fast."""
+        r = width / 2 - 2
+        return circle(0, 0, r * .92, fill=theme["sign_paper"]) + circle(0, 0, r * .92, fill="none", stroke=("#8e2b1f" if theme["shines"] else "#a8382a") if known else "#77706a", stroke_width=round(r * .15, 1))
 
     def gear(self, letter, width, height, theme, chosen):
         back = shining(rect(5 - width / 2, 2 - height / 2, width - 10, height - 4, fill=AMBER, rx=4)) if chosen else ""

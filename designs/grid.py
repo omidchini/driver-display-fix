@@ -12,12 +12,12 @@ from segments import DIGIT, arrow, digit, dots
 from too_fast import LIMIT_LINES
 
 THEMES = {
-    "Day": dict(main="#3df2e6", bright="#c4fff9", ghost=.11, amber="#ffb02e", red="#ff4b3a", green="#7dff5a", blue="#5aa2ff", dark="#04090a", label="#a9c0be", lamp_off="#38524f", quiet="#3f7f79", floor=.20, paper="#04090a", ink="#a9c0be", paper_glows=0, shines=False),
-    "Night": dict(main="#2acdc2", bright="#9be8e0", ghost=.07, amber="#e0962a", red="#e63d2e", green="#5fce48", blue="#4a86dc", dark="#030607", label="#7f9693", lamp_off="#2b403e", quiet="#316560", floor=.15, paper="#030607", ink="#7f9693", paper_glows=0, shines=True),
+    "Day": dict(main="#3df2e6", bright="#c4fff9", ghost=.11, amber="#ffb02e", red="#ff4b3a", green="#7dff5a", blue="#5aa2ff", ice="#8fd0ff", dark="#04090a", label="#a9c0be", lamp_off="#38524f", quiet="#3f7f79", floor=.20, paper="#04090a", ink="#a9c0be", paper_glows=0, shines=False),
+    "Night": dict(main="#2acdc2", bright="#9be8e0", ghost=.07, amber="#e0962a", red="#e63d2e", green="#5fce48", blue="#4a86dc", ice="#78b0dc", dark="#030607", label="#7f9693", lamp_off="#2b403e", quiet="#316560", floor=.15, paper="#030607", ink="#7f9693", paper_glows=0, shines=True),
 }
-LAMPS = {"low": "green", "side": "green", "hold": "green", "left": "green", "right": "green", "high": "blue", "wheel": "blue", "fog": "amber", "belt": "red", "brake": "red"}
-SPEED_BARS, FAST, ROOM = 48, 130, 6  # The room around a bar is for its light.
-AMBER = {"TripCounter": range(5), "PowerCounter": range(3)}
+LAMPS = {"low": "green", "side": "green", "hold": "green", "left": "green", "right": "green", "high": "blue", "wheel": "blue", "fog": "amber", "belt": "red", "brake": "red", "snow": "ice", "battery": "red", "cup": "amber", "tire": "amber"}
+SPEED_BARS, FAST, ROOM, LOW_BLOCKS = 48, 130, 6, 3  # The room around a bar is for its light.
+AMBER = {"PowerCounter": range(3)}
 WHEELS = Wheels("grid", {"speed": (131, 216), "panel_speed": (81, 132), "large": (42, 68), "middle": (29, 48), "small": (23, 38), "trip": (23, 38), "limit": (28, 46), "range": (26, 43), "panel_limit": (18, 30)},
                 {name: dict.fromkeys(at, "amber") for name, at in AMBER.items()} | {"SpeedLimit": dict.fromkeys(range(3), "sign")}, {"Clock": (2, "colon", .36), "Odometer": (6, "dot", .36), "TripCounter": (4, "dot", .36)}, fades=True)
 # The speed bars as left, right, foot, and the height of the first and the last. The blocks as left, top, width, the height of one, and how many.
@@ -65,7 +65,7 @@ def bar_shape(bar, left=0, top=0):
 def block_colour(name, number):
     if name == "PowerBar":
         return "green" if number < 8 else "amber"
-    return "red" if number < 2 else "amber" if number < 4 else "main"
+    return "red" if number < LOW_BLOCKS else "main"
 
 
 def block_box(place, number):
@@ -99,11 +99,13 @@ class Grid(LitBench):
     sidebar_trim, tile_view = "frame", (330, 24, 940)
     full = Layout("full", FULL, WHEELS.places(Speed=((800, 350), "speed"), Battery=((250, 122), "large"), PowerCounter=((1350, 122), "large"), RangeCounter=((250, 228), "middle"), Outside=((1350, 228), "middle"), TripCounter=((250, 334), "trip"), Odometer=((1350, 334), "small"),
                                               Clock=((800, 550), "middle"), SpeedLimit=((1070, 351), "limit")),
-                  {**{name: (420 + 62 * at, 492) for at, name in enumerate(("low", "side", "high", "fog"))}, **{name: (994 + 62 * at, 492) for at, name in enumerate(("hold", "wheel", "belt", "brake"))}}, 24, {"left": (416, 350), "right": (1184, 350)}, 31, (1010, 300, 120, 100), (664, 462, 68, 60),
-                  ((1450, 506), 90), (160, 504), gear_sign=(566, 530, 130, 42))
+                  {**{name: (440 + 55 * at, 492) for at, name in enumerate(("low", "side", "high", "fog"))}, **{name: (995 + 55 * at, 492) for at, name in enumerate(("hold", "wheel", "belt", "brake"))}}, 23, {"left": (416, 350), "right": (1184, 350)}, 31, (1010, 300, 120, 100), (664, 462, 68, 60),
+                  ((1450, 506), 90), (160, 504), gear_sign=(566, 530, 130, 42),
+                  warnings={"snow": (330, 492), "battery": (385, 492), "cup": (1215, 492), "tire": (1270, 492)}, warning_radius=23)
     panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 276), "panel_speed"), Battery=((102, 254), "small"), PowerCounter=((474, 254), "small"), TripCounter=((288, 450), "trip"), RangeCounter=((74, 550), "range"), Outside=((502, 550), "range"), Clock=((288, 54), "small"),
                                                  SpeedLimit=((462, 321), "panel_limit")),
-                   two_rows(288, 511, 58, 50), 21, {"left": (190, 54), "right": (386, 54)}, 21, (424, 287, 76, 68), (180, 354, 54, 48), ((496, 64), 50), (84, 62))
+                   two_rows(288, 511, 58, 50), 21, {"left": (190, 54), "right": (386, 54)}, 21, (424, 287, 76, 68), (180, 354, 54, 48), ((496, 64), 50), (84, 62),
+                   warnings={"snow": (143, 511), "battery": (143, 561), "cup": (433, 511), "tire": (433, 561)}, warning_radius=21)
 
     def materials(self, theme):
         return {"frame": kind("#4b5054", 1, .34, .4), "glass": kind("#070b0c", 0, .14, .6)}
@@ -178,7 +180,7 @@ class Grid(LitBench):
         return digit(sign, height * DIGIT, theme[{"amber": "amber", "sign": "bright"}.get(face, "main")], 0 if face == "sign" else theme["ghost"])
 
     def between(self, sign, kind_, width, height, theme):
-        return dots(sign, height * DIGIT, theme["amber" if kind_ == "trip" else "main"])
+        return dots(sign, height * DIGIT, theme["main"])
 
     def bars(self, layout, theme):
         curve, found = CURVES[layout.name], {}
@@ -194,8 +196,9 @@ class Grid(LitBench):
                 drawn_[f"{name}{number}"] = shining(path(bar_shape(bar, left, top), fill=theme[colour(number)]))
             found[name] = Bars(places, drawn_)
         for name, place in BLOCKS[layout.name].items():
-            colours = [block_colour(name, number) for number in range(place[4])]
+            colours = ["main" if name == "BatteryBar" else block_colour(name, number) for number in range(place[4])]
             found[name] = Bars([(block_box(place, number), f"{name}_{colour}") for number, colour in enumerate(colours)], {f"{name}_{colour}": shining(block(place, theme[colour])) for colour in dict.fromkeys(colours)})
+        found["LowBatteryBar"] = Bars([(block_box(BLOCKS[layout.name]["BatteryBar"], number), "low_battery") for number in range(LOW_BLOCKS)], {"low_battery": shining(block(BLOCKS[layout.name]["BatteryBar"], theme["red"]))})
         return found
 
     def scene_for(self, layout, theme):

@@ -284,10 +284,11 @@ def with_shadow(where, side, above, below, tall=None):
     return Hand(f'<g filter="url(#{"small_" if small else ""}hand_shadow)">{drawn}</g>', side + beside, above + over, below + (0 if tall else under))
 
 
-def hand(name, length, wide, hub, light, colour=None, hub_kind="steel", glow=None, tail=.22, tip=.3, passes=60, cone=False, cap=False):
+def hand(name, length, wide, hub, light, colour=None, hub_kind="steel", glow=None, tail=.22, tip=.3, passes=60, cone=False, cap=False, metals=None):
     """One hand from metal, or painted: broad at the hub, narrow at the tip, with a ridge along it."""
     side, above, below = round(max(wide * .5, hub)) + 4, round(length) + 3, round(max(length * tail, hub)) + 5
     extra = {"painted hand": kind(colour, 0, .45, .3, more=f"m.shine=vec3({','.join(str(round(c * glow, 4)) for c in linear_colour(colour))});" if glow else "")} if colour else {"painted hand": KINDS["steel"]}
+    extra |= metals or {}
     forge = Forge((2 * side, above + below), dict(light, eye="500."), extra, exposure=1.05)
     a = f"q-{v2(side, above)}"
     forge.code.append(f"{{ vec2 e={a}; float y=-e.y,x=abs(e.x); float w=mix({wide / 2:.2f},{wide / 2 * tip:.2f},clamp((y+{length * tail:.1f})/{length * (.93 + tail):.1f},0.,1.)); w=min(w,max(0.,({length:.1f}-y)*{max(.25, wide * tip / 2 / (length * .07)):.3f})); float d=max(x-w,max(y-{length:.1f},-y-{length * tail:.1f})); h=U(h,vec2(max(d,max(p.z+x*.5-4.,-p.z-2.))*.75,{forge.of('painted hand')}.)); }}")

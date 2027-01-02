@@ -25,7 +25,7 @@ MIDDLE = {"full": (.47, .63), "panel": (.56, .675)}
 DAY = studio("4.6,4.7,5.0", "2.8,3.0,3.6")
 NIGHT = brighter(DAY, .34)
 HAND = {"hand": kind("#eaf2ff", 0, .2, .5, more="m.shine=vec3(.7,.85,1.2);")}
-BARS_OF_GLASS = {"full": ((500, 508, 600, 82), (18, 500, 244, 82), (1338, 500, 244, 82), (24, 26, 292, 60), (1284, 26, 292, 60)), "panel": ((196, 348, 184, 88), (20, 446, 536, 82), (20, 540, 536, 50))}
+BARS_OF_GLASS = {"full": ((500, 508, 600, 82), (18, 500, 244, 82), (1338, 500, 244, 82), (24, 26, 412, 60), (1164, 26, 412, 60)), "panel": ((196, 348, 184, 88), (20, 446, 536, 82), (20, 540, 536, 50))}
 
 
 class Turbine(LitScreen):
@@ -33,11 +33,11 @@ class Turbine(LitScreen):
     name, title, fonts, themes, wheels = "turbine", "TURBINE", {"Saira": "saira.ttf"}, THEMES, WHEELS
     dials = f"speed 0 240 {SPEED_TURN} power -80 80 {SIDE_TURN} battery 0 100 {SIDE_TURN}"
     full = Layout("full", FULL, WHEELS.places(Speed=((800, 238), "speed"), SpeedLimit=((800, 318), "limit"), PowerCounter=((408, 366), "side"), Battery=((1192, 366), "side"), Odometer=((188, 523), "text"), TripCounter=((203, 558), "text"), RangeCounter=((1512, 523), "text"), Outside=((1512, 558), "text"), Clock=((880, 550), "clock")),
-                  {name: (170 + side * 1260 + round((at - 1.5) * 62), 56) for side, group in ((0, ("fog", "high", "side", "low")), (1, ("hold", "wheel", "belt", "brake"))) for at, name in enumerate(group)}, 22, {"left": (500, 110), "right": (1100, 110)}, 26, (773, 291, 54, 54),
-                  (674, 529, 34, 42), ((1012, 546), 100), (588, 549), gear_sign=(738, 164, 124, 38), needles={"PowerNeedle": ((408, 366), side_on(0)), "BatteryNeedle": ((1192, 366), side_on(0)), **dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), ((800, 256), speed_on(0)))})
+                  {name: (75 + side * 1140 + at * 62, 56) for side, group in ((0, ("fog", "high", "side", "low")), (1, ("", "", "hold", "wheel", "belt", "brake"))) for at, name in enumerate(group) if name}, 22, {"left": (500, 110), "right": (1100, 110)}, 26, (773, 291, 54, 54),
+                  (674, 529, 34, 42), ((1012, 546), 100), (588, 549), gear_sign=(738, 164, 124, 38), warnings={"snow": (323, 56), "battery": (385, 56), "cup": (1215, 56), "tire": (1277, 56)}, needles={"PowerNeedle": ((408, 366), side_on(0)), "BatteryNeedle": ((1192, 366), side_on(0)), **dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), ((800, 256), speed_on(0)))})
     panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 152), "panel_speed"), SpeedLimit=((288, 214), "panel_limit"), PowerCounter=((96, 338), "panel_side"), Battery=((480, 338), "panel_side"), TripCounter=((322, 366), "panel_text"), RangeCounter=((338, 393), "panel_text"), Outside=((338, 420), "panel_text")),
-                   {name: (57 + 66 * at, 565) for at, name in enumerate(("low", "side", "high", "fog", "hold", "wheel", "belt", "brake"))}, 21, {"left": (52, 52), "right": (524, 52)}, 26, (264, 190, 48, 48),
-                   (206, 466, 41, 42), ((466, 484), 100), (110, 487), gear_sign=(247, 102, 82, 22), needles={"PowerNeedle": ((96, 338), side_on(0)), "BatteryNeedle": ((480, 338), side_on(0)), **dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), ((288, 176), speed_on(0)))})
+                   {name: (46 + 44 * at, 565) for at, name in enumerate(("low", "side", "high", "fog", "", "", "", "", "hold", "wheel", "belt", "brake")) if name}, 18, {"left": (52, 52), "right": (524, 52)}, 26, (264, 190, 48, 48),
+                   (206, 466, 41, 42), ((466, 484), 100), (110, 487), gear_sign=(247, 102, 82, 22), warnings={name: (222 + 44 * at, 565) for at, name in enumerate(("snow", "battery", "cup", "tire"))}, needles={"PowerNeedle": ((96, 338), side_on(0)), "BatteryNeedle": ((480, 338), side_on(0)), **dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), ((288, 176), speed_on(0)))})
 
     def light(self, theme):
         return NIGHT if theme["shines"] else DAY

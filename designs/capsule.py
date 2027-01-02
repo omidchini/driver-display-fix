@@ -4,31 +4,35 @@ from dataclasses import dataclass
 
 from assembly import FULL, PANEL, Wheels
 from bench import CHARGES, DEGREES, DOORS, MOST_SPEED, POWERS, SPEEDS, Bench, Dial, door_places
-from drawing import circle, path, rect, shining
-from drawn_look import Column, Layout
+from drawing import circle, icon, path, rect, shining
+from drawn_look import LAMP_COLOURS, WARNING_PARTS, Column, Layout
 from earth import globe
 from forge import hand, kind, stops, v2
 from round_window import Scene
 from vintage_pictures import point
 
-WHEELS = Wheels("capsule", {"speed": (34, 56), "panel_speed": (27, 43), "value": (27, 42), "power": (23, 36), "small": (23, 37), "limit": (14, 27), "panel": (18, 30), "panel_small": (15, 25), "panel_limit": (11, 22)},
+WHEELS = Wheels("capsule", {"speed": (42, 69), "panel_speed": (30, 50), "value": (27, 42), "power": (23, 36), "small": (23, 37), "limit": (19, 35), "panel": (18, 30), "panel_small": (15, 25), "panel_limit": (15, 30)},
                 {"Odometer": {6: "tenth"}, "TripCounter": {4: "tenth"}, "SpeedLimit": dict.fromkeys(range(3), "sign")}, {"Odometer": (6, "dot", .42), "TripCounter": (4, "dot", .42)})
 AMBER, RED, GREEN, STEPS = "#ffb640", "#ff3a22", "#37d070", 7
+ROOM = 6  # Around what shines, for its light.
 THEMES = {
-    "Day": dict(paper="#0c0d0e", ink="#f1efe6", label="#1a1f1c", digit="#f4f1e8", digit_tenth="#ffffff", drum="#1c1d1f", drum_tenth="#b3200f", sign_paper="#0c0d0e", sign_ink="#ffffff", quiet="#a3ada7", lamp_off="#7d8781", cell="#2b312e", unlit="#43201c", off="#332b16", case="#a9b4ac", padding="#c9bfa6",
+    "Day": dict(paper="#0c0d0e", ink="#f1efe6", label="#1a1f1c", digit="#f4f1e8", digit_tenth="#ffffff", drum="#1c1d1f", drum_tenth="#b3200f", sign_paper="#0c0d0e", sign_ink="#ffffff", quiet="#a3ada7", lamp_off="#7d8781", cell="#2b312e", unlit="#43201c", off="#332b16", case="#a3adb0", padding="#c9bfa6",
                 earth="earth_day.jpg", earth_shines=.35, air=.55, paper_glows=0, shines=False),
-    "Night": dict(paper="#0c0d0e", ink="#f6efd0", label="#f3ecd2", digit="#f6ecc8", digit_tenth="#ffffff", drum="#18191a", drum_tenth="#a31d0e", sign_paper="#0c0d0e", sign_ink="#ffffff", quiet="#7d8881", lamp_off="#58615c", cell="#171a19", unlit="#3a1a17", off="#2c2512", case="#7c867f", padding="#8a8068",
+    "Night": dict(paper="#0c0d0e", ink="#f6efd0", label="#f3ecd2", digit="#f6ecc8", digit_tenth="#ffffff", drum="#18191a", drum_tenth="#a31d0e", sign_paper="#0c0d0e", sign_ink="#ffffff", quiet="#7d8881", lamp_off="#58615c", cell="#171a19", unlit="#3a1a17", off="#2c2512", case="#788286", padding="#8a8068",
                   earth="earth_night.jpg", earth_shines=1, air=.30, paper_glows=0, shines=True),
 }
 HOURS = [((hour / 12 + .5) % 1, hour or 12) for hour in (0, 3, 6, 9)]
 LOW, HIGH = ("low", "side", "high", "fog"), ("hold", "wheel", "belt", "brake")
+HAMMERED = "{ float c=cells(p.xy*.085); m.colour*=.78+.34*c; }"
+# Both ends of the battery lie beside its number, so only their lines stand there.
+IN_QUARTERS = [(share, value if 0 < share < 1 else "") for share, value in CHARGES]
 # The middle of the globe, and how many circles there are from an empty battery to a full one.
 IN_THE_MIDDLE, CIRCLES = (47, 13), 11
 
 
 @dataclass
 class Cabin:
-    """The cases and the black boards on them as (left, top, width, height), the globe as (place, radius, width of its ring), the dials, and the cells for a door, a lamp, a turn signal and a step of the distance as (width, height)."""
+    """The cases and the black boards on them as (left, top, width, height), the globe as (place, radius, width of its ring), the dials, and the cells for a door, a lamp, a turn signal, a step of the distance and a warning as (width, height)."""
     cases: list
     boards: list
     globe: tuple
@@ -38,32 +42,33 @@ class Cabin:
     lamp: tuple
     turn: tuple
     gap: tuple
+    warning: tuple
 
 
 CABINS = {
-    "full": Cabin([(30, 30, 470, 540), (518, 14, 564, 572), (1100, 30, 470, 540)], [(1126, 344, 418, 202), (178, 452, 174, 66)], ((265, 186), 124, 26),
-                  [Dial((800, 212), 176, SPEEDS, 48, size=26, title=("KM / H", -.34)), Dial((1335, 184), 124, POWERS, 32, size=23, title=("POWER KW", -.30)), Dial((108, 488), 54, HOURS, 60, sweep=180, size=17, written_at=.64), Dial((422, 488), 54, DEGREES[::2], 12, size=16, written_at=.60, title=("\u00b0C", .46))],
-                  13, (58, 32), (42, 38), (66, 66), (16, 44)),
+    "full": Cabin([(30, 30, 470, 540), (518, 14, 564, 572), (1100, 30, 470, 540)], [(1126, 344, 418, 202), (184, 466, 162, 40)], ((265, 186), 124, 26),
+                  [Dial((800, 212), 176, SPEEDS, 48, size=26, title=("KM / H", -.34)), Dial((1335, 184), 124, POWERS, 32, size=23, title=("POWER KW", -.30)), Dial((108, 488), 54, HOURS, 60, sweep=180, size=17, written_at=.64), Dial((422, 488), 54, IN_QUARTERS, 8, size=15, written_at=.64, red=(0, .15))],
+                  13, (58, 32), (42, 38), (66, 66), (15, 20), (96, 40)),
     "panel": Cabin([(4, 4, 568, 592)], [(16, 474, 544, 46), (16, 530, 172, 58), (388, 530, 172, 58)], ((104, 368), 70, 16),
                    [Dial((288, 150), 128, SPEEDS, 48, size=20, written_at=.71, title=("KM / H", -.34)), Dial((472, 368), 76, [POWERS[at] for at in (0, 2, 4, 6, 8)], 16, size=17, written_at=.70, title=("KW", -.30))],
-                   10, (52, 24), (44, 34), (34, 34), (16, 26)),
+                   10, (52, 24), (44, 34), (34, 34), (16, 15), (44, 38)),
 }
 
 
 class Capsule(Bench):
     name, title, fonts, themes, wheels = "capsule", "SPACE CAPSULE", {"Saira": "saira.ttf"}, THEMES, WHEELS
-    dials = f"speed 0 {MOST_SPEED} 260 power -80 80 260 temperature -20 40 260"
+    dials = f"speed 0 {MOST_SPEED} 260 power -80 80 260 battery 0 100 260"
     front, quiet, mark, behind_chosen = "#15201a", "#26312b", "#b5300c", "#10201830"
     sidebar_trim, tile_view, sidebar_board = "ribbed", (560, 20, 480), "case"
-    full = Layout("full", FULL, WHEELS.places(Speed=((800, 286), "speed"), SpeedLimit=((800, 354), "limit"), PowerCounter=((1335, 244), "power"), RangeCounter=((180, 382), "value"), Battery=((350, 382), "value"), Odometer=((654, 444), "small"), TripCounter=((946, 444), "small")),
-                  {name: (1155 + at % 4 * 47, 463 + at // 4 * 48) for at, name in enumerate(LOW + HIGH)}, 17, {"left": (1381, 394), "right": (1485, 394)}, 33, (773, 326, 54, 54), (680, 502, 60, 62), ((265, 485), 100), (1225, 394),
-                  {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), ((800, 212), -130)), "PowerNeedle": ((1335, 184), -130), "TemperatureNeedle": ((422, 488), -130), "HourHand": ((108, 488), 0), "MinuteHand": ((108, 488), 0)}, gear_sign=(1333, 452, 200, 74))
-    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 197), "panel_speed"), SpeedLimit=((288, 251), "panel_limit"), PowerCounter=((472, 406), "panel_small"), RangeCounter=((288, 340), "panel"), Battery=((288, 404), "panel"), TripCounter=((510, 180), "panel_small"), Outside=((66, 180), "panel")),
-                   {name: (288 + round((at - 3.5) * 54), 497) for at, name in enumerate(LOW + HIGH)}, 16, {"left": (45, 497), "right": (531, 497)}, 17, (267, 229, 42, 42), (198, 534, 45, 50), ((474, 559), 100), (102, 559),
-                   {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), ((288, 150), -130)), "PowerNeedle": ((472, 368), -130)})
+    full = Layout("full", FULL, WHEELS.places(Speed=((800, 273), "speed"), SpeedLimit=((800, 347), "limit"), PowerCounter=((1335, 244), "power"), RangeCounter=((180, 382), "value"), Outside=((350, 382), "value"), Battery=((422, 517), "panel_small"), Odometer=((654, 444), "small"), TripCounter=((946, 444), "small")),
+                  {name: (1155 + at % 4 * 47, 463 + at // 4 * 48) for at, name in enumerate(LOW + HIGH)}, 17, {"left": (1381, 394), "right": (1485, 394)}, 33, (765, 312, 70, 70), (680, 502, 60, 62), ((265, 485), 100), (1225, 394),
+                  {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), ((800, 212), -130)), "PowerNeedle": ((1335, 184), -130), "BatteryNeedle": ((422, 488), -130), "HourHand": ((108, 488), 0), "MinuteHand": ((108, 488), 0)}, warnings={"battery": (1382, 463), "snow": (1484, 463), "tire": (1382, 511), "cup": (1484, 511)}, warning_radius=20)
+    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 190), "panel_speed"), SpeedLimit=((288, 248), "panel_limit"), PowerCounter=((472, 406), "panel_small"), RangeCounter=((288, 340), "panel"), Battery=((288, 404), "panel"), TripCounter=((510, 180), "panel_small"), Outside=((66, 180), "panel")),
+                   {name: (288 + round((at - 3.5) * 54), 497) for at, name in enumerate(LOW + HIGH)}, 16, {"left": (45, 497), "right": (531, 497)}, 17, (259, 219, 58, 58), (198, 534, 45, 50), ((474, 559), 100), (102, 559),
+                   {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), ((288, 150), -130)), "PowerNeedle": ((472, 368), -130)}, warnings={"battery": (43, 104), "snow": (93, 104), "tire": (483, 104), "cup": (533, 104)}, warning_radius=18)
 
     def materials(self, theme):
-        return {"case": kind(theme["case"], 0, .44, .25, painted=True), "ribbed": kind("#c3c8c6", 1, .28, grain=4, amount=.05), "black": kind("#17181a", 0, .46, .25), "padding": kind(theme["padding"], 0, .85, painted=True),
+        return {"case": kind(theme["case"], .15, .40, .3, painted=True, more=HAMMERED), "ribbed": kind("#c3c8c6", 1, .28, grain=4, amount=.05), "black": kind("#17181a", 0, .46, .25), "padding": kind(theme["padding"], 0, .85, painted=True),
                 "globe": kind("#123a5c", 0, .25, .8, painted=True, more=f"m.shine=m.colour*{.16 if theme['shines'] else .05};")}
 
     def forged(self, theme, layout):
@@ -112,9 +117,7 @@ class Capsule(Bench):
         cell = lambda x, y, wide, tall, colour="cell": rect(x - wide / 2, y - tall / 2, wide, tall, fill=theme[colour], rx=3)
         yield "".join(cell(*at, *cabin.lamp) for at in layout.lamps.values()) + "".join(cell(*at, *cabin.turn) for at in layout.turns.values())
         yield "".join(cell(layout.doors[0] + x, layout.doors[1] + y, *cabin.door, "unlit") for x, y in self.door_places(cabin).values())
-        if full:
-            x, y, wide, tall = layout.gear_sign
-            yield f'<g transform="translate({x + wide / 2} {y + tall / 2})">{"".join(self.half(text, wide, tall, theme["cell"]) + self.waiting(text, wide, theme["quiet"]) for text in ("NEUTRAL", "READY"))}</g>'
+        yield "".join(cell(*at, *cabin.warning) for at in layout.warnings.values())
         x, y = layout.window[0]
         yield "".join(cell(x + at, y + self.gap_down(full), *cabin.gap, "off") for at in self.steps(cabin))
 
@@ -128,12 +131,14 @@ class Capsule(Bench):
         return 0 if full else 9
 
     def labels(self, theme, layout, full):
-        names = {"RangeCounter": "RANGE KM", "Battery": "BATTERY %", "Odometer": "TOTAL KM", "TripCounter": "TRIP KM"} if full else {"RangeCounter": "RANGE KM", "Battery": "BATTERY %", "TripCounter": "TRIP KM", "Outside": "OUTSIDE \u00b0C"}
+        names = {"RangeCounter": "RANGE KM", "Outside": "OUTSIDE \u00b0C", "Odometer": "TOTAL KM", "TripCounter": "TRIP KM"} if full else {"RangeCounter": "RANGE KM", "Battery": "BATTERY %", "TripCounter": "TRIP KM", "Outside": "OUTSIDE \u00b0C"}
         for name, text in names.items():
             x, y, w, h = layout.counters[name][1]
             yield self.label(text, (x + w / 2, y + h + (16 if full else 13)), theme["label"], 13 if full else 12)
         x, y = layout.window[0]
-        yield self.label("GAP AHEAD", (x, y + (48 if full else -17)), theme["label"] if full else theme["quiet"], 14 if full else 12)
+        if full:
+            yield self.label("BATTERY %", (422, 555), theme["label"], 12)
+        yield self.label("GAP AHEAD", (x, y + (34 if full else -14)), theme["label"] if full else theme["quiet"], 14 if full else 12)
 
     def columns(self, layout, theme):
         """A red circle grows on the globe with the battery."""
@@ -146,21 +151,23 @@ class Capsule(Bench):
             drawn += circle(half, half * (2 * at + 1), round(reach, 1), fill="#ff4a30", fill_opacity=.10, stroke="#ff4a30", stroke_width=3.4 if r > 100 else 2.6, stroke_dasharray=f"{dash * .62:.2f} {dash * .38:.2f}")
         return {"BatteryPictures": Column((x - half, y - half, 2 * half, 2 * half), 2 * half * CIRCLES, drawn)}
 
+    def size_of_lamp(self, name, radius):
+        """A warning lights up its whole window."""
+        if name not in WARNING_PARTS:
+            return super().size_of_lamp(name, radius)
+        return tuple(size + 2 * ROOM for size in self.window_of_warning(radius))
+
+    def window_of_warning(self, radius):
+        return CABINS["full" if radius == self.full.warning_radius else "panel"].warning
+
     def lamp(self, name, radius, theme, on):
-        """A turn signal fills its window with green."""
+        """A turn signal fills its window with green, and a warning with its own colour behind dark signs."""
+        if name in WARNING_PARTS and on:
+            wide, high = self.window_of_warning(radius)
+            return shining(rect(-wide / 2, -high / 2, wide, high, fill=LAMP_COLOURS[name], rx=3)) + icon(name, (0, 0), radius * 1.5, "#140b04", 3.6)
         if name not in ("left", "right") or not on:
             return super().lamp(name, radius, theme, on)
         return rect(-radius, -radius, 2 * radius, 2 * radius, fill="#123a20", rx=4) + super().lamp(name, radius * .80, theme, on)
-
-    def gear_sign(self, text, width, height, theme, colour):
-        """Each fills its own half of the window, with dark letters on the light."""
-        return shining(self.half(text, width, height, colour)) + self.waiting(text, width, "#0b0d0b")
-
-    def half(self, text, width, height, colour):
-        return rect(2 if text == "READY" else -width / 2, -height / 2, width / 2 - 2, height, fill=colour, rx=3)
-
-    def waiting(self, text, width, colour):
-        return self.write(text, (width * (.255 if text == "READY" else -.255), 2), 20, colour, 700, 95)
 
     def gear(self, letter, width, height, theme, chosen):
         back = rect(7 - width / 2, 5 - height / 2, width - 14, height - 10, fill=AMBER if chosen else theme["cell"], rx=4)
@@ -172,7 +179,7 @@ class Capsule(Bench):
         white = lambda part, length, wide, hub, tail=.18: hand(f"capsule-{name}-{part}-{night}", length, wide, hub, light, "#f6f1de", "black", .62 if night else .05, tail, .4)
         found = stops(speed, light, "#c8281a", "steel") | {"SpeedNeedle": white("speed", speed * .88, speed * .045, speed * .10), "PowerNeedle": white("power", power * .88, power * .055, power * .11)}
         if small:
-            found |= {"HourHand": white("hour", small[0] * .52, 6, 7, .14), "MinuteHand": white("minute", small[0] * .82, 4.6, 7, .14), "TemperatureNeedle": white("outside", small[1] * .86, 4.6, 7)}
+            found |= {"HourHand": white("hour", small[0] * .52, 6, 7, .14), "MinuteHand": white("minute", small[0] * .82, 4.6, 7, .14), "BatteryNeedle": white("battery", small[1] * .86, 4.6, 7)}
         return found
 
     def scene_for(self, layout, theme):

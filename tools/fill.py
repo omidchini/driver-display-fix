@@ -2,7 +2,7 @@
 
 It runs the helper itself on the screen's real parts. What the maker's program shows by itself, such as the lamps, comes from shown.
 
-Usage: python tools/fill.py <ui folder> <screen name> <font file> <picture to write> [speed=87 power=24 battery=72 time=17:42 shown=TextView_nearLight,TextView_turnRight hidden=WindowSafeInterval light=night distance_set_to=5 ...]
+Usage: python tools/fill.py <ui folder> <screen name> <font file> <picture to write> [speed=87 power=24 battery=72 time=17:42 shown=TextView_nearLight,TextView_turnRight hidden=WindowSafeInterval light=night distance_set_to=5 tires=230,290,290,290 driven=125 ...]
 """
 import ctypes
 import functools
@@ -15,7 +15,7 @@ from layout import parts, unpack
 from preview import Preview
 from tests.test_extras import Helper, LIBRARY, MakerString, Place, TIME, build
 
-EXAMPLE = {"speed": 87, "power": 24, "trip": 12_340, "temperature": -12, "battery": 72, "left": 148, "odometer": 48_199_500, "limit": 130, "gear": 4, "doors": 0, "distance": 3, "brightness": 55}
+EXAMPLE = {"speed": 87, "power": 24, "trip": 12_340, "temperature": -12, "battery": 72, "left": 148, "odometer": 48_199_500, "limit": 130, "gear": 4, "doors": 0, "distance": 3, "brightness": 55, "tires": (290, 300, 290, 310)}
 LIMIT_SIGN = "TextView_LimitSpeed"
 MAKERS_NIGHT = {"Window_driving": ("DayMode/P3.png", "NightMode/P3.png"), "TextView_Road": ("DayMode/adas/adas_road.png", "NightMode/adas/road.png"),
                 "TextView_remainMileageIcon": ("DayMode/remain_iconicon.png", "NightMode/remainmileage_icon.png")}
@@ -61,6 +61,10 @@ class Screen(Helper):
                 self.visible[number] = (part["caption"] == GEAR_AT_NIGHT) == night
         super().light(night)
 
+    def let_hours_pass(self, minutes, **car):
+        for _ in range(minutes):
+            self.car(after=60, **car)
+
     def drive(self, seconds, **car):
         """Lets the time pass, and says how every part looks then."""
         for _ in range(round(seconds / 0.02)):
@@ -74,12 +78,16 @@ def main(ui, name, font, output, *given):
     values = dict(value.split("=", 1) for value in given)
     night = values.pop("light", "day") == "night" and name == "phonelink"
     time, shown = values.pop("time", "17:42"), values.pop("shown", "TextView_nearLight,TextView_seatBelts,TextView_turnRight," + LIMIT_SIGN).split(",")
-    just_set = values.pop("distance_set_to", None)
+    just_set, driven = values.pop("distance_set_to", None), int(values.pop("driven", 0))
+    tires = {"tires": tuple(map(int, values.pop("tires").split(",")))} if "tires" in values else {}
     hidden = values.pop("hidden", "WindowSafeInterval,TextView_Breaklight").split(",")
     gear = "xPRND"[int(values.get("gear", EXAMPLE["gear"]))]
     screen = Screen(ui, name)
-    car = {**EXAMPLE, **{key: int(value) for key, value in values.items()}}
+    car = {**EXAMPLE, **{key: int(value) for key, value in values.items()}, **tires}
     filled = screen.fill(time, shown, hidden, **car)
+    if driven:
+        screen.let_hours_pass(driven, **car)
+        filled = screen.drive(1, **car)
     if night:
         screen.light(True)
         filled = screen.drive(1, **car)

@@ -2,22 +2,26 @@
 import itertools
 import math
 import sys
+from dataclasses import replace
+
 from assembly import FULL, PANEL, Wheels
+from bench import HARDEST, SOFTEST
 from drawing import SHADOW, arc, circle, kilowatts_at, light, path, placed, rect, shining, ticks, type_
 from drawn_look import Bars, DrawnLook, Layout, moved
 from forge import Forge, Real, SHADE, brighter, kind, made_hand, v2
 from lit_lens import BRIGHT_RING, REACH, lit_lens
 from round_window import Scene
+from too_fast import warning_ink
 from vintage_pictures import point
 
 THEMES = {"Day": dict(shines=False, lamp_off="#59595b", ink="#0b1204", digit="#11140f", shadow=.24), "Night": dict(shines=True, lamp_off="#2c2d2f", ink="#04120a", digit="#03120a", shadow=.16)}
-WHEELS = Wheels("carbon", {"speed": (37, 50), "power": (29, 40), "limit": (14, 20), "lcd": (18, 24), "panel_speed": (23, 32), "panel_power": (16, 22), "panel_limit": (9, 14), "panel": (14, 19), "panel_clock": (16, 22)},
+WHEELS = Wheels("carbon", {"speed": (37, 50), "power": (29, 40), "limit": (17, 24), "lcd": (18, 24), "panel_speed": (23, 32), "panel_power": (16, 22), "panel_limit": (14, 20), "panel": (14, 19), "panel_clock": (16, 22)},
                 {name: dict.fromkeys(range(3), "dial") for name in ("Speed", "SpeedLimit", "PowerCounter")}, {"Odometer": (6, "dot", .4), "TripCounter": (4, "dot", .4), "Clock": (2, "colon", .4)}, fades=True)
 TURN, SMALL_TURN, MOST_SPEED = 270, 136, 240
 SPEED_AT, POWER_AT, SMALLS_AT = ((800, 276), 236), ((1236, 306), 180), ((364, 306), 180)
-BATTERY_AT, OUTSIDE_AT, LIGHT_AT = ((364, 226), 80), ((286, 368), 62), ((442, 368), 62)
+BATTERY_AT, OUTSIDE_AT, TIRES_AT = ((364, 226), 80), ((286, 368), 62), ((442, 368), 62)
 P_SPEED, P_POWER, P_SMALLS = ((288, 174), 152), ((458, 444), 106), ((118, 444), 106)
-P_BATTERY, P_OUTSIDE, P_LIGHT = ((118, 394), 52), ((70, 480), 42), ((166, 480), 42)
+P_BATTERY, P_OUTSIDE, P_TIRES = ((118, 394), 52), ((70, 480), 42), ((166, 480), 42)
 NIGHT = brighter(dict(light1="-.45,-.74,.62", size1=".50,.10", colour1="2.2,2.3,2.5", light2=".94,-.05,.58", size2=".06,.6", colour2="1.4,1.6,2.0", room=".015,.016,.020", ceiling=".20,.21,.24", eye="900."), 1.9)
 DAY = dict(light1="-.45,-.74,.62", size1=".60,.18", colour1="5.6,5.6,5.6", light2=".94,-.05,.58", size2=".10,.6", colour2="2.6,2.8,3.0", room=".045,.047,.05", ceiling=".70,.71,.73", eye="900.")
 THREAD = 7.0
@@ -37,8 +41,8 @@ def side_plates(dial):
 
 # Every arch is a band of two thin lines, given in radii of its dial. A hand ends at the inner line, so it never covers a lamp in the band.
 WIDE_BAND, BAND = (.960, .885), (.97, .84)
-# The small dials: the values at both ends of the way of the hand. Those for the air and the light go on beyond their numbers, as in a gauge for oil.
-SMALL_SCALES = {"battery": (0, 100), "air": (-17, 57), "light": (0, 100)}
+# The small dials: the values at both ends of the way of the hand. Those for the air and the tires go on beyond their numbers, as in a gauge for oil.
+SMALL_SCALES = {"battery": (0, 100), "air": (-17, 57), "tires": (SOFTEST, HARDEST)}
 # Black cells, so many degrees wide. The lamp for the speed sits in one shortly before the end of the scale, the one for the power behind its end.
 WIDE_CELL, CELL = 5.6, 10
 SPEED_CELL = 230
@@ -49,7 +53,7 @@ def small_scale(name):
 
 
 # Where the black cells with the lamps begin, in degrees.
-LAMP_CELLS = {"speed": round_(0, MOST_SPEED)(SPEED_CELL), "power": 270 + TURN / 2, "battery": -SMALL_TURN / 2, "air": small_scale("air")(0) - CELL, "light": small_scale("light")(25) - CELL}
+LAMP_CELLS = {"speed": round_(0, MOST_SPEED)(SPEED_CELL), "power": 270 + TURN / 2, "battery": -SMALL_TURN / 2, "air": small_scale("air")(0) - CELL, "tires": small_scale("tires")(2) - CELL}
 
 
 def lamp_of(name, dial):
@@ -62,7 +66,7 @@ def lamp_of(name, dial):
 # What stands beside the hub of each small dial, around (0, 0) and 20 points high.
 SYMBOLS = {"battery": "M-11 -6H11V7H-11ZM-7.5 -6V-9H-3.5V-6M3.5 -6V-9H7.5V-6M-7 .5H-2M2 .5H7M4.5 -2V3",
            "air": "M0 -10V10M-8.7 -5L8.7 5M-8.7 5L8.7 -5M-3 -9L0 -6L3 -9M-3 9L0 6L3 9M-9.2 -1.6L-5.4 -3L-6.3 -7M9.2 1.6L5.4 3L6.3 7M-9.2 1.6L-5.4 3L-6.3 7M9.2 -1.6L5.4 -3L6.3 -7",
-           "light": "M-4.5 0A4.5 4.5 0 1 0 4.5 0A4.5 4.5 0 1 0 -4.5 0M0 -7.5V-10.5M0 7.5V10.5M-7.5 0H-10.5M7.5 0H10.5M-5.3 -5.3L-7.4 -7.4M5.3 5.3L7.4 7.4M-5.3 5.3L-7.4 7.4M5.3 -5.3L7.4 -7.4"}
+           "tires": "M-7.5 9C-12 2 -11 -7 -6 -9M7.5 9C12 2 11 -7 6 -9M-7.5 9H7.5M0 -7V1M0 5V5.4"}
 
 
 def plate(dial):
@@ -104,13 +108,13 @@ SILVER = {False: ("#c3c5c6", .62, .40, 0, 3, .07), True: ("#83867f", .55, .42, 0
 FULL_LCDS, PANEL_LCDS = ((28, 522, 366, 62), (1206, 522, 366, 62)), ((190, 545, 196, 48), (241, 424, 94, 48))
 # What always stands on the displays: (text, left, top, width of a sign). In the dials these are the cells that do not shine, too, and the word for the limit.
 WRITTEN = {"full": (("TRIP", 42, 530, 18), ("TOTAL", 42, 557, 18), ("RANGE", 1363, 530, 18), ("BATTERY", 1363, 557, 18)), "panel": (("TRIP", 198, 549, 14), ("RANGE", 198, 571, 14))}
-MAX = {"full": (893, 291, 14), "panel": (347, 185, 9)}
+MAX = {"full": (893, 293, 15), "panel": (345, 187, 9)}
 DOTS = {letter: rows.split() for letter, rows in {
     "0": "01110 10001 10011 10101 11001 10001 01110", "1": "00100 01100 00100 00100 00100 00100 01110", "2": "01110 10001 00001 00110 01000 10000 11111", "3": "11111 00010 00100 00010 00001 10001 01110", "4": "00010 00110 01010 10010 11111 00010 00010",
     "5": "11111 10000 11110 00001 00001 10001 01110", "6": "00110 01000 10000 11110 10001 10001 01110", "7": "11111 00001 00010 00100 01000 01000 01000", "8": "01110 10001 10001 01110 10001 10001 01110", "9": "01110 10001 10001 01111 00001 00010 01100",
     "+": "00000 00100 00100 11111 00100 00100 00000", "-": "00000 00000 00000 11111 00000 00000 00000", "T": "11111 00100 00100 00100 00100 00100 00100", "O": "01110 10001 10001 10001 10001 10001 01110", "A": "01110 10001 10001 11111 10001 10001 10001", "L": "10000 10000 10000 10000 10000 10000 11111",
     "R": "11110 10001 10001 11110 10100 10010 10001", "I": "01110 00100 00100 00100 00100 00100 01110", "P": "11110 10001 10001 11110 10000 10000 10000", "N": "10001 11001 10101 10011 10001 10001 10001", "G": "01110 10001 10000 10111 10001 10001 01111", "E": "11111 10000 10000 11110 10000 10000 11111",
-    "B": "11110 10001 10001 11110 10001 10001 11110", "W": "10001 10001 10001 10101 10101 11011 10001", "U": "10001 10001 10001 10001 10001 10001 01110", "M": "10001 11011 10101 10101 10001 10001 10001", "X": "10001 10001 01010 00100 01010 10001 10001", "D": "11110 10001 10001 10001 10001 10001 11110", "Y": "10001 10001 01010 00100 00100 00100 00100", " ": "00000 00000 00000 00000 00000 00000 00000"}.items()}
+    "B": "11110 10001 10001 11110 10001 10001 11110", "W": "10001 10001 10001 10101 10101 11011 10001", "U": "10001 10001 10001 10001 10001 10001 01110", "M": "10001 11011 10101 10101 10001 10001 10001", "X": "10001 10001 01010 00100 01010 10001 10001", "D": "11110 10001 10001 10001 10001 10001 11110", "Y": "10001 10001 01010 00100 00100 00100 00100", "F": "11111 10000 10000 11110 10000 10000 10000", "H": "10001 10001 10001 11111 10001 10001 10001", "K": "10001 10010 10100 11000 10100 10010 10001", " ": "00000 00000 00000 00000 00000 00000 00000"}.items()}
 
 
 def dotted(text, left, top, wide, colour):
@@ -126,9 +130,11 @@ def on_glass(text, left, top, wide, theme):
 
 DOOR_LIGHTS = {name: ((at % 3 - 1) * 63, -17.5 + at // 3 * 35) for at, name in enumerate(("left_front", "hood", "right_front", "left_back", "trunk", "right_back"))}
 # The car's wheel is pressed to the left for a larger distance, so the lamps light up that way too.
-GAP_LIGHTS = [((3 - at) * 27.6, 0) for at in range(7)]
+GAP_TIRESS = [((3 - at) * 27.6, 0) for at in range(7)]
 LIGHT_SIZE, LIGHT_PANEL, LED = (58, 29), (100, 41), 11.2
 DOOR_SIGNS = dict(zip(DOOR_LIGHTS, ("FL", "F", "FR", "RL", "T", "RR")))
+# On the wide screen the display at the left also says in words what is open, in place of the distances.
+DOOR_WORDS, DOOR_WORD = dict(zip(DOOR_LIGHTS, ("L FRONT", "HOOD", "R FRONT", "L REAR", "TRUNK", "R REAR"))), 14
 door_sign = lambda name, colour, k=1, at=(0, 0): words(DOOR_SIGNS[name], (at[0] + DOOR_LIGHTS[name][0] * k, at[1] + (DOOR_LIGHTS[name][1] + .5) * k), 17 * k, colour, 700, 0, 75)
 BRAKE_PAIR = {"full": ((600, 1000), 484, 17), "panel": ((192, 384), 326, 12)}
 # Every lamp is a round lens with its sign below. They lie as far above and below the place of the lamp.
@@ -140,14 +146,16 @@ ROOM_ABOVE = {18: 10, 20: 8, 21: 15, 25: 15}
 class Carbon(Real, DrawnLook):
     sidebar_trim = "dark steel"
     name, title, fonts, themes, wheels = "carbon", "CARBON", {"Saira": "saira.ttf"}, THEMES, WHEELS
-    dials = f"speed 0 {MOST_SPEED} {TURN} power -80 80 {TURN} battery 0 100 {SMALL_TURN} temperature {SMALL_SCALES['air'][0]} {SMALL_SCALES['air'][1]} {SMALL_TURN} light 0 100 {SMALL_TURN}"
+    dials = f"speed 0 {MOST_SPEED} {TURN} power -80 80 {TURN} battery 0 100 {SMALL_TURN} temperature {SMALL_SCALES['air'][0]} {SMALL_SCALES['air'][1]} {SMALL_TURN} tire {SOFTEST} {HARDEST} {SMALL_TURN}"
     room_for_light = 7
-    full = Layout("full", FULL, WHEELS.places(Speed=((946, 261), "speed"), SpeedLimit=((966, 301), "limit"), PowerCounter=((1350, 309), "power"), TripCounter=((332.5, 542), "lcd"), Odometer=((314.5, 569), "lcd"), Clock=((1259.5, 542), "lcd"), Outside=((1247, 569), "lcd"), RangeCounter=((1534, 542), "lcd"), Battery=((1534, 569), "lcd")),
+    full = Layout("full", FULL, WHEELS.places(Speed=((946, 261), "speed"), SpeedLimit=((971, 303), "limit"), PowerCounter=((1350, 309), "power"), TripCounter=((332.5, 542), "lcd"), Odometer=((314.5, 569), "lcd"), Clock=((1259.5, 542), "lcd"), Outside=((1247, 569), "lcd"), RangeCounter=((1534, 542), "lcd"), Battery=((1534, 569), "lcd")),
                   {**{name: (238 + 58 * at, 69) for at, name in enumerate(("low", "side", "high", "fog"))}, **{name: (1188 + 58 * at, 69) for at, name in enumerate(("hold", "wheel", "belt", "brake"))}}, 21, {"left": (490, 66), "right": (1110, 66)}, 25, (),
-                  (720, 534, 40, 38), ((1107, 553), 75), (493, 553), {"SpeedNeedle": (SPEED_AT[0], 135), "PowerNeedle": (POWER_AT[0], 270 - TURN / 2), "LightNeedle": (LIGHT_AT[0], -SMALL_TURN / 2), "BatteryNeedle": (BATTERY_AT[0], -SMALL_TURN / 2), "TemperatureNeedle": (OUTSIDE_AT[0], -SMALL_TURN / 2)})
-    panel = Layout("panel", PANEL, WHEELS.places(Speed=((381, 164), "panel_speed"), SpeedLimit=((394.5, 192), "panel_limit"), PowerCounter=((523, 445), "panel_power"), Clock=((288, 448), "panel_clock"), TripCounter=((344, 558), "panel"), RangeCounter=((361, 580), "panel")),
+                  (720, 534, 40, 38), ((1107, 553), 75), (493, 553), {"SpeedNeedle": (SPEED_AT[0], 135), "PowerNeedle": (POWER_AT[0], 270 - TURN / 2), "TireNeedle": (TIRES_AT[0], -SMALL_TURN / 2), "BatteryNeedle": (BATTERY_AT[0], -SMALL_TURN / 2), "TemperatureNeedle": (OUTSIDE_AT[0], -SMALL_TURN / 2)},
+                  warnings={"snow": (122, 69), "battery": (180, 69), "cup": (1420, 69), "tire": (1478, 69)})
+    panel = Layout("panel", PANEL, WHEELS.places(Speed=((381, 162), "panel_speed"), SpeedLimit=((398, 193), "panel_limit"), PowerCounter=((523, 445), "panel_power"), Clock=((288, 448), "panel_clock"), TripCounter=((344, 558), "panel"), RangeCounter=((361, 580), "panel")),
                    {name: (x, y) for name, x, y in (("low", 34, 115), ("side", 84, 115), ("high", 34, 172), ("fog", 84, 172), ("hold", 492, 115), ("wheel", 542, 115), ("belt", 492, 172), ("brake", 542, 172))}, 18, {"left": (59, 229), "right": (517, 229)}, 20, (), (222, 344, 33, 31), ((496, 47), 68), (80, 47),
-                   {"SpeedNeedle": (P_SPEED[0], 135), "PowerNeedle": (P_POWER[0], 270 - TURN / 2), "LightNeedle": (P_LIGHT[0], -SMALL_TURN / 2), "BatteryNeedle": (P_BATTERY[0], -SMALL_TURN / 2), "TemperatureNeedle": (P_OUTSIDE[0], -SMALL_TURN / 2)})
+                   {"SpeedNeedle": (P_SPEED[0], 135), "PowerNeedle": (P_POWER[0], 270 - TURN / 2), "TireNeedle": (P_TIRES[0], -SMALL_TURN / 2), "BatteryNeedle": (P_BATTERY[0], -SMALL_TURN / 2), "TemperatureNeedle": (P_OUTSIDE[0], -SMALL_TURN / 2)},
+                   warnings={"snow": (34, 286), "battery": (84, 286), "cup": (492, 286), "tire": (542, 286)})
 
     def lamp_size(self, radius):
         return 2 * (radius + self.room_for_light), 2 * (radius + ROOM_ABOVE[radius])
@@ -212,11 +220,11 @@ class Carbon(Real, DrawnLook):
             lamp, lens = lamp_of(name, at)
             s.ring(*lamp, lens, lens + .8, -6, 1.8, "rim", .4)
             s.disc(*lamp, lens, -6, 1.4, "red lens", 1)
-        battery, outside, light = (BATTERY_AT, OUTSIDE_AT, LIGHT_AT) if full else (P_BATTERY, P_OUTSIDE, P_LIGHT)
+        battery, outside, tires = (BATTERY_AT, OUTSIDE_AT, TIRES_AT) if full else (P_BATTERY, P_OUTSIDE, P_TIRES)
         face(*smalls)
         small("battery", battery, (0, 50, 100), "%", (13, 19), range(0, 101, 25))
         small("air", outside, (0, 20, 40), "\u00b0C", range(5, 40, 5), (0, 20, 40))
-        small("light", light, (25, 50, 75), "%", range(30, 75, 5), (25, 50, 75))
+        small("tires", tires, (2.5, 3, 3.5), "bar", (2.6, 2.7, 2.8, 2.9, 3.1, 3.2, 3.3, 3.4), (2.5, 3, 3.5))
         for box in FULL_LCDS if full else PANEL_LCDS:
             s.slot(box, "rim", 5 if full else 4, 4, 3, "lcd", 6)
         k, high = (1, 3.6) if full else (.66, 2.8)
@@ -228,7 +236,7 @@ class Carbon(Real, DrawnLook):
             s.code.append(f"h.x=max(h.x,-ext({glass}+{9 * k:.1f},p.z,-3.,60.,1.2)*.8);")
             s.add(f"ext({glass}+{8 * k:.1f},p.z,-20.,{-1.5 if full else -1.2},.3)*.8", "dial lcd")
         k = layout.window[1] / 100
-        for (x, y), lights, label in ((layout.doors, DOOR_LIGHTS.values(), "doors"), (layout.window[0], GAP_LIGHTS, "distance")):
+        for (x, y), lights, label in ((layout.doors, DOOR_LIGHTS.values(), "doors"), (layout.window[0], GAP_TIRESS, "distance")):
             s.slot((x - LIGHT_PANEL[0] * k, y - LIGHT_PANEL[1] * k, 2 * LIGHT_PANEL[0] * k, 2 * LIGHT_PANEL[1] * k), "rim", 5 if full else 4, 4, 3, "black dial", 5)
             for a, b in lights:
                 if label == "doors":
@@ -241,7 +249,7 @@ class Carbon(Real, DrawnLook):
         for x in sides:
             s.ring(x, y, r, r * 1.24, -6, 5, "chrome", 1.6)
             s.add(f"length(vec3(q-{v2(x, y)},(p.z+{r * .45:.1f})*1.35))-{r * 1.02:.1f}", "red lens", (x, y))
-        for places, r in ((layout.lamps, layout.lamp_radius), (layout.turns, layout.turn_radius)):
+        for places, r in layout.lamp_groups():
             for x, y in places.values():
                 y, lens = y - r * APART, LENS * r
                 s.ring(x, y, lens, lens + 1.8, -6, 2.5, "rim", 1)
@@ -255,10 +263,10 @@ class Carbon(Real, DrawnLook):
         return super().background(theme, layout) + "".join(dotted(*line, theme["ink"]) for line in WRITTEN[layout.name]) + f'<g opacity=".06">{cells}{dotted("888", *MAX[layout.name], theme["digit"])}</g>' + on_glass("MAX", *MAX[layout.name], theme)
 
     def shining_signs(self, layout, theme):
-        """The lamp in the dial for the light never shines: too little light is no reason for a warning."""
+        """The lamps in the arches. The signs of the warnings stand in the rows above."""
         found = super().shining_signs(layout, theme)
-        battery, outside, power = (BATTERY_AT, OUTSIDE_AT, POWER_AT) if layout is self.full else (P_BATTERY, P_OUTSIDE, P_POWER)
-        for part, ((x, y), lens) in {"BatteryLow": lamp_of("battery", battery), "Frost": lamp_of("air", outside), "MuchPower": lamp_of("power", power)}.items():
+        tires, power = (TIRES_AT, POWER_AT) if layout is self.full else (P_TIRES, P_POWER)
+        for part, ((x, y), lens) in {"LowTireLamp": lamp_of("tires", tires), "MuchPower": lamp_of("power", power)}.items():
             room = round((1 + REACH) * lens)
             found[part] = (round(x) - room, round(y) - room, 2 * room, 2 * room), lit_lens(x - round(x), y - round(y), lens, "red", "black")
         return found
@@ -271,7 +279,7 @@ class Carbon(Real, DrawnLook):
 
     def lamp(self, name, radius, theme, on):
         sign = moved(Real.lamp(self, name, radius * 1.18, theme | {"lamp_off": "#8b8e90" if not theme["shines"] else "#45484b"}, on), (0, radius * APART))
-        colour = {"high": "blue", "wheel": "blue", "hold": "red", "belt": "red", "brake": "red", "fog": "amber"}.get(name, "green")
+        colour = {"high": "blue", "wheel": "blue", "belt": "red", "brake": "red", "fog": "amber", "snow": "blue", "battery": "red", "tire": "amber", "cup": "amber"}.get(name, "green")
         return sign + (lit_lens(0, -radius * APART, radius * LENS, colour, "black", reach=min(REACH, round((radius * (1 - APART) + ROOM_ABOVE[radius]) / (radius * LENS) - 1, 1))) if on else "")
 
     limit_is_printed = True
@@ -290,6 +298,15 @@ class Carbon(Real, DrawnLook):
     def number(self, sign, width, height, theme, face):
         at = -width / 2, -height / 2, width
         return on_glass(sign, *at, theme) if face == "dial" else dotted(sign, *at, theme["ink"])
+
+    def warned(self, number, box, colour):
+        """The displays have one colour only, so a warning on them is bright signs on a dark field."""
+        place = "x='{}' y='{}' width='{}' height='{}'".format(*box)
+        return (rect(*box, fill="#0a1504") + f"<defs><filter id='bright' filterUnits='userSpaceOnUse' {place}><feFlood flood-color='#9fd04a'/><feComposite in2='SourceAlpha' operator='in'/></filter></defs><g filter='url(#bright)'>{number}</g>")
+
+    def too_fast(self, number, box):
+        """The speed is tall enough to warn in red ink."""
+        return warning_ink(number, box) if box[3] >= WHEELS.sizes["panel_speed"][1] else self.warned(number, box, "")
 
     def between(self, sign, kind_, width, height, theme):
         return "".join(rect(-1.4, y * height - 1.4, 2.8, 2.8, fill=theme["ink"]) for y in ((.33,) if sign == "." else (-.17, .20)))
@@ -313,23 +330,42 @@ class Carbon(Real, DrawnLook):
 
     def hands(self, layout, theme):
         """Each ends at the inner line of its arch."""
-        speed, power, *small = (at[1] for at in ((SPEED_AT, POWER_AT, BATTERY_AT, OUTSIDE_AT, LIGHT_AT) if layout.name == "full" else (P_SPEED, P_POWER, P_BATTERY, P_OUTSIDE, P_LIGHT)))
+        speed, power, *small = (at[1] for at in ((SPEED_AT, POWER_AT, BATTERY_AT, OUTSIDE_AT, TIRES_AT) if layout.name == "full" else (P_SPEED, P_POWER, P_BATTERY, P_OUTSIDE, P_TIRES)))
         found = {name: self.rod_hand(r, theme, WIDE_BAND[1] - .005, .042, .115) for name, r in (("SpeedNeedle", speed), ("PowerNeedle", power))}
-        return found | {name: self.rod_hand(r, theme, BAND[1] - .005, .058, .160) for name, r in zip(("BatteryNeedle", "TemperatureNeedle", "LightNeedle"), small)}
+        return found | {name: self.rod_hand(r, theme, BAND[1] - .005, .058, .160) for name, r in zip(("BatteryNeedle", "TemperatureNeedle", "TireNeedle"), small)}
 
     def bars(self, layout, theme):
         """Two more brake lights, one on each side of the speed, and the lamp of its arch while the car is too fast."""
         sides, y, r = BRAKE_PAIR[layout.name]
         room = round((1 + REACH) * r)
-        (x, lamp_y), lens = lamp_of("speed", SPEED_AT if layout.name == "full" else P_SPEED)
-        around = round((1 + REACH) * lens)
+
+        def in_the_arch(name, dial):
+            (x, lamp_y), lens = lamp_of(name, dial)
+            around = round((1 + REACH) * lens)
+            return Bars([((round(x) - around, round(lamp_y) - around, 2 * around, 2 * around), f"lit_{name}")], {f"lit_{name}": lit_lens(around + x - round(x), around + lamp_y - round(lamp_y), lens, "red", "black")})
+
+        speed, battery, outside = (SPEED_AT, BATTERY_AT, OUTSIDE_AT) if layout.name == "full" else (P_SPEED, P_BATTERY, P_OUTSIDE)
         return {"MoreBrakeLight": Bars([((x - room, y - room, 2 * room, 2 * room), "more_brake") for x in sides], {"more_brake": lit_lens(room, room, r, "red")}),
-                "TooFastSign": Bars([((round(x) - around, round(lamp_y) - around, 2 * around, 2 * around), "too_fast")], {"too_fast": lit_lens(around + x - round(x), around + lamp_y - round(lamp_y), lens, "red", "black")})}
+                "TooFastSign": in_the_arch("speed", speed), "LowBatteryBar": in_the_arch("battery", battery), "FrostBar": in_the_arch("air", outside)}
 
     def scene(self, theme):
         """Lights: red for an open door, and from red to green for the distance."""
         colours = ["red"] * 2 + ["amber"] * 2 + ["green"] * 3
-        return Scene(self.shapes(theme), "", "", {name: lit_lens(*at, LIGHT_SIZE[1] / 2, "red", wide=LIGHT_SIZE[0] / LIGHT_SIZE[1]) + door_sign(name, "#2a0400") for name, at in DOOR_LIGHTS.items()}, [lit_lens(*at, LED, colour) for at, colour in zip(GAP_LIGHTS, colours)], only_while_set=True, area=(-100, -45, 200, 90))
+        return Scene(self.shapes(theme), "", "", {name: lit_lens(*at, LIGHT_SIZE[1] / 2, "red", wide=LIGHT_SIZE[0] / LIGHT_SIZE[1]) + door_sign(name, "#2a0400") for name, at in DOOR_LIGHTS.items()}, [lit_lens(*at, LED, colour) for at, colour in zip(GAP_TIRESS, colours)], only_while_set=True, area=(-100, -45, 200, 90))
+
+    def scene_for(self, layout, theme):
+        """What is open stands in words on a piece of the same display, so that it covers the distances."""
+        scene = self.scene(theme)
+        if layout is self.panel:
+            return scene
+        (x, y), k, (left, top, width, height) = layout.doors, layout.window[1] / 100, FULL_LCDS[0]
+        on_screen = lambda drawn: f'<g transform="scale({1 / k:.5f}) translate({-x} {-y})">{drawn}</g>'
+        glass = on_screen(f"<clipPath id='display'>{rect(left + 3, top + 3, width - 6, height - 6)}</clipPath><g clip-path='url(#display)'>{super().background(theme, layout)}</g>")
+        cell, first = (width - 28) / 3, left + 14
+        spoken = lambda at, name: on_screen(dotted(DOOR_WORDS[name], first + at % 3 * cell, top + 8 + at // 3 * 27, DOOR_WORD, theme["ink"]))
+        around = (left - x) / k, -45, (x - left) / k + 100, 90
+        return replace(scene, car=glass, doors={name: drawn + spoken(at, name) for at, (name, drawn) in enumerate(scene.doors.items())}, doors_area=around, doors_over_the_speed=True)
+
 
 
 if __name__ == "__main__":

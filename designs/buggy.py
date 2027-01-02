@@ -1,4 +1,4 @@
-"""Builds the moon buggy look, after the electric car that drove on the moon in 1971, into build/buggy/ui: grey panels in crumpled golden foil, meters in pairs, a handle that stands at the gear, and switches that flip with the doors.
+"""Builds the moon buggy look, after the electric car that drove on the moon in 1971, into build/buggy/ui: grey panels with fine lines in crumpled golden foil, meters in pairs, a handle that stands at the gear, and switches that flip with the doors.
 
 The board is calculated twice, once with the switches up, and those that stand up are cut out of the second."""
 import math
@@ -6,19 +6,19 @@ import sys
 from dataclasses import dataclass
 
 from assembly import FULL, PANEL, Wheels
-from bench import CHARGES, DEGREES, DOORS, MOST_SPEED, POWERS, SPEEDS, Dial, Meter, SwitchedBench
+from bench import CHARGES, DEGREES, DOORS, FREEZING, MOST_SPEED, POWERS, SPEEDS, Dial, Meter, SwitchedBench
 from drawing import circle, path, rect, shining
 from drawn_look import Column, Layout, moved
-from forge import Forge, hand, kind, shown, stops, v2
+from forge import Forge, hand, kind, shown
 from number_drums import drum_behind, turned_away
 from round_window import Number, Scene, Strip
 
-WHEELS = Wheels("buggy", {"speed": (35, 57), "panel_speed": (27, 43), "small": (20, 32), "total": (24, 38), "limit": (14, 27), "panel": (16, 27), "panel_limit": (11, 22)},
+WHEELS = Wheels("buggy", {"speed": (44, 68), "panel_speed": (32, 47), "small": (20, 32), "total": (28, 44), "limit": (17, 31), "panel": (18, 29), "panel_limit": (15, 27)},
                 {"Odometer": {6: "tenth"}, "TripCounter": {4: "tenth"}, "SpeedLimit": dict.fromkeys(range(3), "sign")}, {"Odometer": (6, "dot", .42), "TripCounter": (4, "dot", .42)})
-ORANGE, AMBER, STEPS, HIGH = "#ff5a1f", "#ffb640", 7, 26
+ORANGE, AMBER, LOW_RED, HIGH = "#ff5a1f", "#ffb640", "#ff2a18", 26
 THEMES = {
-    "Day": dict(paper="#0c0d0e", ink="#f2f2ec", label="#15181a", digit="#f4f2e8", digit_tenth="#8a1d10", drum="#1c1d1f", drum_tenth="#f2f2ec", sign_paper="#0c0d0e", sign_ink="#ffffff", quiet="#7b8488", lamp_off="#676e72", panel="#8f979a", hollow="#2a0c08", paper_glows=0, shines=False),
-    "Night": dict(paper="#0c0d0e", ink="#f2efd8", label="#f0efe4", digit="#f4ecc8", digit_tenth="#8a1d10", drum="#17181a", drum_tenth="#e6dcc0", sign_paper="#0c0d0e", sign_ink="#ffffff", quiet="#6d7377", lamp_off="#596064", panel="#6a7174", hollow="#2a0c08", paper_glows=0, shines=True),
+    "Day": dict(hot="#ff4a30", paper="#0c0d0e", ink="#f2f2ec", label="#15181a", digit="#f4f2e8", digit_tenth="#8a1d10", drum="#1c1d1f", drum_tenth="#f2f2ec", sign_paper="#0c0d0e", sign_ink="#ffffff", quiet="#7b8488", lamp_off="#676e72", panel="#8f979a", hollow="#2a0c08", paper_glows=0, shines=False),
+    "Night": dict(hot="#ff5a3c", paper="#0c0d0e", ink="#f2efd8", label="#f0efe4", digit="#f4ecc8", digit_tenth="#8a1d10", drum="#17181a", drum_tenth="#e6dcc0", sign_paper="#0c0d0e", sign_ink="#ffffff", quiet="#6d7377", lamp_off="#596064", panel="#6a7174", hollow="#2a0c08", paper_glows=0, shines=True),
 }
 # Thin foil that was crushed and smoothed again: sharp creases in four sizes, one over the other.
 CRUSHED = "(q+vec2(cloud(q*.013),cloud(q*.013+40.))*60.)"
@@ -34,16 +34,21 @@ class Half(Meter):
     side: int = 1
     red: float = 0
 
-    def strip(self):
+    def across(self, at, wide):
+        """Counted from the bar in the middle towards the numbers."""
+        left, _, width, _ = self.box
+        return left + at if self.side > 0 else left + width - at - wide
+
+    def strip(self, colour=ORANGE):
         width, height = self.box[2:]
         foot, near, far = height - self.margin, width * .05, width * .34
         points = ((far, foot), (near, foot - 7), (near, foot + 7))
         place = lambda x: x if self.side > 0 else width - x
-        return (width, height + self.way()), path("M" + "L".join(f"{place(x):.1f} {y:.1f}" for x, y in points) + "Z", fill=ORANGE, stroke="#7a2408", stroke_width=.8)
+        return (width, height + self.way()), path("M" + "L".join(f"{place(x):.1f} {y:.1f}" for x, y in points) + "Z", fill=colour, stroke="#7a2408", stroke_width=.8)
 
     def drawn(self, write, ink):
         x, y, width, height = self.box
-        place = lambda at, wide: x + at if self.side > 0 else x + width - at - wide
+        place = self.across
         lines = "".join(rect(place(width * .34, 7), self.at(at / self.minor) - 1, 7, 2, fill=ink) for at in range(self.minor + 1))
         lines += "".join(rect(place(width * .34, 12), self.at(share) - 1.4, 12, 2.8, fill=ink) for share, _ in self.marks)
         if self.red:
@@ -53,32 +58,48 @@ class Half(Meter):
 
 @dataclass
 class Console:
-    """The panels as (left, top, width, height), the dials, the pairs of meters by the strip each has, the switches of the doors as (x of each, height), the lamps and signs below them, the size of a switch, the box of the gears' plate, and how far a light and its switch stand from their middle."""
+    """The panels as (left, top, width, height), the dials, the pairs of meters by the strip each has, the middle of each door, how far its letters, lamp and switch stand from there, the size of a switch, the box of the gears' plate, how far a light and its switch stand from their middle, and the white lines around the groups."""
     panels: list
     dials: list
     rim: int
     meters: dict
-    switches: tuple
-    bulb: int
-    signs: int
+    doors: dict
+    door: tuple
+    bulb: float
     scale: float
     plate: tuple
     light: tuple
+    lines: str
+
+    def switch(self, name):
+        x, y = self.doors[name]
+        return x + self.door[2], y
+
+    def lamp(self, name):
+        x, y = self.doors[name]
+        return x + self.door[1], y
+
+
+def rows(columns, down):
+    """Every door where it is in the car: the front above, the rear below."""
+    return dict(zip(DOORS, ((x, y) for y in down for x in columns)))
 
 
 def pair(x, y, half, high, names, size):
     """Two scales in one window, around the point (x, y)."""
     (left, marks, minor, red), (right, other, count, warned) = names
     title = ""
-    return {left: Half(title, (x - half, y - high, half, 2 * high), marks, minor, size, 14, -1, red), right: Half(title, (x, y - high, half, 2 * high), other, count, size, 14, 1, warned)}
+    return {left: Half(title, (x - half, y - high, half, 2 * high), marks, minor, size, 14, side=-1, red=red), right: Half(title, (x, y - high, half, 2 * high), other, count, size, 14, side=1, red=warned)}
 
 
 CONSOLES = {
     "full": Console([(36, 26, 470, 548), (524, 12, 552, 576), (1094, 26, 470, 548)],
-                    [Dial((800, 222), 184, SPEEDS, 48, size=27, written_at=.72, title=("SPEED  KM/H", -.32)), Dial((386, 158), 84, HOURS, 60, sweep=180, size=22, written_at=.68), Dial((1214, 158), 84, DEGREES, 12, size=18, written_at=.66)], 13,
-                    pair(156, 158, 78, 78, (("PowerBall", POWERS[::2], 16, 0), ("gap", GAPS, 6, 0)), 20) | pair(1444, 158, 78, 78, (("BatteryColumn", CHARGES, 20, .15), ("RangeColumn", RANGES, 16, 0)), 17), ([88 + at * 73 for at in range(6)], 466), 10, 548, 1, (596, 446, 408, 118), (-19, 26)),
-    "panel": Console([(4, 4, 568, 292), (4, 304, 568, 292)], [Dial((288, 148), 126, SPEEDS, 48, size=19, written_at=.71, title=("KM/H", -.32))], 10,
-                     pair(90, 382, 70, 46, (("PowerBall", [POWERS[at] for at in (0, 4, 8)], 16, 0), ("gap", GAPS, 6, 0)), 17) | pair(486, 382, 70, 46, (("BatteryColumn", CHARGES[::2], 20, .15), ("RangeColumn", RANGES[::2], 16, 0)), 15), ([196 + at * 36.8 for at in range(6)], 430), 6.5, 479, .60, (186, 318, 204, 84), (-12.5, 22)),
+                    [Dial((800, 222), 184, SPEEDS, 48, size=27, written_at=.72, title=("SPEED  KM/H", -.32)), Dial((386, 158), 84, HOURS, 60, sweep=180, size=22, written_at=.68), Dial((1214, 158), 84, DEGREES, 12, size=18, written_at=.66, blue=FREEZING)], 13,
+                    pair(156, 158, 78, 78, (("PowerBall", POWERS[::2], 16, 0), ("gap", GAPS, 6, 0)), 20) | pair(1444, 158, 78, 78, (("BatteryColumn", CHARGES, 20, .15), ("RangeColumn", RANGES, 16, 0)), 17), rows((116, 271, 426), (460, 526)), (-48, -13, 28), 12, .84, (596, 446, 408, 118), (-19, 26),
+                    "M52 304H490M52 410H490M268 48V304M1110 304H1548M1110 410H1548M1331 48V304"),
+    "panel": Console([(4, 4, 568, 292), (4, 304, 568, 292)], [Dial((288, 148), 130, SPEEDS, 48, size=19, written_at=.71, title=("KM/H", -.32))], 9,
+                     pair(90, 382, 70, 46, (("PowerBall", [POWERS[at] for at in (0, 4, 8)], 16, 0), ("gap", GAPS, 6, 0)), 17) | pair(486, 382, 70, 46, (("BatteryColumn", CHARGES[::2], 20, .15), ("RangeColumn", RANGES[::2], 16, 0)), 15), rows((214, 288, 362), (431, 475)), (-29, -6, 17), 8, .60, (186, 318, 204, 84), (-12.5, 22),
+                     "M20 508H556"),
 }
 LOW, HIGH_BEAM = ("low", "side", "high", "fog"), ("hold", "wheel", "belt", "brake")
 
@@ -86,14 +107,16 @@ LOW, HIGH_BEAM = ("low", "side", "high", "fog"), ("hold", "wheel", "belt", "brak
 class Buggy(SwitchedBench):
     name, title, fonts, themes, wheels = "buggy", "MOON BUGGY", {"Saira": "saira.ttf"}, THEMES, WHEELS
     dials = f"speed 0 {MOST_SPEED} 260 power -80 80 1 temperature -20 40 260 range 0 400 1"
+    limit_to_the_end = True
     front, quiet, mark, behind_chosen = "#15181a", "#2b3033", "#b3330a", "#10181c30"
     sidebar_trim, tile_view, sidebar_board = "alloy", (560, 20, 480), "panel"
-    full = Layout("full", FULL, WHEELS.places(Speed=((800, 298), "speed"), SpeedLimit=((800, 365), "limit"), PowerCounter=((114, 276), "small"), Battery=((1402, 276), "small"), RangeCounter=((1486, 276), "small"), Odometer=((1228, 472), "total"), TripCounter=((1450, 472), "total")),
-                  {name: (first + at * 106, 366) for first, names in ((112, LOW), (1170, HIGH_BEAM)) for at, name in enumerate(names)}, 20, {"left": (574, 70), "right": (1026, 70)}, 24, (772, 337, 56, 56), (624, 456, 88, 100), ((156, 180), 100), (270, 504),
-                  {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), ((800, 222), -130)), "TemperatureNeedle": ((1214, 158), -130), "HourHand": ((386, 158), 0), "MinuteHand": ((386, 158), 0)})
-    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 196), "panel_speed"), SpeedLimit=((288, 249), "panel_limit"), PowerCounter=((55, 459), "panel"), Battery=((451, 459), "panel"), RangeCounter=((521, 459), "panel"), TripCounter=((496, 180), "panel"), Outside=((80, 180), "panel")),
-                   {name: (first + at * step, 540) for first, step, names in ((54, 82, LOW), (370, 53, HIGH_BEAM)) for at, name in enumerate(names)}, 18, {"left": (40, 40), "right": (536, 40)}, 19, (267, 228, 42, 42), (196, 324, 46, 72), ((90, 382), 100), (288, 453),
-                   dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), ((288, 148), -130)))
+    full = Layout("full", FULL, WHEELS.places(Speed=((800, 293), "speed"), SpeedLimit=((800, 366), "limit"), PowerCounter=((114, 276), "small"), Battery=((1402, 276), "small"), RangeCounter=((1486, 276), "small"), Odometer=((1216, 482), "total"), TripCounter=((1462, 482), "total")),
+                  {name: (first + at * 106, 366) for first, names in ((112, LOW),) for at, name in enumerate(names)} | dict(zip(HIGH_BEAM, ((x, 366) for x in (1248, 1302, 1356, 1410)))), 20, {"left": (574, 70), "right": (1026, 70)}, 24, (767, 333, 66, 66), (624, 456, 88, 100), ((156, 180), 100), (288, 494),
+                  {"SpeedNeedle": ((800, 222), -130), "TemperatureNeedle": ((1214, 158), -130), "HourHand": ((386, 158), 0), "MinuteHand": ((386, 158), 0)},
+                  warnings={"snow": (1140, 366), "battery": (1194, 366), "cup": (1464, 366), "tire": (1518, 366)}, warning_radius=20)
+    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 191), "panel_speed"), SpeedLimit=((288, 245), "panel_limit"), PowerCounter=((55, 459), "panel"), Battery=((451, 459), "panel"), RangeCounter=((521, 459), "panel"), TripCounter=((496, 180), "panel"), Outside=((80, 180), "panel")),
+                   {name: (first + at * step, 540) for first, step, names in ((54, 82, LOW), (370, 53, HIGH_BEAM)) for at, name in enumerate(names)}, 18, {"left": (40, 40), "right": (536, 40)}, 19, (260, 217, 56, 56), (196, 324, 46, 72), ((90, 382), 100), (288, 453),
+                   {"SpeedNeedle": ((288, 148), -130)}, warnings={"snow": (40, 102), "battery": (96, 102), "cup": (480, 102), "tire": (536, 102)}, warning_radius=18)
 
     def materials(self, theme):
         return {"foil": kind("#d8922a", 1, .18, more="float w=cloud(p.xy*.018); m.colour=mix(vec3(.46,.18,.022),vec3(.90,.52,.10),smoothstep(.2,.75,w));"), "panel": kind(theme["panel"], 0, .60, .08, painted=True), "black": kind("#151618", 0, .55), "alloy": kind("#c3c7ca", 1, .32, grain=4, amount=.05), "lever": kind("#d4d7d9", 1, .24, more="m.shine=vec3(.035,.036,.04);" if theme["shines"] else "")}
@@ -115,14 +138,14 @@ class Buggy(SwitchedBench):
         for left, right in zip(meters[::2], meters[1::2]):
             self.pair(s, theme, left, right)
         self.counter_windows(s, layout, "black", 3, lambda name: z - (5 if name == "Speed" else 0))
-        for places, radius in ((layout.lamps, layout.lamp_radius), (layout.turns, layout.turn_radius)):
+        for places, radius in layout.lamp_groups():
             for name, (x, y) in places.items():
                 s.round_hole(x + (console.light[0] if name in LOW else 0), y, radius, "black", 5 if full else 4, z)
-        xs, y = console.switches
-        for at in [(x, y) for x in xs] + [(layout.lamps[name][0] + console.light[1], layout.lamps[name][1]) for name in LOW]:
+        for at in [console.switch(name) for name in console.doors] + [(layout.lamps[name][0] + console.light[1], layout.lamps[name][1]) for name in LOW]:
             s.lever(*at, all_lit, console.scale, z)
-        for x in xs:
-            s.round_hole(x, layout.doors[1] + (20 if full else 6), console.bulb, "black", 4 if full else 2.5, z)
+        for name in console.doors:
+            s.round_hole(*console.lamp(name), console.bulb, "black", 4 if full else 2.5, z)
+        s.print(path(console.lines, stroke=theme["label"], stroke_width=2 if full else 1.5, opacity=.8), raised=True, shines=True)
         plate = console.plate
         s.parts.append(("gears", "box", plate))
         s.box(*plate, z - 8, z + 8, "black", 14, 4)
@@ -170,10 +193,9 @@ class Buggy(SwitchedBench):
         for name, text in names.items():
             x, y, wide, high = layout.counters[name][1]
             yield self.label(text, (x + wide / 2, y + high + (18 if full else 14)), colour, 14 if full else 12)
-        xs, _ = console.switches
-        yield "".join(self.write(text, (x, console.signs), 19 if full else 15, colour, 700) for x, text in zip(xs, DOORS.values()))
+        yield "".join(self.write(text, (console.doors[name][0] + console.door[0], console.doors[name][1]), 19 if full else 15, colour, 700) for name, text in DOORS.items())
         if full:
-            yield self.label("TIME", (386, 47), colour, 14) + self.label("OUTSIDE \u00b0C", (1214, 47), colour, 14) + self.label("LIGHTS", (271, 318), colour, 14) + self.label("WARNINGS", (1329, 318), colour, 14) + self.label("DOORS", (271, 417), colour, 14)
+            yield self.label("TIME", (386, 47), colour, 14) + self.label("OUTSIDE \u00b0C", (1214, 47), colour, 14) + self.label("LIGHTS", (271, 319), colour, 14) + self.label("WARNINGS", (1329, 319), colour, 14) + self.label("DOORS", (271, 424), colour, 14)
 
     def gap_window(self):
         x, y, wide, high = self.full.counters["PowerCounter"][1]
@@ -181,7 +203,13 @@ class Buggy(SwitchedBench):
         return 198 - own // 2, y, own, high
 
     def columns(self, layout, theme):
-        return {name: Column(meter.box, *meter.strip()) for name, meter in CONSOLES[layout.name].meters.items() if name != "gap"}
+        meters = CONSOLES[layout.name].meters
+        return {name: Column(meter.box, *meter.strip()) for name, meter in meters.items() if name != "gap"} | {"LowBatteryColumn": Column(meters["BatteryColumn"].box, *meters["BatteryColumn"].strip(LOW_RED))}
+
+    def bars(self, layout, theme):
+        console, k = CONSOLES[layout.name], 1 if layout.name == "full" else .75
+        dial = console.dials[0]
+        return {"LimitLine": self.red_scale(dial, (dial.edge, dial.edge - .055), dial.edge - .10, (1.6 * k, 3.6 * k), theme["hot"], band=(.975, 5 * k))}
 
     def gear(self, letter, width, height, theme, chosen):
         sign = self.write(letter, (0, -height * .18), height * .42, AMBER if chosen else theme["quiet"], 700)
@@ -198,7 +226,7 @@ class Buggy(SwitchedBench):
         light, night, name = self.light(theme), theme["shines"], layout.name
         speed, *small = (dial.radius for dial in CONSOLES[name].dials)
         orange = lambda part, length, wide, hub, tail=.18: hand(f"buggy-{name}-{part}-{night}", length, wide, hub, light, ORANGE, "black", .85 if night else .08, tail, .4)
-        found = stops(speed, light, "#c8281a", "steel") | {"SpeedNeedle": orange("speed", speed * .88, speed * .045, speed * .10)}
+        found = {"SpeedNeedle": orange("speed", speed * .88, speed * .045, speed * .10)}
         if small:
             found |= {"HourHand": orange("hour", 46, 7, 9, .14), "MinuteHand": orange("minute", 70, 5, 9, .14), "TemperatureNeedle": orange("outside", 72, 5, 9)}
         return found
@@ -211,19 +239,20 @@ class Buggy(SwitchedBench):
         box = left - x, top - y, wide, tall
         size, drawn = meter.strip()
         strip = Strip(box, size, f'<g transform="translate({box[0]} {box[1]})">{drawn}</g>')
-        xs, height = console.switches
-        k, lamps = console.scale, at[1] + (20 if full else 6)
-        bulb = lambda a, colour: circle(a - at[0], lamps - at[1], console.bulb - .5, fill=colour)
-        doors = {name: self.standing_up(layout, theme, (a, height), at) + shining(bulb(a, "#ff3018")) for name, a in zip(DOORS, xs)}
-        half = math.ceil((xs[-1] - xs[0]) / 2 + 23 * k)
-        first, last = height - 38 * k - at[1], lamps - at[1] + console.bulb + 6
+        k = console.scale
+        bulb = lambda name, colour: circle(console.lamp(name)[0] - at[0], console.lamp(name)[1] - at[1], console.bulb - .5, fill=colour)
+        sign = lambda name: self.alarm(DOORS[name], (console.doors[name][0] + console.door[0] - at[0], console.doors[name][1] - at[1]), (34, 28) if full else (23, 21))
+        doors = {name: self.standing_up(layout, theme, console.switch(name), at) + shining(bulb(name, "#ff3018")) + sign(name) for name in DOORS}
+        across, down = zip(*console.doors.values())
+        half = math.ceil(max(max(across) + console.door[2] + 22 * k - at[0], at[0] - min(across) - console.door[0] + 20))
+        high = math.ceil(max(down) - at[1] + 40 * k)
         more = {}
         if full:
             a, b, w, h = self.gap_window()
             turned = lambda sign: f'<g transform="translate({-w / 2} {-h / 2})">{drum_behind(w, h, theme["drum"])}</g>' + self.number(sign, w, h, theme, "")
             more = dict(number=Number((a + w / 2 - x, b + h / 2 - y), (w, h), turned, False, turned_away))
         area = (box[0], box[1], wide, b + h + 2 - top) if full else box
-        return Scene(self.shapes(theme), "", "".join(bulb(a, theme["hollow"]) for a in xs), doors, strips={"DistanceTape": strip}, area=area, doors_area=(-half, first, 2 * half, last - first), **more)
+        return Scene(self.shapes(theme), "", "".join(bulb(name, theme["hollow"]) for name in DOORS), doors, strips={"DistanceTape": strip}, area=area, doors_area=(-half, -high, 2 * half, 2 * high), **more)
 
 
 if __name__ == "__main__":

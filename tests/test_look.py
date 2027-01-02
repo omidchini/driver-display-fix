@@ -19,22 +19,24 @@ MAKER = ROOT / "captures/2026-12-26_first/res/ui"
 SCREENS = ("phonelink", "daymode", "nightmode")
 COUNTERS = {"Odometer": (test_wheels.ODOMETER, 7), "TripCounter": (test_wheels.TRIP, 5), "RangeCounter": (test_wheels.RANGE, 3), "Clock": (test_wheels.CLOCK, 4),
             "Speed": (test_wheels.SPEED, 3), "Battery": (test_wheels.BATTERY, 3), "Outside": (test_wheels.OUTSIDE, 3), "SpeedLimit": (test_wheels.LIMIT, 3),
-            "PowerCounter": (test_wheels.POWER, 3), "DistanceNumber": (test_extras.DISTANCE_NUMBER, 1), "LitSpeed": (test_wheels.LIT_SPEED, 3), "LightCounter": (test_extras.LIGHT_COUNTER[0], 3)}
+            "PowerCounter": (test_wheels.POWER, 3), "DistanceNumber": (test_extras.DISTANCE_NUMBER, 1), "LitSpeed": (test_wheels.LIT_SPEED, 3), "LightCounter": (test_extras.LIGHT_COUNTER[0], 3),
+            "LitBattery": (test_extras.LIT_BATTERY[0], 3), "LitOutside": (test_extras.LIT_OUTSIDE[0], 3), "TireCounter": (test_extras.TIRE_COUNTER[0], 2), "LitPower": (test_extras.LIT_POWER[0], 3)}
 SLIDERS = {"HorizonBall": "HORIZON_BALL", "UsingColumn": "USING_COLUMN", "ChargingColumn": "CHARGING_COLUMN", "BatteryColumn": "BATTERY_COLUMN",
            "DistanceTape": "DISTANCE_TAPE", "DistancePulse": "DISTANCE_PULSE", "Phosphor": "PHOSPHOR", "BatteryPictures": "BATTERY_PICTURES",
            "PowerBall": "POWER_BALL", "RisingCharge": "RISING_CHARGE", "PowerTape": "POWER_TAPE", "SpeedTape": "SPEED_TAPE", "BatteryTape": "BATTERY_TAPE",
-           "TemperatureColumn": "TEMPERATURE_COLUMN", "RangeColumn": "RANGE_COLUMN", "SpeedColumn": "SPEED_COLUMN"}
+           "TemperatureColumn": "TEMPERATURE_COLUMN", "RangeColumn": "RANGE_COLUMN", "SpeedColumn": "SPEED_COLUMN", "TireColumn": "TIRE_COLUMN", "LowBatteryColumn": "LOW_BATTERY_COLUMN", "FrostColumn": "FROST_COLUMN"}
 NEEDLES = {"SpeedNeedle": "SPEED_NEEDLE", "PowerNeedle": "POWER_NEEDLE", "BatteryNeedle": "BATTERY_NEEDLE", "TemperatureNeedle": "TEMPERATURE_NEEDLE",
            "HourHand": "HOUR_HAND", "MinuteHand": "MINUTE_HAND", "RadarBeam": "RADAR_BEAM", "LimitStop": "LIMIT_STOP", "LitStop": "LIT_STOP", "DistanceNeedle": "DISTANCE_NEEDLE",
-           "PowerWheel1": "FIRST_POWER_WHEEL", "PowerWheel2": "SECOND_POWER_WHEEL", "SpeedWheel1": "FIRST_SPEED_WHEEL", "SpeedWheel2": "SECOND_SPEED_WHEEL", "RangeNeedle": "RANGE_NEEDLE", "LightNeedle": "LIGHT_NEEDLE", "RollingWheel": "ROLLING_WHEEL"}
+           "PowerWheel1": "FIRST_POWER_WHEEL", "PowerWheel2": "SECOND_POWER_WHEEL", "SpeedWheel1": "FIRST_SPEED_WHEEL", "SpeedWheel2": "SECOND_SPEED_WHEEL", "RangeNeedle": "RANGE_NEEDLE", "LightNeedle": "LIGHT_NEEDLE", "RollingWheel": "ROLLING_WHEEL", "TireNeedle": "TIRE_NEEDLE"}
 PANEL_CAR = {"DoorLeftFront": "OWN_LEFT_FRONT", "DoorRightFront": "OWN_RIGHT_FRONT", "DoorLeftBack": "OWN_LEFT_BACK", "DoorRightBack": "OWN_RIGHT_BACK",
              "DoorTrunk": "OWN_TRUNK", "DoorHood": "OWN_HOOD", "Distance": "DISTANCE", "NightPictures": "NIGHT_PICTURES", "DoorsStay": "DOORS_STAY", "DoorsOverTheSpeed": "DOORS_OVER_THE_SPEED", "BrakeLight": "BRAKE_LIGHT", "Neon1": "SECOND_COLOUR", "Neon2": "THIRD_COLOUR",
              "MoreBrakeLight1": "SECOND_BRAKE_LIGHT", "MoreBrakeLight2": "THIRD_BRAKE_LIGHT", "DistanceOnlyWhileSet": "DISTANCE_ONLY_WHILE_SET", "WheelBridge1": "WHEEL_BRIDGE", "WheelBridge2": "SMALL_DIAL_BRIDGE", "TooFastSign1": "TOO_FAST",
-             "Ready": "READY", "BatteryLow": "BATTERY_LOW", "Frost": "FROST", "MuchPower": "MUCH_POWER", "Neutral": "NEUTRAL_SIGN", "StandingInNeutral": "STANDING_IN_NEUTRAL", "Running": "RUNNING", "Reverse": "REVERSING", "DistanceOverTheSpeed": "DISTANCE_OVER_THE_SPEED"}
+             "Ready": "READY", "BatteryLow": "BATTERY_LOW", "Frost": "FROST", "MuchPower": "MUCH_POWER", "Neutral": "NEUTRAL_SIGN", "StandingInNeutral": "STANDING_IN_NEUTRAL", "Running": "RUNNING", "Reverse": "REVERSING", "LowTire": "LOW_TIRE", "LowTireLamp": "LOW_TIRE_LAMP", "TakeABreak": "TAKE_A_BREAK", "PowerFlag": "POWER_FLAG", "PowerRail": "POWER_RAIL", "LimitToTheEnd": "LIMIT_TO_THE_END", "LimitToTheSpeed": "LIMIT_TO_THE_SPEED", "DistanceOverTheSpeed": "DISTANCE_OVER_THE_SPEED"}
 numbered = lambda **rows: {f"{name}{number}": part for name, row in rows.items() for number, part in enumerate(row, 1)}
 DISTANCE_WHEELS = numbered(DistanceWheel=test_extras.DISTANCE_WHEELS)
 DISTANCE_MARKS, DISTANCE_ECHOES = numbered(DistanceMark=test_extras.DISTANCE_MARKS), numbered(DistanceEcho=test_extras.DISTANCE_ECHOES)
-BARS = numbered(SpeedBar=test_extras.SPEED_BARS, PowerBar=test_extras.POWER_BARS, BatteryBar=test_extras.BATTERY_BARS, TemperatureBar=test_extras.TEMPERATURE_BARS)
+BARS = numbered(SpeedBar=test_extras.SPEED_BARS, PowerBar=test_extras.POWER_BARS, BatteryBar=test_extras.BATTERY_BARS, TemperatureBar=test_extras.TEMPERATURE_BARS,
+                PowerStep=test_extras.POWER_STEPS, LowBatteryBar=test_extras.LOW_BATTERY_BARS, FrostBar=test_extras.FROST_BARS, TireBar=test_extras.TIRE_BARS)
 LINES = numbered(SpeedLine=test_extras.SPEED_LINES, LimitLine=test_extras.LIMIT_LINES, PowerLine=test_extras.POWER_LINES)
 PAGES = ("Windowads", "WindowDoorStatus", "WindowTirpre", "WindowSafeInterval")
 
@@ -239,7 +241,7 @@ class Sidebar:
         self.assertEqual("Button_SelSetting", max(buttons, key=buttons.get))
 
     def test_the_tiles_that_lead_to_other_looks_are_there(self):
-        for name in ("more", "back", *(f"{group}{state}" for group in GROUPS for state in ("", "_in_use"))):
+        for name in ("more", "back", *(f"{group}{state}" for group in (*GROUPS, "random", "all") for state in ("", "_in_use"))):
             with Image.open(self.ours / f"{name}.png") as leading, Image.open(self.ours / "theme.png") as tile:
                 self.assertEqual(tile.size, leading.size, name)
 

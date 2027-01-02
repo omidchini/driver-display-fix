@@ -3,19 +3,19 @@ import sys
 from dataclasses import dataclass
 
 from assembly import FULL, PANEL, Wheels
-from bench import CHARGES, DOORS, MOST_SPEED, POWERS, SPEEDS, Bench, Dial
+from bench import CHARGES, DEGREES, DOORS, FREEZING, HOURS, MOST_SPEED, POWERS, SPEEDS, Bench, Dial
 from drawing import circle, path, rect, shining
-from drawn_look import Layout, moved
-from forge import hand, kind, shown, stops, v2
+from drawn_look import Bars, Layout, moved
+from forge import hand, kind, shown, v2
 from round_window import Scene
 
-WHEELS = Wheels("rally", {"speed": (37, 58), "panel_speed": (30, 47), "trip": (33, 52), "value": (17, 27), "range": (25, 40), "limit": (19, 34), "panel": (18, 29), "panel_small": (15, 23), "panel_limit": (14, 26)},
-                {"Odometer": {6: "tenth"}, "TripCounter": {4: "tenth"}, "SpeedLimit": dict.fromkeys(range(3), "sign")}, {"Odometer": (6, "dot", .36), "TripCounter": (4, "dot", .36), "Clock": (2, "colon", .36)})
+WHEELS = Wheels("rally", {"speed": (37, 58), "panel_speed": (30, 47), "trip": (33, 52), "value": (17, 27), "range": (25, 40), "limit": (19, 35), "panel": (18, 29), "panel_small": (15, 23), "small": (14, 22)},
+                {"Odometer": {6: "tenth"}, "TripCounter": {4: "tenth"}, "SpeedLimit": dict.fromkeys(range(3), "sign")}, {"Odometer": (6, "dot", .36), "TripCounter": (4, "dot", .36)})
 GEARS, STEPS = "PRND", 7
-LIT, OPEN = "#ffc34a", "#ff2c1c"
+LIT, OPEN, OPEN_TAPE = "#ffc34a", "#ff2c1c", "#e0230f"
 THEMES = {
-    "Day": dict(paper="#101112", ink="#f3f1e6", label="#d9d7cc", on_metal="#15171a", digit="#f3f1e6", digit_tenth="#15120a", drum="#26262a", drum_tenth="#f2b233", sign_paper="#0c0d0e", sign_ink="#ffffff", quiet="#a9a79c", lamp_off="#62676c", glass="#2a2b2d", tape="#a31d16", dark_tape="#1a1b1e", paper_glows=0, shines=False),
-    "Night": dict(paper="#101112", ink="#ffdf9e", label="#ffcf85", on_metal="#ffcf85", digit="#ffe6b4", digit_tenth="#15120a", drum="#1c1c1e", drum_tenth="#dc9f2c", sign_paper="#0c0d0e", sign_ink="#ffe9c2", quiet="#c99b56", lamp_off="#62676c", glass="#242526", tape="#8a1a13", dark_tape="#17181b", paper_glows=0, shines=True),
+    "Day": dict(paper="#101112", ink="#f3f1e6", label="#d9d7cc", on_metal="#15171a", hot="#ff4a30", digit="#f3f1e6", digit_tenth="#15120a", drum="#26262a", drum_tenth="#f2b233", sign_paper="#0c0d0e", sign_ink="#ffffff", quiet="#a9a79c", lamp_off="#62676c", glass="#2a2b2d", tape="#1a1b1e", paper_glows=0, shines=False),
+    "Night": dict(paper="#101112", ink="#ffdf9e", label="#ffcf85", on_metal="#ffcf85", hot="#ff5a3c", digit="#ffe6b4", digit_tenth="#15120a", drum="#1c1c1e", drum_tenth="#dc9f2c", sign_paper="#0c0d0e", sign_ink="#ffe9c2", quiet="#c99b56", lamp_off="#62676c", glass="#242526", tape="#17181b", paper_glows=0, shines=True),
 }
 LIGHTS = {"low": "DIP", "side": "SIDE", "high": "MAIN", "fog": "FOG"}
 
@@ -52,6 +52,7 @@ class Cockpit:
     rims: tuple
     plates: list
     boxes: list
+    twins: tuple
     switches: Switches
     spots: list
     spot: int
@@ -61,12 +62,12 @@ class Cockpit:
 
 COCKPITS = {
     "full": Cockpit(Dial((800, 214), 184, SPEEDS, 48, size=29, title=("km/h", -.36)), Dial((508, 146), 84, POWERS, 32, size=18, written_at=.68, title=("kW", -.28)), Dial((1092, 146), 84, CHARGES, 20, size=18, written_at=.68, title=("%", -.28), red=(0, .15)), (18, 13),
-                    [(20, 24, 384, 552), (1196, 24, 384, 552)], [(54, 56, 316, 262), (1230, 56, 316, 262)], Switches([62 + at * 60 for at in range(6)], [1262 + at * 84 for at in range(4)], 388, 458, 528, 11, 1, 24, 74),
-                    [(614 + at * 62, 448) for at in range(STEPS)], 24, [("POWER", (508, 264), "tape"), ("BATTERY", (1092, 264), "tape"), ("RANGE KM", (508, 398), "dark_tape")],
+                    [(20, 24, 384, 552), (1196, 24, 384, 552)], [(54, 56, 316, 262)], (Dial((1296, 158), 74, HOURS, 60, 180, 17, .74), Dial((1480, 158), 74, DEGREES, 12, size=15, written_at=.66, title=("\u00b0C", -.30), blue=FREEZING)), Switches([62 + at * 60 for at in range(6)], [1262 + at * 84 for at in range(4)], 388, 458, 528, 11, 1, 24, 74),
+                    [(614 + at * 62, 448) for at in range(STEPS)], 24, [("POWER", (508, 264)), ("BATTERY", (1092, 264)), ("RANGE KM", (1092, 392)), ("TIME", (1296, 272)), ("OUTSIDE", (1480, 272))],
                     [("GAP AHEAD", (800, 484), "label", 13), ("DOORS", (212, 348), "on_metal", 15), ("LIGHTS", (1388, 348), "on_metal", 15)]),
     "panel": Cockpit(Dial((288, 176), 148, SPEEDS, 48, title=("km/h", -.36)), Dial((70, 72), 56, [POWERS[at] for at in (0, 2, 4, 6, 8)], 16, size=14, written_at=.66, title=("kW", -.28)), Dial((506, 72), 56, CHARGES[::2], 20, size=14, written_at=.64, title=("%", -.28), red=(0, .15)), (14, 9),
-                     [(8, 346, 276, 152), (292, 346, 276, 152)], [], Switches([41 + at * 42 for at in range(6)], [334 + at * 64 for at in range(4)], 372, 424, 474, 9, .72, 19, 54),
-                     [(168 + at * 40, 522) for at in range(STEPS)], 15, [], [("GAP", (126, 523), "label", 13), ("AHEAD", (452, 523), "label", 13)]),
+                     [(8, 346, 276, 152), (292, 346, 276, 152)], [], (), Switches([41 + at * 42 for at in range(6)], [334 + at * 64 for at in range(4)], 372, 424, 474, 9, .72, 19, 54),
+                     [(177 + at * 37, 522) for at in range(STEPS)], 15, [], [("GAP", (134, 523), "label", 12), ("AHEAD", (446, 523), "label", 12)]),
 }
 WARNINGS = "hold", "wheel", "belt", "brake"
 
@@ -78,20 +79,22 @@ def lamps_of(cockpit, radius, warnings, down):
 
 
 def doors_at(cockpit):
-    return round(sum(cockpit.switches.doors) / 6), (cockpit.switches.lamp + cockpit.switches.pivot) // 2
+    return round(sum(cockpit.switches.doors) / 6), (cockpit.switches.lamp + cockpit.switches.tape) // 2
 
 
 class Rally(Bench):
     name, title, fonts, themes, wheels = "rally", "RALLY CAR", {"Saira": "saira.ttf"}, THEMES, WHEELS
-    dials, limit_within = f"speed 0 {MOST_SPEED} 260 power -80 80 260 battery 0 100 260", 200
+    dials, limit_within, limit_to_the_end = f"speed 0 {MOST_SPEED} 260 power -80 80 260 battery 0 100 260 temperature -20 40 260", 200, True
     front, quiet, mark, behind_chosen = "#f3f1e6", "#c9c7bc", "#ff8a2e", "#ffffff14"
     sidebar_trim, tile_view = "satin", (580, 14, 440)
-    full = Layout("full", FULL, WHEELS.places(Speed=((800, 302), "speed"), PowerCounter=((508, 199), "value"), Battery=((1092, 199), "value"), RangeCounter=((508, 352), "range"), Odometer=((212, 136), "trip"), TripCounter=((212, 250), "trip"), Clock=((1388, 136), "trip"), Outside=((1388, 250), "trip"), SpeedLimit=((1092, 349), "limit")),
-                  lamps_of(COCKPITS["full"], 21, (444, 504, 1096, 1156), 530), 21, {"left": (612, 530), "right": (988, 530)}, 26, (1047, 303, 90, 90), (676, 499, 62, 62), ((800, 448), 100), doors_at(COCKPITS["full"]),
-                  {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), ((800, 214), -130)), "PowerNeedle": ((508, 146), -130), "BatteryNeedle": ((1092, 146), -130)})
-    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 248), "panel_speed"), PowerCounter=((70, 158), "panel_small"), Battery=((506, 158), "panel_small"), RangeCounter=((70, 226), "panel"), TripCounter=((70, 306), "panel"), Outside=((506, 306), "panel"), SpeedLimit=((506, 223), "panel_limit")),
-                   lamps_of(COCKPITS["panel"], 17, (34, 82, 494, 542), 570), 17, {"left": (152, 570), "right": (424, 570)}, 19, (474, 190, 64, 64), (196, 548, 46, 44), ((288, 522), 100), doors_at(COCKPITS["panel"]),
-                   {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), ((288, 176), -130)), "PowerNeedle": ((70, 72), -130), "BatteryNeedle": ((506, 72), -130)})
+    full = Layout("full", FULL, WHEELS.places(Speed=((800, 302), "speed"), PowerCounter=((508, 199), "value"), Battery=((1092, 199), "value"), RangeCounter=((1092, 346), "range"), Odometer=((212, 136), "trip"), TripCounter=((212, 250), "trip"), Outside=((1480, 212), "small"), SpeedLimit=((508, 349), "limit")),
+                  lamps_of(COCKPITS["full"], 21, (444, 504, 1096, 1156), 530), 21, {"left": (612, 530), "right": (988, 530)}, 26, (462, 303, 92, 92), (676, 499, 62, 62), ((800, 448), 100), doors_at(COCKPITS["full"]),
+                  {**dict.fromkeys(("SpeedNeedle", ), ((800, 214), -130)), "PowerNeedle": ((508, 146), -130), "BatteryNeedle": ((1092, 146), -130), "TemperatureNeedle": ((1480, 158), -130), "HourHand": ((1296, 158), 0), "MinuteHand": ((1296, 158), 0)},
+                  warnings={"cup": (444, 464), "tire": (504, 464), "battery": (1096, 464), "snow": (1156, 464)}, warning_radius=21)
+    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 248), "panel_speed"), PowerCounter=((70, 158), "panel_small"), Battery=((506, 158), "panel_small"), RangeCounter=((506, 232), "panel"), TripCounter=((70, 306), "panel"), Outside=((506, 306), "panel"), SpeedLimit=((70, 226), "limit")),
+                   lamps_of(COCKPITS["panel"], 17, (34, 82, 494, 542), 570), 17, {"left": (152, 570), "right": (424, 570)}, 19, (27, 182, 86, 86), (196, 548, 46, 44), ((288, 522), 100), doors_at(COCKPITS["panel"]),
+                   {**dict.fromkeys(("SpeedNeedle", ), ((288, 176), -130)), "PowerNeedle": ((70, 72), -130), "BatteryNeedle": ((506, 72), -130)},
+                   warnings={"cup": (34, 522), "tire": (82, 522), "battery": (494, 522), "snow": (542, 522)}, warning_radius=17)
 
     def materials(self, theme):
         night = theme["shines"]
@@ -111,14 +114,19 @@ class Rally(Bench):
             self.trip_meter(s, *box)
         for dial, rim in zip((cockpit.speed, cockpit.power, cockpit.battery), (cockpit.rims[0], *cockpit.rims[1:] * 2)):
             s.sink(dial, theme, self.write, "rim", rim, 26 if full else 18)
-        self.counter_windows(s, layout, "steel", 3 if full else 2.6, lambda name: 32 if full and name in ("Odometer", "TripCounter", "Clock", "Outside") else 0)
+        for dial in cockpit.twins:
+            self.knurled(s, dial, theme)
+        x, y, wide, _ = layout.limit
+        s.ring(x + wide / 2, y + wide / 2, wide / 2 - 2, wide / 2 + (8 if full else 5), 0, 20 if full else 14, "rim", 4)
+        s.disc(x + wide / 2, y + wide / 2, wide / 2 - 2, -6, 2, "cell", .5)
+        self.counter_windows(s, layout, "steel", 3 if full else 2.6, lambda name: 32 if full and name in ("Odometer", "TripCounter") else 0)
         for x in switches.doors:
             s.round_hole(x, switches.lamp, switches.bulb, "steel", 4 if full else 3, 7)
             self.toggle(s, x, switches.pivot, all_up, switches.large)
         for x in switches.lights:
             s.round_hole(x, switches.lamp, layout.lamp_radius, "steel", 5 if full else 3.5, 7)
             self.toggle(s, x, switches.pivot, all_up, switches.large)
-        for places, radius in (({name: layout.lamps[name] for name in WARNINGS}, layout.lamp_radius), (layout.turns, layout.turn_radius)):
+        for places, radius in (({name: layout.lamps[name] for name in WARNINGS} | layout.warnings, layout.lamp_radius), (layout.turns, layout.turn_radius)):
             for x, y in places.values():
                 s.round_hole(x, y, radius, "dark steel", 5 if full else 3.5)
         left, top, wide, high = layout.gears
@@ -130,6 +138,13 @@ class Rally(Bench):
             s.disc(x, y, cockpit.spot * .76, 0, 20, "cell", 3)
         self.write_on(s, theme, layout, cockpit)
         return s
+
+    def knurled(self, s, dial, theme):
+        """One of two instruments that are screwed side by side onto the sheet, in a knurled black ring with a crown on top."""
+        (x, y), r = dial.at, dial.radius
+        s.box(x - 7, y - r - 24, 14, 18, 7, 24, "steel", 3, 2)
+        s.sink(dial, theme, self.write, "rim", 8, 26, 2, 7)
+        s.code.append(f"{{ vec2 e=q-{v2(x, y)}; h=U(h,vec2(ext(ring(e,{r + 6:.1f},{r + 12:.1f}+.8*sin(atan(e.y,e.x)*90.)),p.z,0.,27.,2.)*.7,{s.of('black')}.)); }}")
 
     def trip_meter(self, s, left, top, wide, high):
         """A black box with two knurled knobs on the side towards the driver."""
@@ -151,12 +166,12 @@ class Rally(Bench):
         for x, text in zip(switches.doors, DOORS.values()):
             s.over += self.tape(text, (x, switches.tape), switches.tape_high, theme["tape"], 42 if full else 34)
         for x, text in zip(switches.lights, LIGHTS.values()):
-            s.over += self.tape(text, (x, switches.tape), switches.tape_high, theme["dark_tape"], switches.light_tape)
-        for text, at, colour in cockpit.tapes:
-            s.over += self.tape(text, at, 21, theme[colour])
+            s.over += self.tape(text, (x, switches.tape), switches.tape_high, theme["tape"], switches.light_tape)
+        for text, at in cockpit.tapes:
+            s.over += self.tape(text, at, 21, theme["tape"])
         for text, at, colour, size in cockpit.words:
             s.over += self.label(text, at, theme[colour], size)
-        names = {"Odometer": "TOTAL KM", "TripCounter": "TRIP KM", "Clock": "TIME", "Outside": "OUTSIDE \u00b0C"} if full else {"RangeCounter": "RANGE KM", "TripCounter": "TRIP KM", "Outside": "OUTSIDE \u00b0C"}
+        names = {"Odometer": "TOTAL KM", "TripCounter": "TRIP KM"} if full else {"RangeCounter": "RANGE KM", "TripCounter": "TRIP KM", "Outside": "OUTSIDE \u00b0C"}
         for name, text in names.items():
             x, y, w, _ = layout.counters[name][1]
             s.over += self.label(text, (x + w / 2, y - (18 if full else 13)), theme["label"], 14 if full else 12)
@@ -194,11 +209,22 @@ class Rally(Bench):
 
     def hands(self, layout, theme):
         light, night, cockpit, name = self.light(theme), theme["shines"], COCKPITS[layout.name], layout.name
+        slim = lambda part, length, wide: hand(f"rally-{part}-{night}", length, wide, 7, light, theme["ink"], "satin", .9 if night else None, .18, .45)
+        twins = {"TemperatureNeedle": hand(f"rally-outside-{night}", 62, 5, 7, light, "#ff8a1e" if night else "#ff6a14", "satin", .9 if night else None, .18, .45), "HourHand": slim("hour", 42, 6.5), "MinuteHand": slim("minute", 62, 5)} if cockpit.twins else {}
         orange = lambda part, r, wide: hand(f"rally-{name}-{part}-{night}", r * .88, r * wide, r * .10, light, "#ff8a1e" if night else "#ff6a14", "satin", .9 if night else None, .18, .45)
-        return stops(cockpit.speed.radius, light, "#c8281a", "steel") | {"SpeedNeedle": orange("speed", cockpit.speed.radius, .045), "PowerNeedle": orange("power", cockpit.power.radius, .062), "BatteryNeedle": orange("battery", cockpit.battery.radius, .062)}
+        return twins | {"SpeedNeedle": orange("speed", cockpit.speed.radius, .045), "PowerNeedle": orange("power", cockpit.power.radius, .062), "BatteryNeedle": orange("battery", cockpit.battery.radius, .062)}
+
+    def bars(self, layout, theme):
+        """The scale turns red from where the car is too fast, and the window with the speed gets a red frame once it is."""
+        cockpit, k = COCKPITS[layout.name], 1 if layout.name == "full" else .8
+        dial, power = cockpit.speed, cockpit.power
+        x, y, w, h = layout.counters["Speed"][1]
+        edge = 9 * k
+        return {"LimitLine": self.red_scale(dial, (dial.edge, dial.edge - .055), dial.edge - .10, (1.6 * k, 3.6 * k), theme["hot"], band=(.975, 5 * k)),
+                "TooFastSign": Bars([((x - 14, y - 14, w + 28, h + 28), "too_fast")], {"too_fast": shining(rect(14 - edge, 14 - edge, w + 2 * edge, h + 2 * edge, fill="none", stroke="#ff2a18", stroke_width=round(6 * k, 1), rx=6))})}
 
     def scene_for(self, layout, theme):
-        """Seven rally lamps for the distance. An open door lights its lamp, and its switch stands up."""
+        """Seven rally lamps for the distance. An open door lights its lamp, its switch stands up, and its name turns red."""
         cockpit, full = COCKPITS[layout.name], layout.name == "full"
         switches, (middle, down), r = cockpit.switches, layout.window[0], cockpit.spot * .70
         cross = lambda x: path(f"M{x - r + 1} 0H{x + r - 1}M{x} {-r + 1}V{r - 1}", stroke="#0007", stroke_width=2 if full else 1.5)
@@ -206,8 +232,9 @@ class Rally(Bench):
         spots = [x - middle for x, _ in cockpit.spots]
         at = layout.doors
         lamp = lambda x: shining(circle(x - at[0], switches.lamp - at[1], switches.bulb - .5, fill=OPEN))
-        found = {name: lamp(x) + self.standing_up(layout, theme, x, 56 * switches.large, at) for name, x in zip(DOORS, switches.doors)}
-        high = max(at[1] - switches.lamp + switches.bulb + 6, switches.pivot - at[1] + SWITCH_REACH * switches.large)
+        tape = lambda name, x: shining(self.tape(DOORS[name], (x - at[0], switches.tape - at[1]), switches.tape_high, OPEN_TAPE, 42 if full else 34))
+        found = {name: lamp(x) + self.standing_up(layout, theme, x, 56 * switches.large, at) + tape(name, x) for name, x in zip(DOORS, switches.doors)}
+        high = max(at[1] - switches.lamp + switches.bulb + 6, switches.tape - at[1] + switches.tape_high / 2 + 8)
         wide = switches.doors[-1] - switches.doors[0] + 58 * switches.large
         return Scene(self.shapes(theme), "".join(spot(x, theme["glass"]) + cross(x) for x in spots), "", found, [shining(spot(x, LIT)) + cross(x) for x in spots],
                      area=(spots[0] - cockpit.spot - 4, -cockpit.spot - 4, spots[-1] - spots[0] + 2 * cockpit.spot + 8, 2 * cockpit.spot + 8), doors_area=(-wide / 2, -high, wide, 2 * high))

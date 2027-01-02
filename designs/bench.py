@@ -9,7 +9,7 @@ from forge import SHADE, Forge, Real, brighter, kind, shown, v2
 from number_drums import NumberDrums
 from rays import STUDIO
 from too_fast import LIMIT_LINES
-from vintage_pictures import GREEN, point
+from vintage_pictures import GREEN, ICE, point
 
 RED, AMBER = "#ff3b24", "#ffb640"
 MOST_SPEED = 240
@@ -23,13 +23,21 @@ SPEEDS = [(value / MOST_SPEED, value) for value in range(0, MOST_SPEED + 1, 20)]
 POWERS = [(at / 8, kilowatts_at(at * 20 - 80)) for at in range(9)]
 CHARGES = [(value / 100, value) for value in range(0, 101, 25)]
 DEGREES = [((value + 20) / 60, str(value).replace("-", "\u2212")) for value in range(-20, 41, 10)]
+FREEZING = 0, 23 / 60
+# For a dial that sweeps 180 degrees to both sides.
+HOURS = [((hour / 12 + .5) % 1, hour or 12) for hour in range(12)]
+CHARGE, USE = "#35d45a", "#ff8a1c"
+# The pressure of a tire in bar, and where it is too low.
+SOFTEST, HEALTHY, HARDEST = 2, 3, 4
+BARS = [((value / 2 - SOFTEST) / (HARDEST - SOFTEST), f"{value / 2:g}") for value in range(4, 9)]
+TOO_SOFT = 0, (2.3 - SOFTEST) / (HARDEST - SOFTEST)
 # The edge of a counter's window, as far as it stands out of the board.
 DEEP = 5
 
 
 @dataclass
 class Dial:
-    """marks are the written ones, as (share of the scale, text), and minor counts the steps between all lines. red is a share of the scale too. title stands so far below the hub, as a share of the radius."""
+    """marks are the written ones, as (share of the scale, text), and minor counts the steps between all lines. red and blue name a part of the scale that warns. title stands so far below the hub, as a share of the radius."""
     at: tuple
     radius: float
     marks: list
@@ -39,6 +47,7 @@ class Dial:
     written_at: float = .72
     title: tuple = ()
     red: tuple = ()
+    blue: tuple = ()
     edge: float = .95
     turned: bool = False
 
@@ -50,6 +59,25 @@ def bent(at, radius, first, last, wide, colour, **more):
     """A band that follows a circle around a point, from one angle to the other."""
     (x1, y1), (x2, y2) = point(at, radius, first), point(at, radius, last)
     return path(f"M{x1:.1f} {y1:.1f}A{radius:.1f} {radius:.1f} 0 {int(last - first > 180)} 1 {x2:.1f} {y2:.1f}", fill="none", stroke=colour, stroke_width=round(wide, 2), **more)
+
+
+def sector(at, reaches, turns):
+    """The corners of a piece of a ring, from one radius to the other and from one angle to the other."""
+    steps = math.ceil((turns[1] - turns[0]) / 3)
+    along = [turns[0] + (turns[1] - turns[0]) * step / steps for step in range(steps + 1)]
+    return [point(at, reach, turn) for reach, order in zip(reaches, (1, -1)) for turn in along[::order]]
+
+
+def sectors(at, reaches, turns, colours, name, room=5):
+    """Bars that are pieces of one ring: turns gives the two angles of each, colours its colour."""
+    places, drawn = [], {}
+    for number, (both, colour) in enumerate(zip(turns, colours)):
+        corners = sector(at, reaches, both)
+        left, top = (math.floor(min(side)) - room for side in zip(*corners))
+        right, foot = (math.ceil(max(side)) + room for side in zip(*corners))
+        places.append(((left, top, right - left, foot - top), f"{name}_{number}"))
+        drawn[f"{name}_{number}"] = shining(path("M" + "L".join(f"{x - left:.2f} {y - top:.2f}" for x, y in corners) + "Z", fill=colour))
+    return Bars(places, drawn)
 
 
 def door_places(across, down):
@@ -70,6 +98,8 @@ class Meter:
     minor: int
     size: int = 17
     margin: int = 12
+    # A part of the scale that warns: its first and last share, and its colour.
+    zone: tuple = ()
 
     def lies(self):
         return self.box[2] > self.box[3]
@@ -97,21 +127,27 @@ class Board(Forge):
 
     def sink(self, dial, theme, write, rim, wide=12, up=12, deep=8, z=0):
         """A dial in the board, without its needle. z is the height of what it sinks into."""
-        (x, y), r, ink, line = dial.at, dial.radius, theme["ink"], theme.get("line", theme["ink"])
+        (x, y), r = dial.at, dial.radius
         self.holes.append((x, y, r))
         self.parts.append((f"dial at {round(x)},{round(y)}", "circle", (x, y, r + wide)))
         if z:
             self.code.append(f"h.x=max(h.x,-ext(disc(q-{v2(x, y)},{r:.1f}),p.z,{z - deep - 4:.1f},200.,.5));")
         self.ring(x, y, r - 1, r + wide, z - 30, z + up, rim, wide * .36)
         self.disc(x, y, r, z - 30, z - deep, "paper", .3)
-        drawn = ticks(dial.at, r * dial.edge, r * (dial.edge - .055), [dial.angle(at / dial.minor) for at in range(dial.minor + 1)], max(1.3, r * .009), line)
+        self.lit_paper(circle(x, y, r + 1, fill=theme["paper"]), theme)
+        self.scale_of(dial, theme, write)
+
+    def scale_of(self, dial, theme, write):
+        """What is printed on a dial. One dial can carry two of them."""
+        (x, y), r, ink, line = dial.at, dial.radius, theme["ink"], theme.get("line", theme["ink"])
+        drawn = ticks(dial.at, r * dial.edge, r * (dial.edge - .055), [dial.angle(at / dial.minor) for at in range(dial.minor + 1) if dial.minor], max(1.3, r * .009), line)
         drawn += ticks(dial.at, r * dial.edge, r * (dial.edge - .10), [dial.angle(share) for share, _ in dial.marks], max(2.4, r * .020), line)
         drawn += "".join(write(text, point(dial.at, r * dial.written_at, dial.angle(share)), dial.size or r * .155, ink, turned=dial.angle(share) if dial.turned else 0) for share, text in dial.marks)
-        if dial.red:
-            drawn += bent(dial.at, r * (dial.edge - .02), *map(dial.angle, dial.red), r * .04, "#d9321c")
+        for part, colour in ((dial.red, "#d9321c"), (dial.blue, ICE)):
+            if part:
+                drawn += bent(dial.at, r * (dial.edge - .02), *sorted(map(dial.angle, part)), r * .04, colour)
         if dial.title:
             drawn += write(dial.title[0], (x, y + dial.title[1] * r), max(11, r * .075), ink)
-        self.lit_paper(circle(x, y, r + 1, fill=theme["paper"]), theme)
         self.print(drawn, shines=True)
 
     def lit_paper(self, shape, theme):
@@ -145,10 +181,54 @@ class Board(Forge):
         self.disc(x, y, r, -20, z + (1 if z else -2), "cell", .4)
 
 
-class Bench(NumberDrums, Real, DrawnLook):
+class RedScale:
+    """For a look whose dial of the speed turns red from the limit on. It needs scale_number, which writes a number of the scale."""
+    def scale_line(self, ends, wide, colour):
+        """A line of the scale, from its outer end to its inner one."""
+        return path("M" + "L".join(f"{x:.2f} {y:.2f}" for x, y in ends), stroke=colour, stroke_width=wide)
+
+    def red_scale(self, dial, ticks_at, long, size, colour, room=5, band=()):
+        """The scale from the limit to its end, line by line: each lies over its white twin, the last one takes along what lies above it. Needs the hidden part LimitToTheEnd.
+        With band, as (share of the radius, width), the edge of the dial turns red too."""
+        places, drawn, last = [], {}, max(LIMIT_LINES)
+        for value in LIMIT_LINES:
+            values = range(value, MOST_SPEED + 1, 5) if value == last else (value,)
+            content, corners = "", []
+            for at in values:
+                angle, high = dial.angle(at / MOST_SPEED), at % 20 == 0
+                ends = [point(dial.at, dial.radius * share, angle) for share in (ticks_at[0], long if high else ticks_at[1])]
+                content += self.scale_line(ends, size[high] + 1.2, colour)
+                corners += ends
+                if band and at < MOST_SPEED:
+                    until = dial.angle((at + 5) / MOST_SPEED)
+                    content += bent(dial.at, round(dial.radius * band[0], 1), angle, until, band[1], colour)
+                    corners += [point(dial.at, dial.radius * band[0] + side * band[1] / 2, turn) for side in (-1, 1) for turn in (angle, until)]
+                if high:
+                    (x, y), half = point(dial.at, dial.radius * dial.written_at, angle), dial.size
+                    content += placed(f'<g stroke="{colour}" stroke-width="1.2">{self.scale_number(at, (0, 0), dial.size, colour)}</g>', x, y, 1, angle if dial.turned else 0)
+                    high_as = half * (1 if dial.turned else .5)
+                    corners += [(x - half, y - high_as), (x + half, y + high_as)]
+            left, top = (math.floor(min(side)) - room for side in zip(*corners))
+            right, foot = (math.ceil(max(side)) + room for side in zip(*corners))
+            places.append(((left, top, right - left, foot - top), f"limit_{value}"))
+            drawn[f"limit_{value}"] = placed(content, -left, -top)
+        return Bars(places, drawn)
+
+    def limit_marks(self, dial, half=9):
+        """A small red mark at the edge of the dial stands where the car is too fast."""
+        places, drawn = [], {}
+        for value in LIMIT_LINES:
+            angle = dial.angle(value / MOST_SPEED)
+            x, y = point(dial.at, dial.radius * dial.edge - 1, angle)
+            places.append(((round(x) - half, round(y) - half, 2 * half, 2 * half), f"limit_{value}"))
+            drawn[f"limit_{value}"] = placed(path("M0 1L-6.5 -8H6.5Z", fill=RED), half + x - round(x), half + y - round(y), half / 9, angle)
+        return Bars(places, drawn)
+
+
+class Bench(RedScale, NumberDrums, Real, DrawnLook):
     """Says for each look: family and its stretch, and the colours of each theme: ink and paper of the dials, label for the writing on the board, digit, digit_tenth, drum, drum_tenth and lamp_off.
     The numbers of the speed limit are printed flat on its sign, in sign_ink on sign_paper."""
-    family, stretch, weight = "Saira", 84, 600
+    family, stretch, weight, digits_grow = "Saira", 84, 600, 1
     limit_is_flat = True
     lamps_reach, label_size = 1.2, 11.5
     DARK = {"cell": kind("#0b0c0e", 0, .20, .7)}
@@ -156,6 +236,10 @@ class Bench(NumberDrums, Real, DrawnLook):
     def write(self, text, at, size, colour, weight=0, stretch=0, turned=0, anchor="middle"):
         """Without a stretch of its own, text is as narrow as the numbers of the look."""
         return placed(f'<text font-family="{self.family}" font-size="{size:.1f}" font-weight="{weight or self.weight}" style="font-stretch:{stretch or self.stretch}%;font-variant-numeric:lining-nums" fill="{colour}" text-anchor="{anchor}" dominant-baseline="central">{text}</text>', *at, 1, turned)
+
+    def scale_number(self, text, at, size, colour):
+        """A number on the scale of the speed."""
+        return self.write(text, at, size, colour)
 
     def label(self, text, at, colour, size=0, turned=0):
         return self.write(text, at, size or self.label_size, colour, 600, 108, turned)
@@ -173,13 +257,18 @@ class Bench(NumberDrums, Real, DrawnLook):
     def background(self, theme, layout):
         return super().background(theme, layout) + self.forged(theme, layout).over
 
+    def alarm(self, text, at, size, colour="#f0220f"):
+        """The sign of an open door: a red block with its letters, because it matters more than anything else."""
+        (x, y), (wide, high) = at, size
+        return shining(rect(x - wide / 2, y - high / 2, wide, high, fill=colour, rx=5)) + self.write(text, (x, y + high * .03), min(high * .72, wide * .60), "#ffffff", 700, 96)
+
     def counter_windows(self, s, layout, rim, edge=3, z=lambda name: 0, without=("SpeedLimit",)):
         for name, (_, box) in layout.counters.items():
-            if name not in without and name != "LitSpeed":
+            if name not in without and not name.startswith("Lit"):
                 s.drum_window(box, rim, edge + (name == "Speed"), z(name))
 
     def lamp_holes(self, s, layout, rim, edge=5, z=0):
-        for places, radius in ((layout.lamps, layout.lamp_radius), (layout.turns, layout.turn_radius)):
+        for places, radius in layout.lamp_groups():
             for x, y in places.values():
                 s.round_hole(x, y, radius, rim, edge, z)
 
@@ -194,7 +283,7 @@ class Bench(NumberDrums, Real, DrawnLook):
         return shining(drawn) if on else drawn
 
     def number(self, sign, width, height, theme, face):
-        colour, size = (theme["sign_ink"], .98) if face == "sign" else (theme.get(f"digit_{face}", theme["digit"]), .84)
+        colour, size = (theme["sign_ink"], .98) if face == "sign" else (theme.get(f"digit_{face}", theme["digit"]), .84 * self.digits_grow)
         return self.write("\u2212" if sign == "-" else sign, (0, height * .03), height * size, colour, 600, 88)
 
     def between(self, sign, kind, width, height, theme):
@@ -215,16 +304,6 @@ class Bench(NumberDrums, Real, DrawnLook):
         sign = lambda name, colour: self.write(DOORS[name], (places[name][0], places[name][1] + size * .04), size, colour, 700, 95)
         lit = lambda name: shining(rect(places[name][0] - wide / 2 + 2, places[name][1] - high / 2 + 2, wide - 4, high - 4, fill="#ff2c1c", rx=4)) + sign(name, "#ffffff")
         return "".join(sign(name, quiet) for name in places), {name: lit(name) for name in places}
-
-    def limit_marks(self, dial, half=9):
-        """A small red mark at the edge of the dial stands where the car is too fast."""
-        places, drawn = [], {}
-        for value in LIMIT_LINES:
-            angle = dial.angle(value / MOST_SPEED)
-            x, y = point(dial.at, dial.radius * dial.edge - 1, angle)
-            places.append(((round(x) - half, round(y) - half, 2 * half, 2 * half), f"limit_{value}"))
-            drawn[f"limit_{value}"] = placed(path("M0 1L-6.5 -8H6.5Z", fill=RED), half + x - round(x), half + y - round(y), half / 9, angle)
-        return Bars(places, drawn)
 
 
 @dataclass

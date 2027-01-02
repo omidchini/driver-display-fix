@@ -32,7 +32,7 @@ void main(){ vec3 sum=vec3(0); vec2 at=vec2(gl_FragCoord.x,size.y-gl_FragCoord.y
    got+=gain*outside(d,p,wetnow); break; }
   sum+=got; } result=vec4(sum,%(each)d.);  /* %(materials)s */ }
 """
-OILS = {"amber": ((1.0, .36, .03), (.05, .62, 2.6)), "green": ((.06, .95, .50), (1.7, .10, .62)), "water": ((.0, .0, .0), (.10, .035, .02)), "blue": ((.10, .62, 1.0), (1.8, .35, .10))}
+OILS = {"amber": ((1.0, .36, .03), (.05, .62, 2.6)), "green": ((.06, .95, .50), (1.7, .10, .62)), "water": ((.0, .0, .0), (.10, .035, .02)), "blue": ((.10, .62, 1.0), (1.8, .35, .10)), "red": ((.85, .05, .02), (.06, 1.6, 2.0))}
 
 
 def tube(width, length, level, colour, light, night, floating=False, passes=70, stripes=False, empty=None):

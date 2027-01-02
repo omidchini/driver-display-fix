@@ -341,7 +341,7 @@ class ThemePicker(Folder):
 
     def test_the_groups_come_first_and_one_without_looks_stays_away(self):
         self.open_groups(use="original", group="")
-        self.assertEqual(["MODERN", "FANTASY", "random", "original"], self.offered())
+        self.assertEqual(["MODERN", "FANTASY", "RANDOM", "original"], self.offered())
 
     def test_every_group_fits_on_the_first_page_and_is_known_to_the_helper(self):
         for group in GROUPS:
@@ -349,51 +349,87 @@ class ThemePicker(Folder):
         self.offer_random("fantasy")
         self.open("random")
         self.press(THEME_BUTTON)
-        self.assertEqual([*(group.upper() for group in GROUPS), "random"], self.offered())
+        self.assertEqual([*(group.upper() for group in GROUPS), "RANDOM_IN_USE"], self.offered())
 
     def test_the_group_of_the_look_in_use_is_marked(self):
         self.open_groups()
-        self.assertEqual(["MODERN_IN_USE", "FANTASY", "random", "original"], self.offered())
+        self.assertEqual(["MODERN_IN_USE", "FANTASY", "RANDOM", "original"], self.offered())
 
-    def test_random_for_all_marks_no_group(self):
-        self.open_groups(use="random", group="")
-        self.assertEqual(["MODERN", "FANTASY", "random", "original"], self.offered())
+    def test_random_is_marked_and_not_the_group_it_picks_from(self):
+        for group in ("", "modern"):
+            with self.subTest(group=group):
+                self.setUp()
+                self.open_groups(use="random", group=group)
+                self.assertEqual(["MODERN", "FANTASY", "RANDOM_IN_USE", "original"], self.offered())
 
-    def test_a_group_begins_with_random_and_ends_with_the_way_back(self):
+    def test_a_group_holds_its_looks_and_ends_with_the_way_back(self):
         self.open_groups()
         self.assertEqual((True, None), self.press(TILES[0]))
-        self.assertEqual(["random", "a", "b", "BACK"], self.offered())
+        self.assertEqual(["a", "b", "BACK"], self.offered())
         self.assertEqual((True, None), self.press(TILES[5]))
-        self.assertEqual(["MODERN_IN_USE", "FANTASY", "random", "original"], self.offered())
+        self.assertEqual(["MODERN_IN_USE", "FANTASY", "RANDOM", "original"], self.offered())
+
+    def test_random_offers_all_looks_and_every_group_that_has_some(self):
+        self.open_groups(use="random", group="fantasy")
+        self.assertEqual((True, None), self.press(TILES[2]))
+        self.assertEqual(["ALL", "MODERN", "FANTASY_IN_USE", "BACK"], self.offered())
+        self.press(TILES[5])
+        self.assertEqual(["MODERN", "FANTASY", "RANDOM_IN_USE", "original"], self.offered())
+
+    def test_random_for_all_is_marked_on_its_page(self):
+        self.open_groups(use="random", group="")
+        self.press(TILES[2])
+        self.assertEqual(["ALL_IN_USE", "MODERN", "FANTASY", "BACK"], self.offered())
+
+    def test_random_keeps_the_order_of_the_groups(self):
+        for group in GROUPS:
+            self.offer(f"one_of_{group}", group=group)
+            self.offer_random(group)
+        self.open("random")
+        self.press(THEME_BUTTON)
+        self.press(TILES[5])
+        first = self.offered()
+        self.press(TILES[5])
+        self.assertEqual(["ALL_IN_USE", *(group.upper() for group in GROUPS)], [name for name in first + self.offered() if name not in ("MORE", "BACK")])
+
+    def test_ten_looks_fill_two_pages(self):
+        self.offer(*"abcdefghij", group="modern")
+        self.open("random")
+        self.press(THEME_BUTTON)
+        self.press(TILES[0])
+        self.assertEqual([*"abcde", "MORE"], self.offered())
+        self.press(TILES[5])
+        self.assertEqual([*"fghij", "BACK"], self.offered())
 
     def test_a_long_group_has_pages_and_the_last_one_leads_back(self):
         self.open_groups()
         self.press(TILES[1])
-        self.assertEqual(["random", *"uvwx", "MORE"], self.offered())
+        self.assertEqual([*"uvwxy", "MORE"], self.offered())
         self.press(TILES[5])
-        self.assertEqual(["y", "z", "BACK"], self.offered())
+        self.assertEqual(["z", "BACK"], self.offered())
         self.press(TILES[5])
-        self.assertEqual(["MODERN_IN_USE", "FANTASY", "random", "original"], self.offered())
+        self.assertEqual(["MODERN_IN_USE", "FANTASY", "RANDOM", "original"], self.offered())
 
-    def test_a_tile_in_a_group_chooses_its_look_or_random_there(self):
+    def test_a_tile_in_a_group_chooses_its_look(self):
         self.open_groups()
         self.press(TILES[1])
-        self.assertEqual((True, "random_fantasy"), self.press(TILES[0]))
-        self.press(THEME_BUTTON)
-        self.press(TILES[1])
         self.press(TILES[5])
-        self.assertEqual((True, "z"), self.press(TILES[1]))
+        self.assertEqual((True, "z"), self.press(TILES[0]))
 
-    def test_random_for_all_is_chosen_beside_the_groups(self):
-        self.open_groups()
-        self.assertEqual((True, "random"), self.press(TILES[2]))
+    def test_a_tile_under_random_chooses_from_what_it_says(self):
+        for tile, chosen in ((TILES[0], "random"), (TILES[1], "random_modern"), (TILES[2], "random_fantasy")):
+            with self.subTest(chosen=chosen):
+                self.setUp()
+                self.open_groups()
+                self.press(TILES[2])
+                self.assertEqual((True, chosen), self.press(tile))
 
     def test_the_choice_opens_with_the_groups_again(self):
         self.open_groups()
         self.press(TILES[1])
         self.car(sidebar=False)
         self.press(THEME_BUTTON)
-        self.assertEqual(["MODERN_IN_USE", "FANTASY", "random", "original"], self.offered())
+        self.assertEqual(["MODERN_IN_USE", "FANTASY", "RANDOM", "original"], self.offered())
 
     def test_the_makers_buttons_stay_the_makers(self):
         self.open("cockpit", "plain")

@@ -11,10 +11,10 @@ from round_window import Strip
 from scenes import COMPASS, MOST, STEP_OF_THE_COMPASS, compass_tape, vintage
 from segments import DOOR_SIGNS, door_places
 from vintage_lettering import written
-from vintage_pictures import GREEN, RED, SMALL_TITLE_ARC, SYMBOLS, THEMES, arc, point, roundness, scale, shared_shapes, walnut, words
+from vintage_pictures import AMBER, GREEN, ICE, RED, SMALL_TITLE_ARC, SYMBOLS, THEMES, arc, point, roundness, scale, shared_shapes, walnut, words
 
 LOOK, OWN = Look("vintage"), "vintage"
-WHEELS = Wheels(OWN, {"small": (15, 22), "small_limit": (17, 25), "large_limit": (21, 32), "medium": (20, 30), "drum": (26, 38), "large": (34, 50)},
+WHEELS = Wheels(OWN, {"small": (15, 22), "limit": (22, 33), "medium": (20, 30), "drum": (26, 38), "large": (34, 50)},
                 faces={"Odometer": {6: "white"}, "TripCounter": {4: "white"}},
                 between={"Clock": (2, "colon", .47)})
 FIRST_ANGLE, NO_POWER, EMPTY = -120, -50, -125
@@ -28,26 +28,33 @@ def on_dial(dial, up):
 
 FULL_DIALS = {"speed": ((478, 270), 192), "power": ((1122, 270), 192), "temperature": ((132, 296), 96), "battery": ((1468, 296), 96)}
 UPPER, LOWER, ABOVE_UPPER, IN_SMALL_DIAL, BELOW_SMALL_HUB = -.31, .42, -.52, -.43, .385
-FULL_LIMIT, PANEL_LIMIT = ((478, 448), 52), ((288, 377), 43)
+FULL_LIMIT, PANEL_LIMIT = ((478, 448), 52), ((288, 376), 49)
 FULL_COUNTERS = WHEELS.places(Speed=(on_dial(FULL_DIALS["speed"], LOWER), "large"), Odometer=(on_dial(FULL_DIALS["speed"], UPPER), "drum"),
-                              TripCounter=(on_dial(FULL_DIALS["power"], UPPER), "drum"), PowerCounter=(on_dial(FULL_DIALS["power"], LOWER), "large"), RangeCounter=((132, 113), "large"), Clock=((1468, 113), "large"),
+                              TripCounter=(on_dial(FULL_DIALS["power"], UPPER), "drum"), PowerCounter=(on_dial(FULL_DIALS["power"], LOWER), "large"), RangeCounter=((1468, 113), "large"), Clock=((132, 113), "large"),
                                Battery=(on_dial(FULL_DIALS["battery"], IN_SMALL_DIAL), "medium"), Outside=(on_dial(FULL_DIALS["temperature"], IN_SMALL_DIAL), "medium"),
-                               SpeedLimit=(FULL_LIMIT[0], "large_limit"))
+                               SpeedLimit=(FULL_LIMIT[0], "limit"))
 FULL_LAMPS = {"low": (98, 450), "side": (166, 450), "high": (98, 510), "fog": (166, 510), "hold": (1434, 450), "belt": (1502, 450), "wheel": (1468, 510)}
-FULL_TURNS, PANEL_TURNS = {"left": (752, 62), "right": (848, 62)}, {"left": (44, 48), "right": (532, 48)}
 MIDDLE, PANEL_MIDDLE = 800, 288
+FULL_TURNS, PANEL_TURNS = {"left": (656, 50), "right": (944, 50)}, {"left": (54, 40), "right": (522, 40)}
+FULL_WARNINGS = {name: (MIDDLE + side * (22 + 44 * at), 50) for side, names in ((-1, ("tire", "cup")), (1, ("battery", "snow"))) for at, name in enumerate(names)}
+PANEL_WARNINGS = {"cup": (172, 504), "tire": (172, 549), "battery": (404, 504), "snow": (404, 549)}
+# The turn signals are plain triangles in chrome, as in dashboards of 1967, drawn for the wide screens, by the radius that names their size.
+FULL_TURN, PANEL_TURN = 25, 24
+ARROWS = {FULL_TURN: 1, PANEL_TURN: .74}
+ARROW = (-25, 0), (17, -21), (17, 21)
+# The same with its chrome rim.
+RIM_OF_ARROW = (-37, 0), (22, -29.5), (22, 29.5)
 GEARS = {"large": 56, "small": 46}
 FULL_GEARS, PANEL_GEARS = (MIDDLE - 2 * GEARS["large"], 420), (PANEL_MIDDLE - 2 * GEARS["small"], 430)
-FULL_WINDOW, PANEL_WINDOW, FULL_DOORS, PANEL_DOORS = ((MIDDLE, 350), 52), ((531, 132), 32), (MIDDLE, 202), (45, 132)
+FULL_WINDOW, FULL_DOORS = ((MIDDLE, 350), 52), (MIDDLE, 202)
 PANEL_DIALS = {"speed": ((288, 214), 172), "power": ((488, 430), 68), "battery": ((88, 430), 68)}
 AT = {"full": {name: FULL_DIALS[name] for name in ("speed", "power", "temperature", "battery")}, "panel": {name: PANEL_DIALS[name] for name in ("speed", "power", "battery")}}
 # How far the gold edge of a small window reaches, in radii of the window.
-RIM = 1.12
 BRAKE = (86, 30)
 BRAKE_BOX = (MIDDLE - BRAKE[0] // 2, 251, *BRAKE)
 PANEL_COUNTERS = WHEELS.places(Speed=(on_dial(PANEL_DIALS["speed"], LOWER), "large"), TripCounter=(on_dial(PANEL_DIALS["speed"], UPPER), "drum"),
                                 RangeCounter=((88, 556), "drum"), Outside=((488, 556), "drum"), Battery=(on_dial(PANEL_DIALS["battery"], IN_SMALL_DIAL), "small"), PowerCounter=(on_dial(PANEL_DIALS["power"], BELOW_SMALL_HUB), "small"),
-                                SpeedLimit=(PANEL_LIMIT[0], "small_limit"))
+                                SpeedLimit=(PANEL_LIMIT[0], "limit"))
 PANEL_LAMPS = {"low": (219, 504), "side": (265, 504), "high": (311, 504), "fog": (357, 504), "hold": (219, 549), "wheel": (265, 549), "belt": (311, 549), "brake": (357, 549)}
 NIGHT = brighter(dict(light1="-.42,-.74,.62", size1=".50,.18", colour1="2.5,1.75,1.05", light2=".94,-.05,.55", size2=".09,.6", colour2=".8,1.0,1.4", room=".013,.011,.010", ceiling=".13,.095,.06", eye="900."), 1.9)
 DAY = dict(light1="-.42,-.74,.62", size1=".50,.18", colour1="7.4,7.1,6.5", light2=".94,-.05,.55", size2=".09,.6", colour2="3.0,3.2,3.6", room=".055,.057,.06", ceiling=".64,.64,.64", eye="900.")
@@ -100,8 +107,8 @@ class Vintage(Real, DrawnLook):
     dials = "speed 0 240 240 battery 0 100 -110 temperature -20 40 -110"
     themes = {mode: theme | {"shines": bool(theme["glow"])} for mode, theme in THEMES.items()}
     needles_at = lambda dials: {f"{name.title()}Needle": (dials[name][0], NO_POWER if name == "power" else RESTS[name]) for name in dials} | dict.fromkeys(("LimitStop", "LitStop"), (dials["speed"][0], FIRST_ANGLE))
-    full = Layout("full", FULL, FULL_COUNTERS, FULL_LAMPS, 23, FULL_TURNS, 25, (), (*FULL_GEARS, GEARS["large"], GEARS["large"]), FULL_WINDOW, FULL_DOORS, needles_at(AT["full"]), BRAKE_BOX)
-    panel = Layout("panel", PANEL, PANEL_COUNTERS, PANEL_LAMPS, 16, PANEL_TURNS, 25, (), (*PANEL_GEARS, GEARS["small"], GEARS["small"]), ((528, 143), 36), (47, 136), needles_at(AT["panel"]))
+    full = Layout("full", FULL, FULL_COUNTERS, FULL_LAMPS, 23, FULL_TURNS, FULL_TURN, (), (*FULL_GEARS, GEARS["large"], GEARS["large"]), FULL_WINDOW, FULL_DOORS, needles_at(AT["full"]), BRAKE_BOX, warnings=FULL_WARNINGS, warning_radius=18)
+    panel = Layout("panel", PANEL, PANEL_COUNTERS, PANEL_LAMPS, 16, PANEL_TURNS, PANEL_TURN, (), (*PANEL_GEARS, GEARS["small"], GEARS["small"]), ((528, 143), 36), (47, 136), needles_at(AT["panel"]), warnings=PANEL_WARNINGS, warning_radius=16)
 
     def light(self, theme):
         return NIGHT if theme["shines"] else DAY
@@ -149,15 +156,15 @@ class Vintage(Real, DrawnLook):
                 if full:
                     marks += counter_title(dials["power"], ABOVE_UPPER, "TRIP KM", plain)
             else:
-                title, angle, fine, coarse, named, warned = ("BATTERY %", battery_angle, range(0, 101, 10), (0, 50, 100), {0: "E", 100: "F"}, (0, 15)) if name == "battery" else ("OUTSIDE °C", temperature_angle, range(-20, 41, 5), (-20, 10, 40), {-20: "-20", 40: "40"}, (-20, 0))
+                title, angle, fine, coarse, named, warned = ("BATTERY %", battery_angle, range(0, 101, 10), (0, 50, 100), {0: "E", 100: "F"}, (0, 15)) if name == "battery" else ("OUTSIDE °C", temperature_angle, range(-20, 41, 5), (-20, 10, 40), {-20: "-20", 40: "40"}, (-20, 3))
                 step = SMALL_TITLE_ARC / 9
                 first = -step * (len(title) - 1) / 2
                 marks = "".join(words(point(c, r * .82, first + step * i), letter, r * .17, ink, first + step * i) for i, letter in enumerate(title))
-                marks += arc(c, r * .93, -128, -62, 1.4, ink) + arc(c, r * .93, 62, 128, 1.4, ink) + dial_ink(c, r, angle, fine, coarse, r * .25, named) + arc(c, r * .95, *map(angle, warned), r * .05, RED)
+                marks += arc(c, r * .93, -128, -62, 1.4, ink) + arc(c, r * .93, 62, 128, 1.4, ink) + dial_ink(c, r, angle, fine, coarse, r * .25, named) + arc(c, r * .95, *map(angle, warned), r * .05, RED if name == "battery" else ICE)
             self.pod(s, (c, r), marks, theme)
         deep = lambda box: next((-(26 if r > 100 else 15) - 6 for (c, r) in dials.values() if math.dist((box[0] + box[2] / 2, box[1] + box[3] / 2), c) < r), None)
         for name, (_, box) in layout.counters.items():
-            if name in ("LitSpeed", "SpeedLimit"):
+            if name.startswith("Lit") or name == "SpeedLimit":
                 continue
             x, y, w, h = box
             floor = deep(box)
@@ -194,7 +201,12 @@ class Vintage(Real, DrawnLook):
             x, y, w, h = layout.brake
             s.slot((x + 3, y + 3, w - 6, h - 6), "chrome", 3.5, 9, 6, "glass", 6)
             s.print(rect(x + 3, y + 3, w - 6, h - 6, fill="#101113"))
-        for places, r in ((layout.lamps, layout.lamp_radius), (layout.turns, layout.turn_radius)):
+        for name, at in layout.turns.items():
+            arrow = lambda points: [(at[0] + (x if name == "left" else -x) * ARROWS[layout.turn_radius], at[1] + y * ARROWS[layout.turn_radius]) for x, y in points]
+            for points, high, kind_, round_, soft in ((RIM_OF_ARROW, 10, "chrome", 2, 4), (ARROW, 11, "glass", 1, 1)):
+                s.poly(arrow(points)[::1 if name == "left" else -1], -20, high, kind_, round_, soft)
+            s.print(path("M" + "L".join(f"{x:.1f} {y:.1f}" for x, y in arrow(ARROW)) + "Z", fill="#0b0c0d"))
+        for places, r in ((layout.lamps, layout.lamp_radius), (layout.warnings, layout.warning_radius)):
             for at in places.values():
                 s.well(*at, r - 1, "chrome", 11, 4.5 if r > 20 else 3)
                 s.print(circle(*at, r, fill="#0b0c0d"))
@@ -222,8 +234,15 @@ class Vintage(Real, DrawnLook):
     def symbol(self, name, size, colour):
         return f'<g transform="translate({-size * .3} {-size * .2}) scale({size / 80})" fill="none" stroke="{colour}" color="{colour}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">{SYMBOLS[name][0]}</g>'
 
+    def size_of_lamp(self, name, radius):
+        k = ARROWS.get(radius)
+        return (round(54 * k) * 2, round(32 * k) * 2) if k else super().size_of_lamp(name, radius)
+
     def lamp(self, name, radius, theme, on):
         """Pressed glass with a lamp behind it."""
+        if name in ("left", "right"):
+            shape = placed(path("M" + "L".join(f"{x} {y}" for x, y in ARROW) + "Z", fill=GREEN), 0, 0, ARROWS[radius])
+            return f'<g transform="scale({1 if name == "left" else -1} 1)">{shining(shape)}</g>' if on else ""
         size, colour = radius * 2.35, SYMBOLS[name][1]
         if not on:
             return self.symbol(name, size, "#6a6c70")
@@ -237,7 +256,7 @@ class Vintage(Real, DrawnLook):
     def gear(self, letter, width, height, theme, chosen):
         if not chosen:
             return words((0, 0), letter, height * .56, "#8f8d86")
-        return shining(rect(4 - width / 2, 4 - height / 2, width - 8, height - 8, rx=5, fill="#ff4a1c")) + words((0, 0), letter, height * .8, "#fff", weight=700)
+        return shining(rect(4 - width / 2, 4 - height / 2, width - 8, height - 8, rx=5, fill=AMBER)) + words((0, 0), letter, height * .8, "#1c0f02", weight=700)
 
     def wheel(self, width, height, theme, face):
         colour = {"": "#2a2c2f", "white": "#efeadb"}.get(face, "#5a130c")

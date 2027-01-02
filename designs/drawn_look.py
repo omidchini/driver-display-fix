@@ -9,13 +9,16 @@ from drawing import path, rect
 from looks import MAKER, Look
 from round_window import RoundWindow
 from sidebar import SIZE, sidebar_drawings
-from too_fast import RED_NUMBERS, red_ink, red_number, red_wheel, shining_stop, stop, stop_size
-from vintage_pictures import AMBER, BLUE, GREEN, RED, svg
+from too_fast import LIGHTS, RED_NUMBERS, lit_number, lit_wheel, shining_stop, stop, stop_size, warning_ink
+from vintage_pictures import AMBER, BLUE, GREEN, ICE, RED, svg
 
 FONTS = pathlib.Path(__file__).resolve().parent.parent / "fonts"
 SIGNS = {"colon": ":", "dot": "."}
 GEARS = "PRND"
-LAMP_COLOURS = {"low": GREEN, "side": GREEN, "high": BLUE, "fog": AMBER, "hold": GREEN, "wheel": BLUE, "belt": RED, "brake": RED, "left": GREEN, "right": GREEN}
+LAMP_COLOURS = {"low": GREEN, "side": GREEN, "high": BLUE, "fog": AMBER, "hold": GREEN, "wheel": BLUE, "belt": RED, "brake": RED, "left": GREEN, "right": GREEN,
+                "snow": ICE, "battery": RED, "tire": AMBER, "cup": AMBER}
+# What the helper lights for frost, an almost empty battery, a soft tire, and after two hours of driving.
+WARNING_PARTS = {"snow": "Frost", "battery": "BatteryLow", "tire": "LowTire", "cup": "TakeABreak"}
 # A car from above, 176 long around (0, 0): its outline and its windows.
 CAR = "M-23 -82Q0 -89 23 -82Q31 -79 32 -64L34 -20V24L33 66Q31 82 23 85Q0 90 -23 85Q-31 82 -33 66L-34 24V-20L-32 -64Q-31 -79 -23 -82Z"
 CAR_WINDOWS = "M-24 -34Q0 -46 24 -34L20 -10V24L24 44Q0 52 -24 44L-20 24V-10Z"
@@ -50,7 +53,7 @@ class Column:
 class Layout:
     """Where everything stands on one screen. Lamps are given by their middle, boxes by left, top, width and height.
     limit is the box of the sign with the highest speed allowed, window the round glass for the distance, doors the middle of the one for the doors.
-    brake is the box of a brake light that is not one of the lamps. gears gives the box of the first gear, and the others follow to its right, or above it if the gears are upright."""
+    brake is the box of a brake light that is not one of the lamps. gears gives the box of the first gear, and the others follow to its right, or above it if the gears are upright. With from_above the box is that of the highest one, and P stands there."""
     name: str
     size: tuple
     counters: dict
@@ -65,14 +68,30 @@ class Layout:
     needles: dict = field(default_factory=dict)
     brake: tuple = ()
     upright: bool = False
+    from_above: bool = False
+    # Only the chosen gear shows, in the one box of gears.
+    one_gear: bool = False
+    # The gears stand in two rows of two.
+    gears_in_pairs: bool = False
     # Where READY and NEUTRAL shine, for a look that has these signs.
     gear_sign: tuple = ()
+    # Lamps that only shine as a warning: snow, battery, tire and cup. They are as large as the other lamps if nothing else is said.
+    warnings: dict = field(default_factory=dict)
+    warning_radius: int = 0
+
+    def lamp_groups(self):
+        """All that is drawn as a lamp, as (places, radius)."""
+        return (self.lamps, self.lamp_radius), (self.turns, self.turn_radius), (self.warnings, self.warning_radius or self.lamp_radius)
 
     def all_gears(self):
         """The box around them, and the middle of each inside it."""
         left, top, width, height = self.gears
+        if self.one_gear:
+            return self.gears, [(width / 2, height / 2)] * 4
+        if self.gears_in_pairs:
+            return (left, top, 2 * width, 2 * height), [((at % 2 + .5) * width, (at // 2 + .5) * height) for at in range(4)]
         if self.upright:
-            return (left, top, width, 4 * height), [(width / 2, (3 - at + .5) * height) for at in range(4)]
+            return (left, top, width, 4 * height), [(width / 2, ((at if self.from_above else 3 - at) + .5) * height) for at in range(4)]
         return (left, top, 4 * width, height), [((at + .5) * width, height / 2) for at in range(4)]
 
 
@@ -124,10 +143,15 @@ class DrawnLook:
     """name, title, fonts, themes, wheels, dials, full and panel are given by the look, and it draws what raises NotImplementedError here."""
     name, title, fonts, themes, wheels, dials, full, panel = "", "", {}, {}, None, "", None, None
     room_for_light = 4
+    # The whole scale above the limit turns red, not one line of it.
+    limit_to_the_end = False
+    # On a scale of light only the mark at the limit is red, and grows with the speed while the car is too fast.
+    limit_to_the_speed = False
     # Some looks have the sign with the speed limit printed on their background, so that nothing of it has to light up.
     limit_is_printed = False
     limit_is_flat = True
     stop_lies_low = False
+    limit_lies_low = False
     # The face the red numbers are drawn with.
     red_face = ""
     speed_stands_on_light = False
@@ -169,7 +193,15 @@ class DrawnLook:
 
     def too_fast(self, number, box):
         """A number of the speed while the car is too fast."""
-        return red_ink(number) if self.speed_stands_on_light else red_number(number, box)
+        return self.warned(number, box, RED_NUMBERS)
+
+    def warned(self, number, box, colour):
+        """A number in the colour of a warning."""
+        return warning_ink(number, box, colour) if self.speed_stands_on_light else lit_number(number, box, colour)
+
+    def warned_wheel(self, width, height, count, colour):
+        """What lies behind the numbers of a wheel while they warn."""
+        return lit_wheel(width, height, count, colour)
 
     def between(self, sign, kind, width, height, theme):
         """Around the middle of the narrow place between two wheels. kind and width are those of the wheels beside it."""
@@ -190,6 +222,10 @@ class DrawnLook:
         return {}
 
     def bars(self, layout, theme):
+        return {}
+
+    def rails(self, layout):
+        """Hidden parts along which the helper moves something, as name: box."""
         return {}
 
     def scene(self, theme):
@@ -218,7 +254,7 @@ class DrawnLook:
 
     def dark(self, layout, theme):
         """Every lamp as it looks while it is off, for the background."""
-        found = "".join(moved(self.lamp(name, radius, theme, False), at) for places, radius in ((layout.lamps, layout.lamp_radius), (layout.turns, layout.turn_radius)) for name, at in places.items())
+        found = "".join(moved(self.lamp(name, radius, theme, False), at) for places, radius in layout.lamp_groups() for name, at in places.items())
         for _, sign, (left, top, width, height) in self.signs(layout):
             found += moved(sign(width, height, theme, False), (left + width / 2, top + height / 2))
         return found
@@ -249,15 +285,16 @@ class DrawnLook:
             falling = self.wheels.falling(*(layout.counters for layout in layouts))
             for kind, numbers, face in strips:
                 width, height = self.wheels.sizes[kind]
-                red = face == RED_NUMBERS
-                drawn = lambda sign: self.number(sign, width, height, theme, self.red_face if red else face)
-                reddened = lambda number: self.too_fast(number, (-width / 2, -height / 2, width, height))
-                signs = [moved(reddened(drawn(sign)) if red else drawn(sign), (width / 2, height / 2)) if sign != " " else "" for sign in numbers]
+                warns = face in LIGHTS
+                drawn = lambda sign: self.number(sign, width, height, theme, self.red_face if warns else face)
+                box = (-width / 2, -height / 2, width, height)
+                warned = lambda number: self.too_fast(number, box) if face == RED_NUMBERS else self.warned(number, box, face)
+                signs = [moved(warned(drawn(sign)) if warns else drawn(sign), (width / 2, height / 2)) if sign != " " else "" for sign in numbers]
                 if self.wheels.pictures_for_a_number > 1:
-                    card = self.wheel(width, height, theme, self.red_face if red else face)
+                    card = self.wheel(width, height, theme, self.red_face if warns else face)
                     kinds = [(down, [*flap_cells(card, signs, width, height, down)], "") for down in (False, True) if not down or (kind, numbers, face) in falling]
                 else:
-                    back = self.wheel(width, height * len(numbers), theme, face) if not red else "" if self.wheels.fades else red_wheel(width, height, len(numbers))
+                    back = self.wheel(width, height * len(numbers), theme, face) if not warns else "" if self.wheels.fades else self.warned_wheel(width, height, len(numbers), face)
                     kinds = [(False, signs, back)]
                 for down, cells, back in kinds:
                     yield self.wheels.picture(mode, kind, numbers, face, down), *draw(width, height * len(cells), back + "".join(f'<svg y="{at * height}" width="{width}" height="{height}">{sign}</svg>' for at, sign in enumerate(cells) if sign))
@@ -294,7 +331,7 @@ class DrawnLook:
     def pictures_of(self, layout, theme, file, draw, middle):
         for name, (box, drawn) in self.shining_signs(layout, theme).items():
             yield file(f"{layout.name}_{name}"), *middle(*box[2:], drawn)
-        for places, radius in ((layout.lamps, layout.lamp_radius), (layout.turns, layout.turn_radius)):
+        for places, radius in layout.lamp_groups():
             for name in places:
                 yield file(f"{layout.name}_{name}"), *middle(*self.size_of_lamp(name, radius), self.lamp(name, radius, theme, True))
         for name, sign, box in self.signs(layout):
@@ -317,22 +354,20 @@ class DrawnLook:
     def face(self, layout, mode):
         theme = self.themes[mode]
         file = lambda name: self.file(mode, f"{layout.name}_{name}")
-        lamps = {}
-        for places, radius in ((layout.lamps, layout.lamp_radius), (layout.turns, layout.turn_radius)):
-            sizes = {name: self.size_of_lamp(name, radius) for name in places}
-            lamps |= {name: (file(name), (x - sizes[name][0] // 2, y - sizes[name][1] // 2, *sizes[name])) for name, (x, y) in places.items()}
+        lamps, turns, warnings = ({name: (file(name), (x - wide // 2, y - high // 2, wide, high)) for name, (x, y) in places.items() for wide, high in (self.size_of_lamp(name, radius),)} for places, radius in layout.lamp_groups())
         hands, needles = self.hands(layout, theme), {}
         for name, (hub, rests_at) in layout.needles.items():
             hand = hands[name]
             needles[name] = Needle(file(name), 2 * hand.side, hand.above, hand.below, hub, rests_at, self.stop_lies_low and name in ("LimitStop", "LitStop"))
         left, top, width, height = layout.counters["SpeedLimit"][1]
         limit = (file("limit"), layout.limit) if self.limit_lights_up(layout) else (nothing_of(self.name), (left - 4, top - 4, width + 8, height + 8))
-        return Face(self.wheels.counters(mode, layout.counters), lamps, limit, (file("gear_{}"), layout.all_gears()[0]),
+        return Face(self.wheels.counters(mode, layout.counters), lamps | turns, limit, (file("gear_{}"), layout.all_gears()[0]),
                     self.window(mode, layout.name), layout.doors, (file("brake"), layout.brake) if layout.brake else (), needles,
                     {name: Slider(file(name), column.box, column.length, file(f"{name}_front") if column.front else "") for name, column in self.columns(layout, theme).items()},
                     self.dials,
                     {f"{name}{number}": (file(picture), box) for name, bars in self.bars(layout, theme).items() for number, place in enumerate(bars.places, 1) if place for box, picture in (place,)},
-                    {name: (file(name), box) for name, (box, _) in self.shining_signs(layout, theme).items()})
+                    {name: (file(name), box) for name, (box, _) in self.shining_signs(layout, theme).items()} | {WARNING_PARTS[name]: lamp for name, lamp in warnings.items()},
+                    hidden={part: (0, 0, 1, 1) for part, wanted in (("LimitToTheEnd", self.limit_to_the_end), ("LimitToTheSpeed", self.limit_to_the_speed)) if wanted} | self.rails(layout), limit_lies_low=self.limit_lies_low)
 
     def main(self, maker, chrome):
         build(self.look, self.name, maker, chrome, self.drawings, lambda mode: self.face(self.full, mode), lambda mode: self.face(self.panel, mode), fitted=True)

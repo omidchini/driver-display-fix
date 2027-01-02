@@ -4,25 +4,26 @@ import sys
 from dataclasses import dataclass
 
 from assembly import FULL, PANEL, Wheels
-from drawing import arc, icon, kilowatts_at, light, placed, rect, shining, ticks, type_
+from bench import FREEZING, ICE, SPEEDS, Dial, RedScale, bent, sector
+from drawing import arc, icon, kilowatts_at, light, path, placed, rect, shining, ticks, type_
 from drawn_look import FONTS, Bars, DrawnLook, Hand, LAMP_COLOURS, Layout, two_rows
-from forge import SHADE, Forge, Real, brighter, kind, shown, stops, with_shadow
+from forge import SHADE, Forge, Real, brighter, kind, shown, with_shadow
 from rays import calculated
 from round_window import Scene
 from segments import DOOR_SIGNS
 from vintage_pictures import point
 
-INK, RED, BLUE, AMBER, COLD = "#f4f4f0", "#e0261a", "#2f8fd8", "#e08a1c", "#58b7ff"
+INK, RED, GROOVE = "#f4f4f0", "#e0261a", "#4a4e53"
 STEEL, BRASS = ".78,.79,.80", ".98,.60,.20"
-THEMES = {"Day": dict(leather=("#8db4c9", "#4d7389"), ink="#ffffff", quiet="#a9afb4", red="#ff3b2e", shines=False),
-          "Night": dict(leather=("#2a4454", "#0d1920"), ink="#dff3ff", quiet="#6f7b84", red="#ff3b2e", shines=True)}
+THEMES = {"Day": dict(leather=("#8db4c9", "#4d7389"), ink="#ffffff", lit="#ffffff", quiet="#a9afb4", red="#ff3b2e", shines=False),
+          "Night": dict(leather=("#2a4454", "#0d1920"), ink="#dff3ff", lit="#ffffff", quiet="#6f7b84", red="#ff3b2e", shines=True)}
 SPEED, POWER, BATTERY, HALF, MOST_SPEED, MOST_POWER = 132, 125, 115, 62, 240, 80
 MAIN, LEFT, RIGHT = ((800, 270), 246), ((330, 316), 166), ((1270, 316), 166)
 SPLIT_AT, BATTERY_AT, DOORS_AT = ((259, 268), 64), ((401, 268), 64), ((330, 393), 64)
 PANEL_MAIN, PANEL_LEFT, PANEL_RIGHT = ((288, 182), 166), ((106, 410), 96), ((470, 410), 96)
 PANEL_SPLIT, PANEL_BATTERY, PANEL_DOORS = ((65, 385), 39.5), ((147, 385), 39.5), ((106, 457), 39.5)
-WHEELS = Wheels("skeleton", {"speed": (41, 64), "panel_speed": (29, 45), "window": (20, 31), "limit": (20, 31), "panel_window": (18, 28), "panel_limit": (14, 22)},
-                {"Odometer": {6: "tenth"}, "TripCounter": {4: "tenth"}, "SpeedLimit": dict.fromkeys(range(3), "sign")}, {"Odometer": (6, "dot", .4), "TripCounter": (4, "dot", .4)}, fades=True)
+WHEELS = Wheels("skeleton", {"speed": (41, 62), "panel_speed": (27, 40), "window": (20, 31), "limit": (21, 36), "panel_window": (18, 28), "panel_limit": (16, 34)},
+                {"Odometer": {6: "tenth"}, "TripCounter": {4: "tenth"}, "SpeedLimit": dict.fromkeys(range(3), "sign"), "Speed": dict.fromkeys(range(3), "lit")}, {"Odometer": (6, "dot", .4), "TripCounter": (4, "dot", .4)}, fades=True)
 DAY = dict(light1="-.50,-.72,.62", size1=".50,.20", colour1="8.5,8.4,8.2", light2=".96,-.05,.55", size2=".09,.6", colour2="4.6,5.0,5.6", room=".045,.05,.06", ceiling=".95,.96,1.0", eye="820.")
 NIGHT = brighter(dict(light1="-.50,-.72,.62", size1=".50,.10", colour1="3.0,3.3,3.9", light2=".96,-.05,.55", size2=".06,.6", colour2="1.9,2.3,3.0", room=".010,.013,.018", ceiling=".16,.19,.24", eye="820."), 2.3)
 PASSES, LABEL = 150, 14
@@ -54,7 +55,7 @@ GEARS = (Gear((0, -RUBY), 58, 40, BRASS_WHEEL, 5, 4, -46, 1, "PowerWheel1"), Gea
 TURNING = [wheel for wheel in GEARS if wheel.part]
 # The wheels between the small dials turn with the hand for the distance. They are placed for a dial with the radius of LEFT. Those behind the clock stand still.
 SMALL_WORKS = [Gear(at, radius, teeth, metal, 5, 11, -44, 1, f"DistanceWheel{number}") for number, (at, radius, teeth, metal) in enumerate((((0, -100), 38, 30, BRASS_WHEEL), ((-98, 56), 36, 28, STEEL_WHEEL), ((98, 56), 36, 28, BRASS_WHEEL)), 1)]
-WORKS, CLOCK, COVERED = .72 / 150, .60 / 150, .70
+WORKS, COVERED = .72 / 150, .70
 f = lambda *v: ",".join(f"{x:.2f}" for x in v)
 
 
@@ -123,9 +124,11 @@ vec2 map(vec3 p){{ vec2 q=p.xy; float hide=0.; if(p.z<LOW+4.) hide=cells(q*.17)*
     for name in ("Odometer", "Outside", "TripCounter", "RangeCounter", "Battery") if full else ("TripCounter", "Outside", "Battery", "RangeCounter"):
         x, y, w, h_ = layout.counters[name][1]
         code += f"h=U(h,slot(p,{slab((x, y - LABEL, w, h_ + LABEL), 4, 6)},-36.));"
-    a, b, step, tall = layout.gears
-    code += f"h=U(h,slot(p,{slab((a, b, 4 * step, tall), 3, 12)},-34.));\n"
-    lamps = [(*at, layout.lamp_radius) for at in layout.lamps.values()] + [(*at, layout.turn_radius) for at in layout.turns.values()]
+    left, top, step, tall = layout.gears
+    # On the wide screen the warnings stand in the bar of the gears, on both sides of them.
+    beside = 92 if full else 0
+    code += f"h=U(h,slot(p,{slab((left - beside, top, 4 * step + 2 * beside, tall), 3, 12)},-34.));\n"
+    lamps = [(*at, radius) for places, radius in layout.lamp_groups() if not full or places is not layout.warnings for at in places.values()]
     code += "".join(f"h=U(h,slot(p,disc(q-vec2({f(x, y)}),{r:.1f}),-38.));" for x, y, r in lamps)
     centres = "".join(f"if(length(p.xy-{V(c)})<{r * 1.04:.1f}) m.centre={V(c)};" for c, r in dials + small)
     return code + "return h; }", centres
@@ -150,7 +153,7 @@ def written(text, at, size, colour, weight=600):
 def power_scale(m, r):
     """The inner ring of the large dial."""
     way = lambda v: POWER * v / MOST_POWER
-    return arc(m, r * .588, way(-80), way(0), r * .018, BLUE) + arc(m, r * .588, way(0), way(80), r * .018, AMBER) + ticks(m, r * .597, r * .572, [way(v) for v in range(-80, 81, 5)], r * .005, INK) + ticks(m, r * .597, r * .552, [way(v) for v in range(-80, 81, 20)], r * .009, INK) + "".join(written(kilowatts_at(v), point(m, r * .505, way(v)), r * .072, INK, 550) for v in range(-80, 81, 20))
+    return arc(m, r * .588, way(-80), way(80), r * .018, GROOVE) + ticks(m, r * .597, r * .572, [way(v) for v in range(-80, 81, 5)], r * .005, INK) + ticks(m, r * .597, r * .552, [way(v) for v in range(-80, 81, 20)], r * .009, INK) + "".join(written(kilowatts_at(v), point(m, r * .505, way(v)), r * .072, INK, 550) for v in range(-80, 81, 20))
 
 
 def clock(c, r, full):
@@ -162,21 +165,22 @@ def clock(c, r, full):
 def split_dial(at, radius, figure):
     """The outside temperature above, the distance below, each with its own hand."""
     above, below = lambda v: -HALF + 2 * HALF * (v + 20) / 60, lambda v: 180 - HALF + 2 * HALF * (v - 1) / 6
-    warm = lambda v: COLD if v <= 0 else RED if v >= 35 else INK
+    warm = lambda v: ICE if v <= 3 else INK
     near = lambda v: RED if v <= 2 else INK
     def half(where, small, large, named, tone):
         mark = lambda values, inner, wide: "".join(ticks(at, radius * .86, radius * inner, [where(v)], radius * wide, tone(v)) for v in values)
         return mark(small, .79, .016) + mark(large, .73, .032) + "".join(written(text, point(at, radius * .55, where(v)), radius * .215 * figure, tone(v), 550) for v, text in named)
     drawn = half(above, range(-20, 41, 5), range(-20, 41, 20), ((-20, "\u221220"), (10, "10"), (40, "40")), warm) + half(below, [1 + v / 2 for v in range(13)], range(1, 8), ((1, "1"), (4, "4"), (7, "7")), near)
+    drawn += bent(at, radius * .88, *(above(-20 + 60 * share) for share in FREEZING), radius * .06, ICE)
     return drawn + written("\u00b0C", (at[0], at[1] - radius * .27), radius * .17, INK, 500)
 
 
 def battery_dial(at, radius, figure, full):
-    """In quarters, the first one red."""
+    """In quarters, red where the battery is almost empty."""
     along = lambda share: -BATTERY + 2 * BATTERY * share
     drawn = ticks(at, radius * .86, radius * .73, [along(quarter / 4) for quarter in range(5)], radius * .028, INK)
-    drawn += "".join(written(text, point(at, radius * .53, along(quarter / 4)), radius * .235 * figure, RED if quarter < 2 else INK, 500) for quarter, text in enumerate(("0", "\u00bc", "\u00bd", "\u00be", "1")))
-    drawn += ticks(at, radius * .86, radius * .79, [along(part / 16) for part in range(17)], radius * .012, INK) + arc(at, radius * .84, along(0), along(.25), radius * .05, RED)
+    drawn += "".join(written(text, point(at, radius * .53, along(quarter / 4)), radius * .235 * figure, RED if quarter == 0 else INK, 500) for quarter, text in enumerate(("0", "\u00bc", "\u00bd", "\u00be", "1")))
+    drawn += ticks(at, radius * .86, radius * .79, [along(part / 16) for part in range(17)], radius * .012, INK) + arc(at, radius * .84, along(0), along(.15), radius * .05, RED)
     return drawn + (type_("BATTERY", (at[0], at[1] + radius * .775), radius * .125, INK, 500, 92, .5) if full else "")
 
 
@@ -186,13 +190,19 @@ def doors_dial(at, radius, figure, full):
     return drawn + (type_("DOORS", (at[0], at[1] + radius * .775), radius * .125, INK, 500, 92, .5) if full else "")
 
 
+def red_field(door, turned):
+    """What lies under the letters of an open door, and the letters once more, on a dial with a radius of 100."""
+    corners = "L".join(f"{x:.2f} {y:.2f}" for x, y in sector((0, 0), (46, 90), (turned - 22, turned + 22)))
+    return path(f"M{corners}Z", fill=RED) + type_(DOOR_SIGNS[door], point((0, 0), 66, turned), 22, "#fff", 700, 92)
+
+
 def printed_on(layout):
     """The lines and numbers, and then only the numbers that stand up from their ring."""
     full = layout.name == "full"
     (m, r), right, split, battery = (MAIN, RIGHT, SPLIT_AT, BATTERY_AT) if full else (PANEL_MAIN, PANEL_RIGHT, PANEL_SPLIT, PANEL_BATTERY)
     on, figure = lambda v: -SPEED + 2 * SPEED * v / MOST_SPEED, 1 if full else 1.15
-    raised = "".join(written(v, point(m, r * .85, on(v)), r * .088, INK if v <= 130 else RED) for v in range(0, 241, 20))
-    flat = "".join(ticks(m, r * .752, r * inner, [on(v) for v in range(low, high, step)], r * wide, colour) for low, high, colour in ((0, 140, INK), (140, 241, RED)) for step, inner, wide in ((5, .725, .0055), (10, .708, .008), (20, .692, .012)))
+    raised = "".join(written(v, point(m, r * .85, on(v)), r * .088, INK) for v in range(0, 241, 20))
+    flat = "".join(ticks(m, r * .752, r * inner, [on(v) for v in range(0, 241, step)], r * wide, INK) for step, inner, wide in ((5, .725, .0055), (10, .708, .008), (20, .692, .012)))
     minutes, hours = clock(*right, full)
     flat += power_scale(m, r) + minutes + split_dial(*split, figure)
     for key, name in (("Odometer", "TOTAL KM"), ("Outside", "OUTSIDE \u00b0C"), ("TripCounter", "TRIP KM"), ("RangeCounter", "RANGE KM"), ("Battery", "BATTERY %")):
@@ -232,21 +242,23 @@ def wheels_around(main, left):
 
 
 def hands_around(main, right, left, split, battery):
-    found = {**dict.fromkeys(("SpeedNeedle", "LimitStop", "LitStop"), (main[0], -SPEED)), "PowerNeedle": (main[0], -POWER), "BatteryNeedle": (battery[0], -BATTERY), "TemperatureNeedle": (split[0], -HALF), "HourHand": (right[0], 0), "MinuteHand": (right[0], 0)}
+    found = {"SpeedNeedle": (main[0], -SPEED), "PowerNeedle": (main[0], -POWER), "BatteryNeedle": (battery[0], -BATTERY), "TemperatureNeedle": (split[0], -HALF), "HourHand": (right[0], 0), "MinuteHand": (right[0], 0)}
     return found | {wheel.part: (middle, 0) for wheel, middle, _ in wheels_around(main, left)}
 
 
-class Skeleton(Real, DrawnLook):
+class Skeleton(RedScale, Real, DrawnLook):
     sidebar_trim, front, quiet, behind_chosen, mark = "thread", THEMES["Day"]["ink"], "#dfe9ee", "#00000050", THEMES["Day"]["red"]
     name, title, fonts, themes, wheels = "skeleton", "SKELETON", {"Saira": "saira.ttf"}, THEMES, WHEELS
-    room_for_light, tile_view = 5, (560, 110, 480)
+    room_for_light, tile_view, limit_to_the_end = 5, (560, 110, 480), True
     dials = (f"speed 0 {MOST_SPEED} {2 * SPEED} power {-MOST_POWER} {MOST_POWER} {2 * POWER} distance 1 7 {2 * HALF} battery 0 100 {2 * BATTERY} temperature -20 40 {2 * HALF} "
              + " ".join(turn_of(wheel) for wheel in (*TURNING, *SMALL_WORKS)))
-    full = Layout("full", FULL, WHEELS.places(Speed=((800, 423), "speed"), Odometer=((124, 558), "window"), Outside=((258, 558), "window"), TripCounter=((1347, 558), "window"), RangeCounter=((1455, 558), "window"), Battery=((1545, 558), "window"), SpeedLimit=((800, 474), "limit")),
-                  {**{name: (362 + 54 * at, 556) for at, name in enumerate(("low", "side", "high", "fog"))}, **{name: (1076 + 54 * at, 556) for at, name in enumerate(("hold", "wheel", "belt", "brake"))}}, 18, {"left": (78, 126), "right": (1522, 126)}, 24, (757, 455, 86, 38),
-                  (676, 549, 62, 38), SPLIT_AT, DOORS_AT[0], hands_around(MAIN, RIGHT, LEFT, SPLIT_AT, BATTERY_AT))
-    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 285), "panel_speed"), Outside=((40, 564), "panel_window"), Battery=((116, 564), "panel_window"), TripCounter=((440, 564), "panel_window"), RangeCounter=((536, 564), "panel_window"), SpeedLimit=((288, 320), "panel_limit")),
-                   two_rows(287, 539, 43, 38), 14, {"left": (52, 66), "right": (524, 66)}, 21, (258, 307, 60, 27), (218, 464, 35, 36), PANEL_SPLIT, PANEL_DOORS[0], hands_around(PANEL_MAIN, PANEL_RIGHT, PANEL_LEFT, PANEL_SPLIT, PANEL_BATTERY))
+    full = Layout("full", FULL, WHEELS.places(Speed=((800, 417), "speed"), Odometer=((124, 558), "window"), Outside=((258, 558), "window"), TripCounter=((1347, 558), "window"), RangeCounter=((1455, 558), "window"), Battery=((1545, 558), "window"), SpeedLimit=((800, 473), "limit")),
+                  {**{name: (362 + 54 * at, 556) for at, name in enumerate(("low", "side", "high", "fog"))}, **{name: (1076 + 54 * at, 556) for at, name in enumerate(("hold", "wheel", "belt", "brake"))}}, 18, {"left": (78, 126), "right": (1522, 126)}, 24, (754, 452, 92, 42),
+                  (676, 549, 62, 38), SPLIT_AT, DOORS_AT[0], hands_around(MAIN, RIGHT, LEFT, SPLIT_AT, BATTERY_AT),
+                  warnings={name: (800 + side * at, 568) for side, names in ((-1, ("snow", "battery")), (1, ("cup", "tire"))) for name, at in zip(names, (194, 146))}, warning_radius=17)
+    panel = Layout("panel", PANEL, WHEELS.places(Speed=((288, 277), "panel_speed"), Outside=((40, 564), "panel_window"), Battery=((116, 564), "panel_window"), TripCounter=((440, 564), "panel_window"), RangeCounter=((536, 564), "panel_window"), SpeedLimit=((288, 316), "panel_limit")),
+                   two_rows(287, 539, 43, 38), 14, {"left": (52, 66), "right": (524, 66)}, 21, (253, 297, 70, 38), (218, 464, 35, 36), PANEL_SPLIT, PANEL_DOORS[0], hands_around(PANEL_MAIN, PANEL_RIGHT, PANEL_LEFT, PANEL_SPLIT, PANEL_BATTERY),
+                   warnings={name: (288 + side * at, 136) for side, names in ((-1, ("snow", "battery")), (1, ("cup", "tire"))) for name, at in zip(names, (260, 212))}, warning_radius=18)
 
     def shapes(self, theme):
         return "<defs>" + light("weak", 2) + "</defs>" + SHADE
@@ -275,7 +287,12 @@ class Skeleton(Real, DrawnLook):
             half = round(r * share)
             places.append(((x - half, y - half, 2 * half, 2 * half), name))
             drawn[name] = f'<clipPath id="inside"><circle cx="{x}" cy="{y}" r="{half - 1}"/></clipPath>{shade}<g transform="translate({half - x} {half - y})">{cover}</g>'
-        return {"WheelBridge": Bars(places, drawn)}
+        (m, r), way = MAIN if layout.name == "full" else PANEL_MAIN, lambda share: POWER * (2 * share - 1)
+        return {"WheelBridge": Bars(places, drawn), 
+                "LimitLine": self.red_scale(Dial(m, r, SPEEDS, 48, SPEED, r * .088, .85), (.752, .716), .692, (r * .0055, r * .012), theme["red"], band=(.765, r * .016))}
+
+    def scale_number(self, text, at, size, colour):
+        return written(text, at, size, colour)
 
     def turning_wheel(self, wheel, s, theme):
         half = math.ceil(wheel.radius * s) + 2
@@ -288,7 +305,7 @@ class Skeleton(Real, DrawnLook):
         return shining(mark) if on else mark
 
     def gear(self, letter, width, height, theme, chosen):
-        sign = type_(letter, (0, 0), height * (.66 if chosen else .52), theme["ink"] if chosen else "#6b7277", 500, 100)
+        sign = type_(letter, (0, 0), height * (.70 if chosen else .56), theme["ink"] if chosen else "#6b7277", 500, 100)
         return shining(sign) + rect(-width * .16, height * .36, width * .32, 2, fill=theme["red"], rx=1) if chosen else sign
 
     def limit(self, width, height, theme, known):
@@ -296,7 +313,8 @@ class Skeleton(Real, DrawnLook):
         return rect(-half, -up, 2 * half, 2 * up, fill="none", rx=up, stroke=theme["red"] if known else "#3a3f43", stroke_width=2.2)
 
     def number(self, sign, width, height, theme, face):
-        return type_("\u2212" if sign == "-" else sign, (0, height * .04), height * .94, theme["red"] if face == "tenth" else theme["ink"], 500, 88)
+        drawn = type_("\u2212" if sign == "-" else sign, (0, height * .04), height * .94, theme[{"tenth": "red", "lit": "lit"}.get(face, "ink")], 600 if face == "lit" else 500, 88)
+        return shining(drawn) if face == "lit" else drawn
 
     def sword(self, name, length, wide, hub, theme, open_=True, metal=STEEL):
         size, (side, above, below), scene, materials = sword(length, wide, hub, theme, open_, metal)
@@ -306,14 +324,14 @@ class Skeleton(Real, DrawnLook):
     def small_hand(self, theme, share):
         return self.sword(f"small{share:.2f}", 54 * share, 7.4 * share, 5 * share, theme, open_=False)
 
-    speed_ink = "ink"
+    speed_ink = "lit"
 
     def hands(self, layout, theme):
         full = layout.name == "full"
         main, r, share = (MAIN[1], RIGHT[1], 1) if full else (PANEL_MAIN[1], PANEL_RIGHT[1], PANEL_BATTERY[1] / BATTERY_AT[1])
         brass = lambda name, *size: self.sword(f"{layout.name}-{name}", *size, theme, metal=BRASS)
         found = {"SpeedNeedle": self.sword(f"{layout.name}-speed", main * .885, main * .058, main * .055, theme), "PowerNeedle": brass("power", main * .57, main * .052, main * .046), "HourHand": brass("hour", r * .47, r * .105, r * .075), "MinuteHand": brass("minute", r * .70, r * .085, r * .07)}
-        return found | dict.fromkeys(("BatteryNeedle", "TemperatureNeedle"), self.small_hand(theme, share)) | stops(round(main * .985), self.light(theme)) | {wheel.part: self.turning_wheel(wheel, scale, theme) for wheel, _, scale in wheels_around(*((MAIN, LEFT) if full else (PANEL_MAIN, PANEL_LEFT)))}
+        return found | dict.fromkeys(("BatteryNeedle", "TemperatureNeedle"), self.small_hand(theme, share)) | {wheel.part: self.turning_wheel(wheel, scale, theme) for wheel, _, scale in wheels_around(*((MAIN, LEFT) if full else (PANEL_MAIN, PANEL_LEFT)))}
 
     def scene(self, theme):
         """The distance has only its hand. Each door has one too, a little shorter, so that its letters stay free."""
@@ -321,7 +339,9 @@ class Skeleton(Real, DrawnLook):
         door = self.sword("door", 28, 7.4, 5, theme, open_=False)
         turned = lambda angle: placed(door.drawn, 0, 0, size, angle)
         hand = self.small_hand(theme, 1)
-        return Scene(self.shapes(theme), "", turned(SHUT), {name: turned(angle) for name, angle in DOOR_TURNS.items()}, hand=placed(hand.drawn, 0, 0, size, 180), hand_rests_at=-HALF, hand_reach=(hand.side * size, hand.below * size, hand.above * size))
+        opened = self.sword("open-door", 28, 7.4, 5, theme, open_=False, metal="1.,.10,.06")
+        doors = {name: red_field(name, angle) + placed(opened.drawn, 0, 0, size, angle) for name, angle in DOOR_TURNS.items()}
+        return Scene(self.shapes(theme), "", turned(SHUT), doors, hand=placed(hand.drawn, 0, 0, size, 180), hand_rests_at=-HALF, hand_reach=(hand.side * size, hand.below * size, hand.above * size))
 
     def bare_sidebar(self, theme, size):
         """Leather, as around the dials."""

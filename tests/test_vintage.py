@@ -14,6 +14,9 @@ from tests.test_look import parts
 import test_instruments
 import vintage
 
+# The rim around the window of the distance, as a share of its radius.
+RIM = 1.12
+
 
 class Vintage(test_instruments.Instruments, unittest.TestCase):
     layer_at = (632, 84)
@@ -40,7 +43,7 @@ class Vintage(test_instruments.Instruments, unittest.TestCase):
                 self.assertAlmostEqual(brake[0], part[0], delta=.5, msg=name)
             edges = lambda caption: (lambda place: (place[1], place[1] + place[3]))(test_instruments.place_on_screen(everything, caption))
             above = edges("TextView_Breaklight")[0] - edges("DoorCar")[1]
-            below = vintage.FULL_WINDOW[0][1] - vintage.FULL_WINDOW[1] * vintage.RIM - edges("TextView_Breaklight")[1]
+            below = vintage.FULL_WINDOW[0][1] - vintage.FULL_WINDOW[1] * RIM - edges("TextView_Breaklight")[1]
             self.assertAlmostEqual(above, below, delta=1.5, msg=name)
             limit, gears, needle = map(middle, ("TextView_LimitSpeed", "TextViewGear", "SpeedNeedle"))
             for wanted, found in zip((needle[0], gears[1]), limit):

@@ -11,6 +11,7 @@
 #define TILE_IN_USE "theme_in_use.png"
 #define MORE "more"
 #define BACK "back"
+#define ALL "all"
 #define GROUP "group"
 #define AT_RANDOM "/random/"
 #define DIALS "daymode.changes"
@@ -18,7 +19,7 @@
 enum { NOT_SHOWN = -1, THEME_BUTTON = 20003, FIRST_TILE = 20011, TILE_THAT_TURNS = TILES - 1, LONGEST_SETTINGS = 4096, LONGEST_NAME = 64, MOST_FILES = 64 };
 enum { FULL_STRENGTH = 255, GREY = 90 };
 static const int MAKERS_OWN[MAKERS_BUTTONS] = {20001, 20002, 20004};
-static const char *const GROUP_NAMES[GROUPS] = {"old-school", "modern", "digital", "vehicles", "fantasy"};
+static const char *const PAGE_NAMES[PAGES] = {"old-school", "modern", "digital", "vehicles", "fantasy", "random"};
 
 bool read_setting(const char *settings, const char *name, char *value, size_t size) {
     char text[LONGEST_SETTINGS], quoted[LONGEST_NAME];
@@ -59,7 +60,7 @@ static int group_of(const char *settings) {
     char name[LONGEST_NAME];
     if (!read_setting(settings, GROUP, name, sizeof name)) return NO_GROUP;
     for (int group = 0; group < GROUPS; group++)
-        if (!strcmp(name, GROUP_NAMES[group])) return group;
+        if (!strcmp(name, PAGE_NAMES[group])) return group;
     return NO_GROUP;
 }
 
@@ -200,11 +201,11 @@ static int shown_on_the_page(const struct theme_picker *picker) {
     return on_the_last_page(picker) ? picker->listed_count - first_on_the_page(picker) : entries_on_a_page(picker);
 }
 
-static bool holds(const struct theme_picker *picker, int group, bool in_use) {
-    for (int i = 0; i < picker->count; i++) {
-        const struct theme *theme = &picker->themes[i];
-        if (theme->group == group && (in_use ? theme->in_use : !theme->at_random)) return true;
-    }
+static bool stands_on(const struct theme *theme, int page) { return theme->at_random ? page == RANDOM : theme->group == page; }
+
+static bool holds(const struct theme_picker *picker, int page, bool in_use) {
+    for (int i = 0; i < picker->count; i++)
+        if (stands_on(&picker->themes[i], page) && (!in_use || picker->themes[i].in_use)) return true;
     return false;
 }
 
@@ -214,31 +215,41 @@ static void show_leading_tile(const struct theme_picker *picker, const struct ma
     maker->set_picture(tile, picture);
 }
 
+static void show_entry(const struct theme_picker *picker, const struct maker *maker, void *tile, const struct entry *entry) {
+    const struct theme *theme = entry->theme;
+    if (!theme) show_leading_tile(picker, maker, tile, PAGE_NAMES[entry->group], holds(picker, entry->group, true));
+    else if (theme->at_random) show_leading_tile(picker, maker, tile, theme->group == NO_GROUP ? ALL : PAGE_NAMES[theme->group], theme->in_use);
+    else maker->set_picture(tile, theme->picture);
+}
+
 static void show_page(const struct theme_picker *picker, const struct maker *maker) {
     int shown = shown_on_the_page(picker);
-    for (int i = 0; i < shown; i++) {
-        const struct entry *entry = &picker->listed[first_on_the_page(picker) + i];
-        if (entry->theme) maker->set_picture(picker->tiles[i], entry->theme->picture);
-        else show_leading_tile(picker, maker, picker->tiles[i], GROUP_NAMES[entry->group], holds(picker, entry->group, true));
-    }
+    for (int i = 0; i < shown; i++) show_entry(picker, maker, picker->tiles[i], &picker->listed[first_on_the_page(picker) + i]);
     bool leads_on = last_tile_leads_on(picker);
     if (leads_on) show_leading_tile(picker, maker, picker->tiles[TILE_THAT_TURNS], inside_a_group(picker) && on_the_last_page(picker) ? BACK : MORE, false);
     for (int i = 0; i < TILES; i++) maker->set_visible(picker->tiles[i], i < shown || (leads_on && i == TILE_THAT_TURNS));
 }
 
-static void list_looks(struct theme_picker *picker, bool at_random) {
+static void list_entry(struct theme_picker *picker, const struct theme *theme, int group) { picker->listed[picker->listed_count++] = (struct entry){theme, group}; }
+
+static void list_looks(struct theme_picker *picker, int group) {
     for (int i = 0; i < picker->count; i++)
-        if (picker->themes[i].group == picker->group && picker->themes[i].at_random == at_random)
-            picker->listed[picker->listed_count++] = (struct entry){&picker->themes[i], picker->group};
+        if (stands_on(&picker->themes[i], picker->group) && picker->themes[i].group == group) list_entry(picker, &picker->themes[i], group);
+}
+
+/* First from all looks, then from each group that has any. */
+static void list_random(struct theme_picker *picker) {
+    for (int group = NO_GROUP; group < GROUPS; group++)
+        if (group == NO_GROUP || holds(picker, group, false)) list_looks(picker, group);
 }
 
 static void open_group(struct theme_picker *picker, const struct maker *maker, int group) {
     picker->group = group;
     picker->page = picker->listed_count = 0;
-    for (int i = 0; group == NO_GROUP && i < GROUPS; i++)
-        if (holds(picker, i, false)) picker->listed[picker->listed_count++] = (struct entry){NULL, i};
-    list_looks(picker, true);
-    list_looks(picker, false);
+    for (int page = 0; group == NO_GROUP && page < PAGES; page++)
+        if (holds(picker, page, false)) list_entry(picker, NULL, page);
+    if (group == RANDOM) list_random(picker);
+    else list_looks(picker, group);
     show_page(picker, maker);
 }
 

@@ -2,6 +2,7 @@
 import itertools
 import math
 import pathlib
+import re
 import sys
 import tempfile
 import unittest
@@ -15,6 +16,8 @@ from tests import test_look, test_wheels
 from tests.test_look import parts, screen
 
 import assembly
+import bench
+import buggy
 import bulb
 import drawing
 import stealth
@@ -30,6 +33,7 @@ FULL_SCREENS = "daymode", "nightmode"
 COUNTERS = {"Speed", "Battery", "Outside", "SpeedLimit", "PowerCounter", "TripCounter", "RangeCounter"}
 
 MARKS, ECHOES = set(test_look.DISTANCE_MARKS), set(test_look.DISTANCE_ECHOES)
+SPEED_LINES = {name for name in test_look.LINES if name.startswith("SpeedLine")}
 LIMIT_LINES = {name for name in test_look.LINES if name.startswith("LimitLine")}
 STOPS = {"LimitStop", "LitStop"}
 MOVING = {"DistanceTape", "DistancePulse", "Phosphor", "DistanceNumber", "RadarBeam", "DistanceNeedle"}
@@ -39,11 +43,16 @@ MAKERS_DOORS = {"TextView_car", "TextView_LF", "TextView_RF", "TextView_LB", "Te
 
 
 CLOCK = {"Clock"}
-ALWAYS = COUNTERS | {"LitSpeed", "Distance", "DoorsStay", *OWN_DOOR_PARTS}
+POWER_BAND = {f"PowerStep{number}" for number in range(1, 49)}
+LIT_NUMBERS = {"LitSpeed", "LitBattery", "LitOutside"}
+LIT_COUNTERS = LIT_NUMBERS | {"LitPower"}
+WARNINGS = {"Frost", "BatteryLow", "LowTire", "TakeABreak"}
+ALWAYS = COUNTERS | LIT_NUMBERS | WARNINGS | {"Distance", "DoorsStay", *OWN_DOOR_PARTS}
 
 
 def added(everywhere, window, full=frozenset(CLOCK), beside_the_phone=frozenset(), without=frozenset(), full_without=frozenset()):
     """The parts of our own on each screen, besides those every look with instruments has."""
+    without, full_without = ({name for left_out in names for name in (left_out, f"Lit{left_out}")} for names in (without, full_without))
     return {"phonelink": (ALWAYS | {"NightPictures", "BrakeLight"} | window | everywhere | beside_the_phone) - without,
             **dict.fromkeys(FULL_SCREENS, (ALWAYS | window | {"Odometer", "Time"} | everywhere | full) - without - full_without)}
 
@@ -100,6 +109,12 @@ class Instruments(test_look.Look):
                     left, top, right, bottom = where_it_reaches(needle, needle["startAngle"], needle["startAngle"] + way)
                     self.assertTrue(left >= 0 and top >= 0 and right <= width and bottom <= height, (name, caption))
                     self.assertLess(max(left, top, width - right, height - bottom), 5, (name, caption))
+
+    def test_no_light_is_painted_on_the_scale_of_a_power_hand(self):
+        for name in test_look.SCREENS:
+            found = set(parts(test_look.screen(self.ours, name)))
+            if found & {"PowerNeedle", "PowerBall"}:
+                self.assertFalse(found & POWER_BAND, name)
 
     def test_no_needle_has_its_shadow_cut_off(self):
         """What is nearly transparent at the edge of the picture cannot be seen in the car."""
@@ -183,6 +198,17 @@ class Instruments(test_look.Look):
                 everything = test_look.screen(self.ours, name)
                 self.assertEqual(place_on_screen(everything, "Speed"), place_on_screen(everything, "StandingInNeutral"), name)
 
+    def test_below_zero_the_blue_number_keeps_its_minus(self):
+        """Every number stands beside an empty place, the sign of a plain line too."""
+        for name in test_look.SCREENS:
+            found = parts(test_look.screen(self.ours, name))
+            if "LitOutside1" in found:
+                with Image.open(self.ours / found["LitOutside1"]["backgroundPic"]) as drawn:
+                    seen = drawn.convert("RGBA")
+                half = seen.height // 2
+                strongest = [max(max(colour[:3]) * colour[3] for colour in seen.crop((0, top, seen.width, top + half)).getdata()) for top in (0, half)]
+                self.assertGreater(strongest[1], .8 * strongest[0], name)
+
     def test_only_our_own_needle_shows_the_speed(self):
         """The interface turns its own in whole steps, ours glides."""
         for name in ("daymode", "nightmode"):
@@ -202,16 +228,22 @@ class Instruments(test_look.Look):
     def test_nothing_covers_anything_else(self):
         for name in test_look.SCREENS:
             everything = test_look.screen(self.ours, name)
-            wanted = self.added[name] & (test_look.COUNTERS.keys() | {"Distance", "DoorCar"}) - {"DistanceNumber"} - {"SpeedLimit", "LitSpeed"} | set(LAMP_PARTS) | {"TextView_LimitSpeed"}
+            wanted = self.added[name] & (test_look.COUNTERS.keys() | {"Distance", "DoorCar"}) - {"DistanceNumber"} - {"SpeedLimit"} - LIT_COUNTERS | set(LAMP_PARTS) | {"TextView_LimitSpeed"}
             wanted |= self.added[name] & {"Ready"}
-            wanted |= {"TextView_gearDay"} if name == "phonelink" else {"TextViewGear", "TextView_Breaklight"}
+            wanted |= {"TextView_gearDay"} if name == "phonelink" else {"TextViewGear"}
+            wanted |= {"BrakeLight"} if "BrakeLight" in self.added[name] else {"TextView_Breaklight"}
             places = {caption: place_on_screen(everything, caption) for caption in wanted}
             for (one, first), (other, second) in itertools.combinations(sorted(places.items()), 2):
                 self.assertTrue(apart_on_screen(first, second), (name, one, first, other, second))
 
     def test_the_covers_of_the_swipe_pages_do_not_hide_the_brake(self):
+        """A brake light of our own is drawn after the covers, and the maker's shows nothing then."""
         for name, cover in itertools.product(FULL_SCREENS, ("TextView1", "TextView3")):
             everything = test_look.screen(self.ours, name)
+            if "BrakeLight" in self.added[name]:
+                order = list(parts(everything))
+                self.assertGreater(order.index("BrakeLight"), order.index(cover), name)
+                continue
             self.assertTrue(apart(place_on_screen(everything, "TextView_Breaklight"), place_on_screen(everything, cover)), (name, cover))
 
     def test_the_doors_share_one_place(self):
@@ -249,9 +281,9 @@ class Instruments(test_look.Look):
                 self.assertNotEqual(found[f"Speed{wheel}"]["backgroundPic"], found[f"LitSpeed{wheel}"]["backgroundPic"], (name, wheel))
 
     def test_the_stop_turns_around_the_hub_of_the_needle_and_lies_on_the_right_side_of_it(self):
-        """Looks without a needle for the speed have none, and neither has one whose dial has a lamp for that."""
+        """Looks without a needle for the speed have none, and neither has one whose dial has a lamp for that, or whose scale turns red."""
         for name in test_look.SCREENS:
-            self.assertEqual("SpeedNeedle" in self.added[name] and "TooFastSign1" not in self.added[name], "LimitStop" in self.added[name])
+            self.assertEqual("SpeedNeedle" in self.added[name] and not {"TooFastSign1", "LimitToTheEnd"} & self.added[name], "LimitStop" in self.added[name])
             if "LimitStop" not in self.added[name]:
                 continue
             for group in (test_look.screen(self.ours, name), *parts(test_look.screen(self.ours, name)).values()):
@@ -344,6 +376,8 @@ class Fading:
 
 class CarOverTheSpeed:
     """A look whose car takes the place of the speed while something is open."""
+    car_covers_the_limit = False
+
     def test_nothing_covers_anything_else(self):
         """The car covers the speed on purpose, so it is left out here."""
         everywhere = self.added
@@ -357,7 +391,7 @@ class CarOverTheSpeed:
                 continue
             order = list(parts(everything))
             self.assertEqual(place_on_screen(everything, "DoorCar"), place_on_screen(everything, "Distance"), name)
-            self.assertLess(max(order.index(below) for below in ("Speed", "LitSpeed", "TooFastSign1", "StandingInNeutral")), order.index("Distance"), name)
+            self.assertLess(max(order.index(below) for below in {"Speed", "LitSpeed", "TooFastSign1", "StandingInNeutral"} & set(order)), order.index("Distance"), name)
             self.assertLess(max(order.index(part) for part in {"Distance", "DistanceNumber", *MARKS}), order.index("DoorCar"), name)
             with Image.open(self.ours / parts(everything)["Distance"]["backgroundPic"]) as drawn:
                 self.assertEqual(255, drawn.convert("RGBA").getchannel("A").getextrema()[0], name)
@@ -374,14 +408,34 @@ class CarOverTheSpeed:
                 self.assertGreater(order.index("DoorCar"), order.index(below), (name, below))
             for door in OWN_DOOR_PARTS.keys() - {"DoorCar"}:
                 self.assertGreater(order.index(door), order.index("DoorCar"), (name, door))
-            for beside in {"TextView_LimitSpeed", "TripCounter", "Clock", "Odometer"} & self.added[name] | {"TextView_LimitSpeed"}:
+            for beside in {"TripCounter", "Clock", "Odometer"} & self.added[name] | ({"TextView_LimitSpeed"} if not self.car_covers_the_limit else set()):
                 self.assertTrue(apart(car, place_on_screen(everything, beside)), (name, beside))
             with Image.open(self.ours / parts(everything)["DoorCar"]["backgroundPic"]) as drawn:
-                self.assertEqual(255, drawn.convert("RGBA").getchannel("A").getextrema()[0], name)
+                left, top, width, height = place_on_screen(everything, "Speed")
+                over_the_speed = left - car[0], top - car[1], left - car[0] + width, top - car[1] + height
+                self.assertEqual(255, drawn.convert("RGBA").getchannel("A").crop(over_the_speed).getextrema()[0], name)
 
 
 # Above 140 km/h two bars of the helper share a column, and only the second of them is there.
 SHARED_COLUMNS = {f"SpeedBar{number}" for number in range(29, 49, 2)}
+
+
+class TireScale(unittest.TestCase):
+    HELPER = (ROOT / "helper/extras.c").read_text(encoding="utf8")
+
+    def test_the_red_part_begins_a_fifth_below_the_warning(self):
+        warns_below = int(re.search(r"TIRE_LOW_BELOW = (\d+)", self.HELPER)[1]) / 100
+        self.assertAlmostEqual(round(.8 * warns_below, 1), bench.SOFTEST + bench.TOO_SOFT[1] * (bench.HARDEST - bench.SOFTEST))
+
+    def test_a_healthy_tire_stands_in_the_middle(self):
+        self.assertEqual((2, 3, 4), (bench.SOFTEST, bench.HEALTHY, bench.HARDEST))
+        self.assertEqual([(0, "2"), (.25, "2.5"), (.5, "3"), (.75, "3.5"), (1, "4")], bench.BARS)
+
+    def test_every_look_has_the_scale_of_the_helper(self):
+        self.assertEqual([bench.SOFTEST, bench.SOFTEST, bench.HARDEST], [float(value) for value in re.search(r"TIRE_DIAL = \{([^}]*)", self.HELPER)[1].split(",")[:3]])
+        scales = {path.stem: scale for path in (ROOT / "designs").glob("*.py") for scale in re.findall(r"\btire ([\d.]+ [\d.]+)", path.read_text(encoding="utf8").replace("{SOFTEST}", "2").replace("{HARDEST}", "4"))}
+        self.assertEqual({"bronze", "carbon", "digital", "floating", "jet", "pearl", "redline", "stealth", "steel"}, set(scales))
+        self.assertEqual({"2 4"}, set(scales.values()))
 
 
 class LongSpeedScale(unittest.TestCase):
@@ -399,22 +453,22 @@ BRIDGES = "WheelBridge1", "WheelBridge2"
 
 
 class Deco(Instruments, unittest.TestCase):
-    layer_at = (1309, 329)
+    layer_at = (1310, 319)
     ours = ROOT / "build/deco/ui"
-    added = added(SPEED_AND_STOPS | {"PowerNeedle", "BatteryNeedle"}, MARKS, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle", "LimitStop"))
+    added = added({"SpeedNeedle", "Dials", "LimitToTheEnd", "PowerNeedle", "BatteryNeedle"} | LIMIT_LINES, MARKS, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle"))
 
 
 class Cockpit(Instruments, unittest.TestCase):
-    layer_at = (734, 238)
+    layer_at = (734, 229)
     ours = ROOT / "build/cockpit/ui"
     added = added(SPEED_AND_STOPS | {"BatteryNeedle", "HorizonBall"}, ECHOES | {"RadarBeam"}, full=CLOCK | {"TemperatureNeedle", *HANDS}, beside_the_phone=at_night("SpeedNeedle", "BatteryNeedle", "LimitStop"))
     stop_lies_low = True
 
 
 class Tubes(Fading, Instruments, unittest.TestCase):
-    layer_at = (1092, 311)
+    layer_at = (1092, 303)
     ours = ROOT / "build/tubes/ui"
-    added = added({"UsingColumn", "ChargingColumn", "BatteryColumn"}, {"DistancePulse", "Phosphor", "DistanceNumber"})
+    added = added({"UsingColumn", "ChargingColumn", "BatteryColumn", "LowBatteryColumn", "LitPower"}, {"DistancePulse", "Phosphor", "DistanceNumber"})
     test_only_our_own_needle_shows_the_speed = None
 
     def test_the_widest_number_fits_between_the_edges_of_its_grid(self):
@@ -426,34 +480,38 @@ class Tubes(Fading, Instruments, unittest.TestCase):
 
 
 class Atlas(Fading, Instruments, unittest.TestCase):
-    layer_at = (1017, 333)
+    layer_at = (1018, 300)
     ours = ROOT / "build/atlas/ui"
-    added = added(SPEED_AND_STOPS | {"PowerNeedle", "BatteryNeedle", "BatteryPictures"}, MARKS, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle"))
+    added = added(SPEED_AND_STOPS | {"PowerNeedle", "BatteryNeedle", "BatteryPictures", "LowBatteryBar1"}, MARKS, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle"))
 
 
 class Jukebox(Instruments, unittest.TestCase):
     layer_at = (1372, 357)
     ours = ROOT / "build/jukebox/ui"
-    added = added(SPEED_AND_STOPS | {"UsingColumn", "RisingCharge", "BatteryColumn", "Neon1", "Neon2"}, MARKS, full=CLOCK | GEAR_SIGNS, beside_the_phone=at_night("SpeedNeedle", "LimitStop"))
+    added = added({"SpeedNeedle", "Dials", "LimitToTheEnd", "TooFastSign1", "LowBatteryColumn"} | LIMIT_LINES | {"UsingColumn", "RisingCharge", "BatteryColumn", "Neon1", "Neon2"}, MARKS, full=CLOCK | GEAR_SIGNS, beside_the_phone=at_night("SpeedNeedle"))
 
 
 class Chronograph(Instruments, unittest.TestCase):
-    layer_at = (994, 356)
+    layer_at = (987, 361)
     ours = ROOT / "build/chronograph/ui"
-    added = added(SPEED_AND_STOPS | {*SMALL_DIALS, *HANDS}, {"DistanceNeedle"}, full=frozenset(), without={"Battery", "Outside", "PowerCounter"},
-                  beside_the_phone={"Time"} | at_night("SpeedNeedle", *SMALL_DIALS, *HANDS, "LimitStop", "DistanceNeedle"))
+    added = added({"SpeedNeedle", "Dials", "LimitToTheEnd", *SMALL_DIALS, *HANDS} | LIMIT_LINES, {"DistanceNeedle"}, full=frozenset(), without={"Outside", "PowerCounter"},
+                  beside_the_phone={"Time"} | at_night("SpeedNeedle", *SMALL_DIALS, *HANDS, "DistanceNeedle"))
 
 
 class Bridge(Instruments, unittest.TestCase):
     layer_at = (996, 346)
     ours = ROOT / "build/bridge/ui"
-    added = added(SPEED_AND_STOPS | {"PowerNeedle", "BatteryNeedle"}, ECHOES | {"RadarBeam"}, full={*HANDS}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle", "LimitStop", "RadarBeam"))
+    added = added({"SpeedNeedle", "Dials", "PowerNeedle", "BatteryNeedle", "LimitToTheEnd"} | LIMIT_LINES, ECHOES | {"RadarBeam"}, full={*HANDS}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle", "RadarBeam"))
 
 
 class Digital(Fading, Instruments, unittest.TestCase):
-    layer_at = (1156, 0)
+    layer_at = (313, 0)
+    # The unit stands between them.
+    limit_within = 112
     ours = ROOT / "build/digital/ui"
-    added = added(N | test_look.BARS.keys() - SHARED_COLUMNS | LIMIT_LINES, MARKS, full={"Clock", "BrakeLight"})
+    # The scale of the temperature begins at 20 degrees below zero, and only its cold end turns blue.
+    added = added(N | {bar for bar in test_look.BARS if bar.startswith(("PowerStep", "BatteryBar", "LowBatteryBar"))} | {f"TemperatureBar{at}" for at in range(5, 17)} | {f"FrostBar{at}" for at in range(5, 10)} | {"Dials", "TireColumn"},
+                  MARKS, full={"Clock", "BrakeLight", "RangeColumn", "TireCounter"})
 
     test_only_our_own_needle_shows_the_speed = None
     # The distance is a scale among others here, much taller than the block of the doors.
@@ -461,27 +519,29 @@ class Digital(Fading, Instruments, unittest.TestCase):
 
 
 class Amber(Fading, Instruments, unittest.TestCase):
-    layer_at = (1274, 337)
+    layer_at = (1298, 341)
     ours = ROOT / "build/amber/ui"
-    added = added(N | GEAR_SIGNS | test_look.BARS.keys() - SHARED_COLUMNS | LIMIT_LINES, MARKS)
+    added = added(N | GEAR_SIGNS | {"LimitToTheEnd"} | {name for name in test_look.BARS if name.startswith(("SpeedBar", "PowerBar", "BatteryBar", "TemperatureBar"))} - SHARED_COLUMNS - {f"TemperatureBar{at}" for at in range(1, 5)} | LIMIT_LINES | {f"FrostBar{at}" for at in range(5, 10)} | {f"LowBatteryBar{at}" for at in range(1, 4)}, MARKS)
 
     test_only_our_own_needle_shows_the_speed = None
     test_the_doors_stand_beside_the_distance = None
 
 
-class Tourer(Fading, Instruments, unittest.TestCase):
-    layer_at = (922, 0)
+class Tourer(CarOverTheSpeed, Fading, Instruments, unittest.TestCase):
+    layer_at = (862, 0)
     ours = ROOT / "build/tourer/ui"
-    added = added(N | SPEED_AND_STOPS | {"PowerNeedle"} | {bar for bar in test_look.BARS if bar.startswith(("TemperatureBar", "BatteryBar"))}, MARKS, full=CLOCK | {"BrakeLight"}, without={"PowerCounter"}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "LimitStop"))
+    added = added(N | {"SpeedNeedle", "PowerNeedle", "Dials", "LimitToTheEnd", "DoorsOverTheSpeed", "DistanceOverTheSpeed", "DistanceOnlyWhileSet"} | LIMIT_LINES | {bar for bar in test_look.BARS if bar.startswith(("TemperatureBar", "BatteryBar", "LowBatteryBar"))} | {f"FrostBar{number}" for number in range(1, 6)}, MARKS | {"DistanceNumber"}, full=CLOCK | {"BrakeLight"}, without={"PowerCounter", "DoorsStay"}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle"))
+
+    test_the_doors_stand_beside_the_distance = None
 
 
 class Bronze(CarOverTheSpeed, Fading, Instruments, unittest.TestCase):
-    # The limit has a plate of its own below the screen, under the total and the trip.
+    # The limit has a plate of its own below the screen, under battery and range.
     limit_within = 95
     layer_at = (1376, 358)
     ours = ROOT / "build/bronze/ui"
-    added = added(N | SPEED_AND_STOPS | {*SMALL_DIALS, "RangeNeedle", "PowerWheel1", "SpeedWheel1", "DoorsOverTheSpeed"}, {"DistanceNeedle"}, without={"DoorsStay", "PowerCounter", "Battery", "Outside", "RangeCounter"},
-                  beside_the_phone=at_night("SpeedNeedle", *SMALL_DIALS, "RangeNeedle", "LimitStop", "DistanceNeedle", "PowerWheel1", "SpeedWheel1"))
+    added = added(N | LIMIT_LINES | {"SpeedNeedle", "Dials", "LimitToTheEnd", *SMALL_DIALS, "TireNeedle", "PowerWheel1", "SpeedWheel1", "DoorsOverTheSpeed"}, {"DistanceNeedle"}, without={"DoorsStay", "PowerCounter", "Outside", "RangeCounter", "Odometer"},
+                  beside_the_phone=at_night("SpeedNeedle", *SMALL_DIALS, "TireNeedle", "DistanceNeedle", "PowerWheel1", "SpeedWheel1"))
 
     test_the_doors_stand_beside_the_distance = None
 
@@ -498,24 +558,28 @@ class Bronze(CarOverTheSpeed, Fading, Instruments, unittest.TestCase):
 
 
 class Turbine(Fading, Instruments, unittest.TestCase):
-    layer_at = (1372, 0)
+    layer_at = (1374, 0)
     ours = ROOT / "build/turbine/ui"
     added = added(N | GEAR_SIGNS | SPEED_AND_STOPS | {"PowerNeedle", "BatteryNeedle"} | {bar for bar in test_look.BARS if bar.startswith("SpeedBar")}, MARKS, full={"Clock", "BrakeLight"}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle", "LimitStop"))
 
 
 class Floating(Fading, Instruments, unittest.TestCase):
-    layer_at = (1003, 379)
+    layer_at = (1035, 333)
     ours = ROOT / "build/floating/ui"
-    added = added(N | SPEED_AND_STOPS | {*SMALL_DIALS, *HANDS, "RangeNeedle", "LightNeedle"}, {"DistanceNeedle"}, full=frozenset(), without={"PowerCounter", "Outside", "RangeCounter"}, full_without={"Battery"},
-                  beside_the_phone={"Time"} | at_night("SpeedNeedle", *SMALL_DIALS, *HANDS, "RangeNeedle", "LightNeedle", "LimitStop", "DistanceNeedle"))
+    needles = "SpeedNeedle", "BatteryNeedle", "TemperatureNeedle", *HANDS, "RangeNeedle", "TireNeedle"
+    added = added(N | POWER_BAND | LIMIT_LINES | {"Dials", "LimitToTheEnd", *needles}, {"DistanceNeedle"}, full=frozenset(), without={"PowerCounter", "Outside", "RangeCounter"},
+                  beside_the_phone={"Time"} | at_night(*needles, "DistanceNeedle"))
 
     test_the_doors_stand_beside_the_distance = None
 
 
-class Steel(Fading, Instruments, unittest.TestCase):
-    layer_at = (941, 207)
+STEEL_HANDS = {"PowerNeedle", "BatteryNeedle", "TemperatureNeedle", "TireNeedle"}
+
+
+class Steel(CarOverTheSpeed, Fading, Instruments, unittest.TestCase):
+    layer_at = (905, 185)
     ours = ROOT / "build/steel/ui"
-    added = added(N | SPEED_AND_STOPS | {"PowerNeedle", "BatteryNeedle"}, {"DistanceNeedle"}, without={"PowerCounter", "Battery"}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle", "LimitStop", "DistanceNeedle"))
+    added = added(N | LIMIT_LINES | {"SpeedNeedle", "Dials", "LimitToTheEnd", "DoorsOverTheSpeed", *STEEL_HANDS}, {"DistanceNeedle"}, without={"PowerCounter", "DoorsStay"}, beside_the_phone=at_night("SpeedNeedle", "DistanceNeedle", *STEEL_HANDS))
 
     test_the_doors_stand_beside_the_distance = None
 
@@ -523,19 +587,19 @@ class Steel(Fading, Instruments, unittest.TestCase):
         for name in test_look.SCREENS:
             words = parts(test_look.screen(self.ours, name))["Dials"]["text"].split()
             degrees = {words[at]: float(words[at + 3]) for at in range(0, len(words), 4)}
-            self.assertTrue(degrees["speed"] < 0 < degrees["power"] and degrees["distance"] < 0 < degrees["battery"], name)
+            self.assertTrue(degrees["speed"] < 0 < degrees["power"] and degrees["distance"] < 0 < degrees["tire"] and degrees["battery"] < 0 < degrees["temperature"], name)
 
 
 class Submarine(Instruments, unittest.TestCase):
     layer_at = (1376, 332)
     ours = ROOT / "build/submarine/ui"
-    added = added(SPEED_AND_STOPS | {"PowerNeedle", "BatteryNeedle"}, ECHOES | {"RadarBeam"}, full=frozenset(), beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle", "LimitStop", "RadarBeam"))
+    added = added({"SpeedNeedle", "Dials", "LimitToTheEnd"} | LIMIT_LINES | {"PowerNeedle", "BatteryNeedle"}, ECHOES | {"RadarBeam"}, full=frozenset(), beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle", "RadarBeam"))
 
 
 class Bullet(Instruments, unittest.TestCase):
-    layer_at = (1196, 300)
+    layer_at = (1220, 304)
     ours = ROOT / "build/bullet/ui"
-    added = added({f"SpeedBar{number}" for number in range(1, 49)} - SHARED_COLUMNS | {"PowerNeedle", "BatteryNeedle", "Dials"} | LIMIT_LINES, MARKS, full={"TemperatureNeedle", *HANDS}, beside_the_phone=at_night("PowerNeedle", "BatteryNeedle"))
+    added = added({f"SpeedBar{number}" for number in range(1, 49)} - SHARED_COLUMNS | {"PowerNeedle", "BatteryNeedle", "Dials", "LimitToTheEnd"} | LIMIT_LINES, MARKS, full={"TemperatureNeedle", *HANDS}, beside_the_phone=at_night("PowerNeedle", "BatteryNeedle"), full_without={"Outside"})
 
     test_only_our_own_needle_shows_the_speed = None
 
@@ -543,8 +607,8 @@ class Bullet(Instruments, unittest.TestCase):
 class Stealth(CarOverTheSpeed, Fading, Instruments, unittest.TestCase):
     layer_at = (1135, 0)
     ours = ROOT / "build/stealth/ui"
-    added = added(set(test_look.LINES) | {"BatteryNeedle", "RangeNeedle", "TemperatureNeedle", "LightNeedle", "LightCounter", "Dials", "PowerTape", "TooFastSign1", "Clock", "Time", "DoorsOverTheSpeed", "DistanceOverTheSpeed", "DistanceOnlyWhileSet"} | GEAR_SIGNS | N,
-                  MARKS | {"DistanceNumber"}, full={"BrakeLight"}, without={"DoorsStay"}, full_without={"Odometer"}, beside_the_phone=at_night("BatteryNeedle", "RangeNeedle", "TemperatureNeedle", "LightNeedle"))
+    added = added(set(test_look.LINES) | {"BatteryNeedle", "RangeNeedle", "TemperatureNeedle", "TireNeedle", "TireCounter", "Dials", "PowerTape", "TooFastSign1", "Clock", "Time", "DoorsOverTheSpeed", "DistanceOverTheSpeed", "DistanceOnlyWhileSet"} | GEAR_SIGNS | N,
+                  MARKS | {"DistanceNumber"}, full={"BrakeLight"}, without={"DoorsStay"}, full_without={"Odometer"}, beside_the_phone=at_night("BatteryNeedle", "RangeNeedle", "TemperatureNeedle", "TireNeedle"))
 
     test_only_our_own_needle_shows_the_speed = None
     test_the_doors_stand_beside_the_distance = None
@@ -581,15 +645,30 @@ class Stealth(CarOverTheSpeed, Fading, Instruments, unittest.TestCase):
 class Carbon(Fading, Instruments, unittest.TestCase):
     layer_at = (1209, 0)
     ours = ROOT / "build/carbon/ui"
-    added = added(N | {"SpeedNeedle", "Dials", "TooFastSign1", *SMALL_DIALS, "LightNeedle", "MoreBrakeLight1", "MoreBrakeLight2", "BatteryLow", "Frost", "MuchPower", "DistanceOnlyWhileSet", "Clock"}, MARKS, full={"BrakeLight"},
-                  beside_the_phone={"Time"} | at_night("SpeedNeedle", *SMALL_DIALS, "LightNeedle"))
-    added["phonelink"] -= {"Outside", "Battery"}
+    added = added(N | {"SpeedNeedle", "Dials", "TooFastSign1", *SMALL_DIALS, "TireNeedle", "MoreBrakeLight1", "MoreBrakeLight2", "LowBatteryBar1", "FrostBar1", "LowTireLamp", "MuchPower", "DistanceOnlyWhileSet", "Clock"}, MARKS, full=CLOCK | {"BrakeLight", "DoorsOverTheSpeed"}, full_without={"DoorsStay"},
+                  beside_the_phone={"Time"} | at_night("SpeedNeedle", *SMALL_DIALS, "TireNeedle"))
+    added["phonelink"] -= {"Outside", "Battery", "LitOutside", "LitBattery"}
+
+    def test_nothing_covers_anything_else(self):
+        """On the wide screens the words for an open door cover the distances on purpose."""
+        everywhere = self.added
+        self.added = {name: captions - ({"DoorCar"} if "DoorsOverTheSpeed" in captions else set()) for name, captions in everywhere.items()}
+        super().test_nothing_covers_anything_else()
+
+    def test_the_words_for_an_open_door_cover_the_distances_whole(self):
+        for name in ("daymode", "nightmode"):
+            everything = screen(self.ours, name)
+            left, top, width, height = place_on_screen(everything, "DoorCar")
+            for below in ("TripCounter", "Odometer"):
+                x, y, wide, high = place_on_screen(everything, below)
+                self.assertTrue(left <= x and top <= y and x + wide <= left + width and y + high <= top + height, (name, below))
+                self.assertGreater(list(parts(everything)).index("DoorCar"), list(parts(everything)).index(below))
 
 
 class Steam(Instruments, unittest.TestCase):
-    layer_at = (1297, 305)
+    layer_at = (1335, 305)
     ours = ROOT / "build/steam/ui"
-    added = added(SPEED_AND_STOPS | {*SMALL_DIALS, *HANDS}, {"DistanceNeedle"}, full={"BatteryColumn"}, beside_the_phone={"Time"} | at_night("SpeedNeedle", *SMALL_DIALS, *HANDS, "LimitStop", "DistanceNeedle"))
+    added = added({"SpeedNeedle", "Dials", "LimitToTheEnd", "BatteryColumn", "LowBatteryColumn", *SMALL_DIALS, *HANDS} | LIMIT_LINES, {"DistanceNeedle"}, full=set(), beside_the_phone={"Time"} | at_night("SpeedNeedle", *SMALL_DIALS, *HANDS, "DistanceNeedle"))
 
 
 class Boulevard(Instruments, unittest.TestCase):
@@ -600,13 +679,14 @@ class Boulevard(Instruments, unittest.TestCase):
 
 
 class Dome(Instruments, unittest.TestCase):
-    layer_at = (1072, 354)
+    layer_at = (1072, 356)
+    limit_within = 78
     ours = ROOT / "build/dome/ui"
-    added = added({"SpeedNeedle", "Dials", "TooFastSign1", "PowerNeedle", "BatteryNeedle"} | LIMIT_LINES, MARKS, full={"TemperatureNeedle", *HANDS}, full_without={"Outside"}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle"))
+    added = added({"SpeedNeedle", "Dials", "TooFastSign1", "PowerNeedle", "BatteryNeedle", "LimitToTheEnd"} | LIMIT_LINES, MARKS, full={"TemperatureNeedle", "TireCounter", *HANDS}, full_without={"Outside"}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle"))
 
 
 class Drum(Instruments, unittest.TestCase):
-    layer_at = (950, 0)
+    layer_at = (1029, 0)
     ours = ROOT / "build/drum/ui"
     added = added({"SpeedTape", "PowerTape", "BatteryTape", "TooFastSign1"}, MARKS, full=CLOCK | {"BrakeLight"})
 
@@ -614,18 +694,18 @@ class Drum(Instruments, unittest.TestCase):
 
 
 class HiFi(Fading, Instruments, unittest.TestCase):
-    layer_at = (1106, 319)
+    layer_at = (1106, 297)
     ours = ROOT / "build/hifi/ui"
     turning = {"Odometer", "TripCounter"}
-    added = added({"SpeedNeedle", "Dials", "TooFastSign1", "PowerNeedle", "BatteryNeedle"} | LIMIT_LINES, MARKS, full={"TemperatureNeedle", *HANDS}, full_without={"Outside"}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle"))
+    added = added({"SpeedNeedle", "Dials", "TooFastSign1", "PowerNeedle", "BatteryNeedle", "LimitToTheEnd"} | LIMIT_LINES, MARKS, full={"TemperatureNeedle", *HANDS}, full_without={"Outside"}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle"))
 
 
 class Control(Instruments, unittest.TestCase):
     # The limit is a round sign of its own beside the speed, as large as the dial of the power.
     limit_within = 176
-    layer_at = (1369, 323)
+    layer_at = (1370, 305)
     ours = ROOT / "build/control/ui"
-    added = added(GEAR_SIGNS | {"SpeedNeedle", "PowerNeedle", "Dials", "TooFastSign1", "Running", "Reverse", "RollingWheel"} | LIMIT_LINES | {bar for bar in test_look.BARS if bar.startswith("BatteryBar")} | {f"PowerBar{number}" for number in range(7, 11)}, set(), full=CLOCK | {"DistanceTape", "DistanceNumber", "BatteryColumn", "RangeColumn", "TemperatureColumn", "PowerBar6", "PowerBar11"},
+    added = added(GEAR_SIGNS | {"SpeedNeedle", "PowerNeedle", "Dials", "TooFastSign1", "Running", "Reverse", "RollingWheel"} | LIMIT_LINES | {bar for bar in test_look.BARS if bar.startswith(("BatteryBar", "LowBatteryBar"))} | {f"PowerBar{number}" for number in range(7, 11)}, set(), full=CLOCK | {"DistanceTape", "DistanceNumber", "BatteryColumn", "RangeColumn", "TemperatureColumn", "PowerBar6", "PowerBar11"},
                   beside_the_phone={"DistancePulse"} | at_night("SpeedNeedle", "PowerNeedle"))
 
     # The distance is a tall meter among others.
@@ -642,31 +722,31 @@ class Control(Instruments, unittest.TestCase):
 
 class Airship(Instruments, unittest.TestCase):
     limit_within = 115
-    layer_at = (899, 160)
+    layer_at = (894, 166)
     ours = ROOT / "build/airship/ui"
-    added = added(SPEED_AND_STOPS | {"PowerNeedle"} | {bar for bar in test_look.BARS if bar.startswith("BatteryBar")}, MARKS, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "LimitStop"))
+    added = added({"SpeedNeedle", "Dials", "PowerNeedle", "LimitToTheEnd"} | LIMIT_LINES | {bar for bar in test_look.BARS if bar.startswith("BatteryBar")} | {f"LowBatteryBar{at}" for at in range(1, 4)}, MARKS, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle"))
 
 
 class Tram(Instruments, unittest.TestCase):
     # The limit is a sign of its own above the crank.
     limit_within = 200
-    layer_at = (1089, 292)
+    layer_at = (1161, 291)
     ours = ROOT / "build/tram/ui"
-    added = added(SPEED_AND_STOPS | {"PowerNeedle", "BatteryNeedle"}, MARKS, full={"TemperatureNeedle", *HANDS}, full_without={"Outside"}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle", "LimitStop"))
+    added = added({"SpeedNeedle", "Dials", "LimitToTheEnd"} | LIMIT_LINES | {"PowerNeedle", "BatteryNeedle"}, MARKS, full={"TemperatureNeedle", *HANDS}, full_without={"Outside"}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle"))
 
 
 class Speedboat(Instruments, unittest.TestCase):
-    layer_at = (1111, 345)
+    layer_at = (1154, 346)
     ours = ROOT / "build/speedboat/ui"
-    added = added(SPEED_AND_STOPS | {"PowerNeedle", "BatteryNeedle"}, MARKS, full={"TemperatureNeedle", *HANDS}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle", "LimitStop"))
+    added = added({"SpeedNeedle", "Dials", "LimitToTheEnd"} | LIMIT_LINES | {"PowerNeedle", "BatteryNeedle"}, MARKS, full={"TemperatureNeedle", *HANDS}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle"), full_without={"Outside"})
 
 
 class Rally(Instruments, unittest.TestCase):
-    # The limit stands between the dial of the battery and the warnings.
+    # The limit stands between the dial of the power and the warnings.
     limit_within = 200
     layer_at = (1006, 338)
     ours = ROOT / "build/rally/ui"
-    added = added(SPEED_AND_STOPS | {"PowerNeedle", "BatteryNeedle"}, MARKS, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle", "LimitStop"))
+    added = added({"Dials", "SpeedNeedle", "PowerNeedle", "BatteryNeedle", "LimitToTheEnd", "TooFastSign1"} | LIMIT_LINES, MARKS, full={"TemperatureNeedle", *HANDS}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle"))
 
     # The lamps for the distance are a row, and every door has a switch below its lamp.
     test_the_doors_stand_beside_the_distance = None
@@ -683,56 +763,59 @@ class Rally(Instruments, unittest.TestCase):
 class Bead(Instruments, unittest.TestCase):
     layer_at = (1058, 360)
     ours = ROOT / "build/bead/ui"
-    added = added(SPEED_AND_STOPS | {"PowerNeedle", "BatteryNeedle"}, MARKS, full={"TemperatureNeedle", *HANDS}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle", "LimitStop"))
+    added = added({"Dials", "PowerNeedle", "BatteryNeedle", "LimitToTheEnd"} | LIMIT_LINES | {"SpeedNeedle"}, MARKS, full={"TemperatureNeedle", *HANDS}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle"))
+
+    # A bead runs around the dial in place of a hand.
+    test_only_our_own_needle_shows_the_speed = None
 
 
 class Cupola(Instruments, unittest.TestCase):
-    layer_at = (1042, 350)
+    layer_at = (1024, 348)
     ours = ROOT / "build/cupola/ui"
-    added = added({"Dials", "SpeedNeedle", "PowerNeedle", "BatteryNeedle", "TooFastSign1"} | LIMIT_LINES, MARKS, full={"TemperatureNeedle", *HANDS}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle"), full_without={"Outside"})
+    added = added({"Dials", "SpeedNeedle", "PowerNeedle", "BatteryNeedle", "TooFastSign1", "LimitToTheEnd"} | LIMIT_LINES, MARKS, full={"TemperatureNeedle", *HANDS}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle"), full_without={"Outside"})
 
 
 class RoseGold(Instruments, unittest.TestCase):
     layer_at = (968, 346)
     ours = ROOT / "build/rosegold/ui"
-    added = added(SPEED_AND_STOPS | {"PowerNeedle", "BatteryNeedle"}, MARKS, full={"TemperatureNeedle", *HANDS}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle", "LimitStop"))
+    added = added({"Dials", "SpeedNeedle", "PowerNeedle", "BatteryNeedle", "LimitToTheEnd"} | LIMIT_LINES, MARKS, full={"TemperatureNeedle", "TireCounter", *HANDS}, full_without={"Outside"}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle"))
 
 
 class Column(Instruments, unittest.TestCase):
-    layer_at = (1074, 356)
+    layer_at = (994, 356)
     ours = ROOT / "build/column/ui"
-    added = added({"Dials", "SpeedColumn", "UsingColumn", "ChargingColumn", "BatteryColumn", "TooFastSign1"} | LIMIT_LINES, MARKS, full={"RangeColumn", "DistanceNumber", "TemperatureNeedle", "Ready", "Neutral", *HANDS}, full_without={"Outside"})
+    added = added({"Dials", "SpeedColumn", "UsingColumn", "ChargingColumn", "BatteryColumn", "TooFastSign1"} | {"LowBatteryColumn"} | LIMIT_LINES, {"DistanceNeedle"}, full={"RangeColumn", "TemperatureColumn", "FrostColumn", "Ready", "Neutral", *HANDS}, beside_the_phone=at_night("DistanceNeedle"))
 
-    # The distance is a tall column on one screen and a row of bars on the other.
+    # The distance is a small dial of its own.
     test_the_doors_stand_beside_the_distance = None
     test_only_our_own_needle_shows_the_speed = None
 
 
 class Redline(Fading, Instruments, unittest.TestCase):
-    # The limit stands above the hub, and the speed in the display below it.
-    limit_within = 150
     layer_at = (978, 339)
     ours = ROOT / "build/redline/ui"
-    added = added(SPEED_AND_STOPS | {"PowerNeedle", "BatteryNeedle"} | N, MARKS, full={"TemperatureNeedle", *HANDS}, beside_the_phone=CLOCK | {"Time"} | at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle", "LimitStop"))
+    added = added({"SpeedNeedle", "Dials", "PowerNeedle", "BatteryNeedle", "TireCounter", "LimitToTheEnd"} | LIMIT_LINES | N, MARKS, full=CLOCK | {"TemperatureNeedle", "TireNeedle"}, beside_the_phone=CLOCK | {"Time"} | at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle"))
 
     # The distance is a row of bars in the display.
     test_the_doors_stand_beside_the_distance = None
 
 
-class Glass(Fading, Instruments, unittest.TestCase):
-    layer_at = (1035, 361)
+class Glass(CarOverTheSpeed, Fading, Instruments, unittest.TestCase):
+    layer_at = (968, 344)
     ours = ROOT / "build/glass/ui"
+    # Speed and limit share the ring.
+    car_covers_the_limit = True
 
-    # The distance is a scale in the foot of the dome.
+    # The distance is a scale in the foot of the left wing, and the car lies over the speed.
     test_the_doors_stand_beside_the_distance = None
 
-    added = added(SPEED_AND_STOPS | {"PowerNeedle", "BatteryNeedle", "TemperatureNeedle"} | {bar for bar in test_look.BARS if bar.startswith("BatteryBar") or bar in {f"TemperatureBar{at}" for at in range(5, 17)}} | N, MARKS, beside_the_phone=CLOCK | {"Time"} | at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle", "TemperatureNeedle", "LimitStop"))
+    added = added(LIMIT_LINES | {"SpeedNeedle", "Dials", "LimitToTheEnd", "DoorsOverTheSpeed"} | {f"LowBatteryBar{at}" for at in range(1, 4)} | {f"FrostBar{at}" for at in range(5, 10)} | {"PowerNeedle", "BatteryNeedle", "TemperatureNeedle"} | {bar for bar in test_look.BARS if bar.startswith("BatteryBar") or bar in {f"TemperatureBar{at}" for at in range(5, 17)} or bar.startswith("TireBar")} | N, MARKS, full=CLOCK | {"TireCounter"}, without={"Outside", "DoorsStay"}, beside_the_phone=CLOCK | {"Time"} | at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle", "TemperatureNeedle"))
 
 
 class Lights(Fading, Instruments, unittest.TestCase):
-    layer_at = (1103, 338)
+    layer_at = (1060, 336)
     ours = ROOT / "build/lights/ui"
-    added = added(N | {bar for bar in test_look.BARS if not bar.startswith("TemperatureBar")} - SHARED_COLUMNS | LIMIT_LINES, MARKS)
+    added = added({"LitPower"} | N | {bar for bar in test_look.BARS if not bar.startswith(("TemperatureBar", "FrostBar", "TireBar", "PowerStep"))} - SHARED_COLUMNS | LIMIT_LINES, MARKS, full=CLOCK | {"PowerStep16"})
 
     test_only_our_own_needle_shows_the_speed = None
 
@@ -741,7 +824,7 @@ class Road(Fading, Instruments, unittest.TestCase):
     turning = frozenset({"TripCounter", "Odometer"})
     layer_at = (1136, 344)
     ours = ROOT / "build/road/ui"
-    added = added({bar for bar in test_look.BARS if bar.startswith(("PowerBar", "BatteryBar"))} | {"TooFastSign1"} | N, MARKS, beside_the_phone=CLOCK | {"Time"})
+    added = added({bar for bar in test_look.BARS if bar.startswith(("PowerBar", "BatteryBar"))} | {f"LowBatteryBar{at}" for at in range(1, 4)} | {"TooFastSign1"} | {bar for bar in test_look.BARS if bar.startswith("TireBar")} | {f"TemperatureBar{at}" for at in range(5, 17)} | {f"FrostBar{at}" for at in range(5, 10)} | N, MARKS, full=CLOCK | {"TireCounter"}, beside_the_phone=CLOCK | {"Time"})
 
     # The distance lies on the road ahead of the car whose doors open.
     test_the_doors_stand_beside_the_distance = None
@@ -749,31 +832,73 @@ class Road(Fading, Instruments, unittest.TestCase):
     test_only_our_own_needle_shows_the_speed = None
 
 
+class Wave(Fading, Instruments, unittest.TestCase):
+    turning = frozenset({"TripCounter", "Odometer"})
+    layer_at = (829, 225)
+    ours = ROOT / "build/wave/ui"
+    added = added(N | {bar for bar in test_look.BARS if bar.startswith(("SpeedBar", "PowerStep", "BatteryBar", "LowBatteryBar"))} | LIMIT_LINES | {"LimitToTheSpeed", "TireCounter"}, MARKS, full=CLOCK)
+
+    test_only_our_own_needle_shows_the_speed = None
+
+
+class Arc(Fading, Instruments, unittest.TestCase):
+    layer_at = (1044, 339)
+    ours = ROOT / "build/arc/ui"
+    added = added(N | {bar for bar in test_look.BARS if bar.startswith(("SpeedBar", "PowerStep", "BatteryBar", "LowBatteryBar"))} | LIMIT_LINES | {"LimitToTheSpeed", "TireCounter", "Clock"}, MARKS, beside_the_phone={"Time"})
+
+    # The doors have round keys in the foot.
+    test_the_doors_stand_beside_the_distance = None
+    test_only_our_own_needle_shows_the_speed = None
+
+
+class Pearl(Instruments, unittest.TestCase):
+    layer_at = (824, 0)
+    ours = ROOT / "build/pearl/ui"
+    added = added({"Dials", "SpeedNeedle", "PowerNeedle", "BatteryNeedle", "LimitToTheEnd"} | LIMIT_LINES, {"DistanceNumber"}, full={"TireNeedle", "TemperatureNeedle", "BrakeLight", *HANDS}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "BatteryNeedle"))
+    # The sign stands in the notch between two round dials.
+    limit_within = 90
+    # The doors are knobs of ivory in a row.
+    test_the_doors_stand_beside_the_distance = None
+
+
+class Yellow(Fading, Instruments, unittest.TestCase):
+    layer_at = (1288, 0)
+    # The red ring stands beside the large digits, in the same screen.
+    limit_within = 80
+    ours = ROOT / "build/yellow/ui"
+    added = added(N | {bar for bar in test_look.BARS if bar.startswith(("PowerStep", "BatteryBar", "LowBatteryBar"))} | LIMIT_LINES | {"SpeedNeedle", "Dials", "LimitToTheEnd", "TireCounter"}, MARKS, full=CLOCK | {"BrakeLight"}, beside_the_phone=CLOCK | {"Time"} | at_night("SpeedNeedle"))
+
+    # The distance is a row of bars in one screen, the doors are letters in the other.
+    test_the_doors_stand_beside_the_distance = None
+
+
 class Jet(Fading, Instruments, unittest.TestCase):
     turning = frozenset({"TripCounter", "Odometer"})
-    layer_at = (1368, 0)
+    layer_at = (1341, 85)
     ours = ROOT / "build/jet/ui"
-    added = added({"SpeedColumn", "UsingColumn", "ChargingColumn", "TooFastSign1"} | {bar for bar in test_look.BARS if bar.startswith("BatteryBar")} | LIMIT_LINES | N, MARKS, full=CLOCK | {"BrakeLight"})
+    added = added(N | GEAR_SIGNS | {"Running", "Reverse", "PowerFlag", "PowerRail", "TireCounter", "Dials"} | {bar for bar in test_look.BARS if bar.startswith("PowerStep")} | CLOCK, MARKS, full={"BatteryColumn", "TemperatureColumn", "TireColumn"}, beside_the_phone={"Time"})
 
-    # The distance is a row of keys, and the car whose doors open stands on the screen.
+    # Every state has a place of its own in the row.
+    test_ready_and_neutral_share_one_place_and_wait_for_the_gear = None
+
+    # The distance is a small ladder, and the car whose doors open stands on the screen too.
     test_the_doors_stand_beside_the_distance = None
 
     test_only_our_own_needle_shows_the_speed = None
 
 
 class PictureTubes(Fading, Instruments, unittest.TestCase):
-    turning = frozenset({"Odometer"})
-    layer_at = (1187, 350)
+    layer_at = (1312, 315)
     ours = ROOT / "build/crt/ui"
-    added = added({bar for bar in test_look.BARS if not bar.startswith("TemperatureBar")} | LIMIT_LINES | {"TooFastSign1"} | N, MARKS, beside_the_phone=CLOCK | {"Time"})
+    added = added({bar for bar in test_look.BARS if bar.startswith(("SpeedBar", "PowerBar", "BatteryBar"))} | {f"LowBatteryBar{at}" for at in range(1, 4)} | {"LimitToTheSpeed"} | LIMIT_LINES | {"TooFastSign1"} | {f"TemperatureBar{at}" for at in range(5, 17)} | {f"FrostBar{at}" for at in range(5, 10)} | N, MARKS, beside_the_phone=CLOCK | {"Time"})
 
     test_only_our_own_needle_shows_the_speed = None
 
 
 class RedGlass(Fading, Instruments, unittest.TestCase):
-    layer_at = (1134, 338)
+    layer_at = (1102, 338)
     ours = ROOT / "build/diodes/ui"
-    added = added({bar for bar in test_look.BARS if not bar.startswith("TemperatureBar")} | LIMIT_LINES | {"TooFastSign1"} | N, MARKS, full=CLOCK | {"DistanceNumber", "Ready", "Neutral"} | {bar for bar in test_look.BARS if bar.startswith("TemperatureBar")})
+    added = added({bar for bar in test_look.BARS if bar.startswith(("SpeedBar", "PowerBar", "BatteryBar"))} | {f"LowBatteryBar{at}" for at in range(1, 4)} | LIMIT_LINES | {"TooFastSign1"} | N, MARKS, full=CLOCK | {"DistanceNumber", "Ready", "Neutral"} | {bar for bar in test_look.BARS if bar.startswith("TemperatureBar")} | {f"FrostBar{at}" for at in range(1, 10)})
 
     # The distance stands in a row of the glass, and the doors in another one.
     test_the_doors_stand_beside_the_distance = None
@@ -782,17 +907,17 @@ class RedGlass(Fading, Instruments, unittest.TestCase):
 
 
 class Grid(Fading, Instruments, unittest.TestCase):
-    layer_at = (1027, 297)
+    layer_at = (1008, 298)
     ours = ROOT / "build/grid/ui"
-    added = added({bar for bar in test_look.BARS if not bar.startswith("TemperatureBar")} - SHARED_COLUMNS | LIMIT_LINES | N, MARKS, full=CLOCK | {"Ready", "Neutral"}, beside_the_phone=CLOCK | {"Time"})
+    added = added({f"LowBatteryBar{at}" for at in range(1, 4)} | {bar for bar in test_look.BARS if bar.startswith(("SpeedBar", "PowerBar", "BatteryBar"))} - SHARED_COLUMNS | LIMIT_LINES | N, MARKS, full=CLOCK | {"Ready", "Neutral"}, beside_the_phone=CLOCK | {"Time"})
 
     test_only_our_own_needle_shows_the_speed = None
 
 
 class Lacquer(Fading, Instruments, unittest.TestCase):
-    layer_at = (1095, 347)
+    layer_at = (1073, 347)
     ours = ROOT / "build/lacquer/ui"
-    added = added({bar for bar in test_look.BARS if not bar.startswith("TemperatureBar")} | LIMIT_LINES | N, MARKS, beside_the_phone=CLOCK | {"Time"})
+    added = added({bar for bar in test_look.BARS if not bar.startswith(("TemperatureBar", "FrostBar", "TireBar", "PowerStep"))} | LIMIT_LINES | {"LimitToTheSpeed"} | N, MARKS, beside_the_phone=CLOCK | {"Time"})
 
     # The distance is a row of geese, and the doors are a blossom.
     test_the_doors_stand_beside_the_distance = None
@@ -803,19 +928,29 @@ class Lacquer(Fading, Instruments, unittest.TestCase):
 class Capsule(Instruments, unittest.TestCase):
     layer_at = (1150, 323)
     ours = ROOT / "build/capsule/ui"
-    added = added(SPEED_AND_STOPS | {"PowerNeedle", "BatteryPictures"}, MARKS, full={"TemperatureNeedle", "Ready", "Neutral", *HANDS}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "LimitStop"), full_without={"Outside"})
+    added = added(SPEED_AND_STOPS | {"PowerNeedle", "BatteryPictures"}, MARKS, full={"BatteryNeedle", *HANDS}, beside_the_phone=at_night("SpeedNeedle", "PowerNeedle", "LimitStop"))
 
     # Both are lit windows on boards of their own.
     test_the_doors_stand_beside_the_distance = None
 
 
 class Buggy(Instruments, unittest.TestCase):
-    layer_at = (1339, 175)
+    layer_at = (1261, 175)
     ours = ROOT / "build/buggy/ui"
-    added = added(SPEED_AND_STOPS | {"PowerBall", "BatteryColumn", "RangeColumn", "DistanceTape"}, set(), full={"DistanceNumber", "TemperatureNeedle", *HANDS}, beside_the_phone=at_night("SpeedNeedle", "LimitStop"), full_without={"Outside"})
+    added = added({"SpeedNeedle", "Dials", "LimitToTheEnd", "LowBatteryColumn"} | LIMIT_LINES | {"PowerBall", "BatteryColumn", "RangeColumn", "DistanceTape"}, set(), full={"DistanceNumber", "TemperatureNeedle", *HANDS}, beside_the_phone=at_night("SpeedNeedle"), full_without={"Outside"})
 
     # The distance is one scale of a pair of meters, and the doors are a row of breakers.
     test_the_doors_stand_beside_the_distance = None
+
+    def test_the_numbers_of_each_pair_stand_outside_its_lines(self):
+        for form, console in buggy.CONSOLES.items():
+            for name, scale in console.meters.items():
+                written = []
+                scale.drawn(lambda text, at, size, ink: written.append((text, at[0], size)) or "", "white")
+                lines_end = scale.across(38 / 78 * scale.box[2], 0)
+                for text, middle, size in written:
+                    with self.subTest(form, meter=name, number=text):
+                        self.assertGreater((middle - lines_end) * scale.side, len(str(text)) * size * .3)
 
 
 class ShadesOnThePanel(unittest.TestCase):
@@ -856,14 +991,14 @@ class SecondPicturesForTheNight(unittest.TestCase):
 class Skeleton(Instruments, unittest.TestCase):
     layer_at = (1090, 366)
     ours = ROOT / "build/skeleton/ui"
-    added = added(N | SPEED_AND_STOPS | {*SMALL_DIALS, *HANDS, *WHEELS, *BRIDGES}, {"DistanceNeedle"}, full=frozenset(), without={"PowerCounter"},
-                  beside_the_phone={"Time"} | at_night("SpeedNeedle", *SMALL_DIALS, *HANDS, *WHEELS, "LimitStop", "DistanceNeedle"))
+    added = added(N | LIMIT_LINES | {"SpeedNeedle", "Dials", "LimitToTheEnd", *SMALL_DIALS, *HANDS, *WHEELS, *BRIDGES}, {"DistanceNeedle"}, full=frozenset(), without={"PowerCounter"},
+                  beside_the_phone={"Time"} | at_night("SpeedNeedle", *SMALL_DIALS, *HANDS, *WHEELS, "DistanceNeedle"))
 
 
 class Station(Instruments, unittest.TestCase):
-    layer_at = (1088, 302)
+    layer_at = (1277, 256)
     ours = ROOT / "build/station/ui"
-    added = added(SPEED_AND_STOPS, MARKS, full=CLOCK | {bar for bar in test_look.BARS if bar.startswith(("PowerBar", "BatteryBar"))}, beside_the_phone=at_night("SpeedNeedle", "LimitStop"))
+    added = added(LIMIT_LINES | {"SpeedNeedle", "Dials", "LimitToTheEnd"}, MARKS, full=CLOCK | {bar for bar in test_look.BARS if bar.startswith(("PowerBar", "BatteryBar"))}, beside_the_phone={"Clock", "Time"} | at_night("SpeedNeedle"))
 
 
 for look in Deco, Cockpit, Tubes, Atlas, Jukebox, Chronograph, Bridge, Digital, Amber, Tourer, Bronze, Turbine, Floating, Steel, Submarine, Bullet, Stealth, Carbon, Steam, Skeleton, Station, Boulevard, Dome, Drum, HiFi, Control, Airship, Tram, Speedboat, Rally, Bead, RoseGold, Column, Redline, Glass, Lights, Road, Lacquer, Capsule, Buggy:
